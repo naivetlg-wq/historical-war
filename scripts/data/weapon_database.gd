@@ -7,6 +7,24 @@ extends RefCounted
 ## şarjör gibi davranır; dolum (reload) animasyonu barut-fişek doldurmayı temsil eder.
 
 const WEAPONS := {
+	"yeniceri_kilici": {
+		"name": "Yeniçeri Kılıcı (Yatağan)",
+		"era": "ottoman",
+		"model": "sword",
+		"melee": true,
+		"damage": 95.0,
+		"fire_interval": 0.48,
+		"magazine": 0,
+		"reload_time": 1.0,
+		"range": 3.0,
+		"arc_deg": 60.0,
+		"spread_deg": 0.0,
+		"recoil": 0.0,
+		"sound": "sword_swing",
+		"price": 0,
+		"max_level": 5,
+		"base_upgrade_cost": 130,
+	},
 	"yeniceri_tufegi": {
 		"name": "Yeniçeri Tüfeği",
 		"era": "ottoman",
@@ -65,6 +83,9 @@ static func stats_for_level(id: String, level: int) -> Dictionary:
 	var l: int = max(1, level) - 1
 	w.damage = float(w.damage) * (1.0 + 0.12 * l)
 	w.reload_time = float(w.reload_time) * pow(0.92, l)
-	w.magazine = int(w.magazine) + int(l / 2)
+	if not w.get("melee", false):
+		w.magazine = int(w.magazine) + int(l / 2)
+	else:
+		w.fire_interval = float(w.fire_interval) * pow(0.95, l)
 	w.level = level
 	return w

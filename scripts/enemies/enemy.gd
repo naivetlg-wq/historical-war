@@ -6,7 +6,7 @@ extends CharacterBody3D
 signal killed(enemy: Enemy, headshot: bool)
 
 const ATTACK_RANGE := 1.7
-const HIT_RANGE := 2.1
+const HIT_RANGE := 1.9
 const ATTACK_DAMAGE := 34.0
 
 var type_id := "piyade"
@@ -24,14 +24,15 @@ var _has_attacked := false
 var _wobble_seed := 0.0
 var _idle_time := 0.0          # bazı askerler önce bekler
 var _side_drift := 0.0
+var _passed := false
 
 
 func setup(enemy_type: String, player: Player, rng: RandomNumberGenerator, difficulty: float) -> void:
 	type_id = enemy_type
 	data = EraDatabase.get_enemy_type(enemy_type)
 	target = player
-	hp = float(data.hp) * (1.0 + difficulty * 0.08)
-	speed = float(data.speed) * rng.randf_range(0.85, 1.15) * (1.0 + difficulty * 0.04)
+	hp = float(data.hp) * (1.0 + difficulty * 0.1)
+	speed = float(data.speed) * rng.randf_range(0.85, 1.15) * min(1.6, 1.0 + difficulty * 0.06)
 	armor = float(data.armor)
 	_wobble_seed = rng.randf() * 100.0
 	_side_drift = rng.randf_range(-0.6, 0.6)
@@ -79,6 +80,14 @@ func _physics_process(delta: float) -> void:
 	var to := target.global_position - global_position
 	to.y = 0.0
 	var dist := to.length()
+	# Oyuncu düşmanı geçtiyse (düşman arkada kaldıysa) artık saldıramaz
+	var ahead := target.global_position.z - global_position.z
+	if ahead < -0.5:
+		_passed = true
+	if _passed:
+		humanoid.set_run_speed(0.0)
+		_face(to)
+		return
 
 	if _idle_time > 0.0 and dist > 25.0:
 		_idle_time -= delta
@@ -103,14 +112,17 @@ func _physics_process(delta: float) -> void:
 	humanoid.set_run_speed(spd)
 
 	# Saldırı
-	if not _has_attacked and _attack_timer < 0.0 and dist < ATTACK_RANGE + target.speed * 0.15:
+	if not _has_attacked and _attack_timer < 0.0 and ahead > 0.2 and dist < ATTACK_RANGE + target.speed * 0.12:
 		_attack_timer = 0.0
 		humanoid.play_attack()
 	if _attack_timer >= 0.0:
 		_attack_timer += delta
 		if _attack_timer >= 0.3 and not _has_attacked:
 			_has_attacked = true
-			if dist < HIT_RANGE + 0.6:
+			# Vuruş anında hâlâ önünde ve dibindeyse hasar verir; kaçtıysan ıskalar
+			var now_ahead := target.global_position.z - global_position.z
+			var now_dist := Vector2(target.global_position.x - global_position.x, now_ahead).length()
+			if now_ahead > -0.3 and now_dist < HIT_RANGE:
 				target.take_damage(ATTACK_DAMAGE, global_position)
 
 

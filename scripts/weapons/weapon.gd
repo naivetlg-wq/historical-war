@@ -27,6 +27,9 @@ var _kick_side := 0.0
 var _flash_t := 0.0
 var _draw_t := 1.0
 var _auto_reload_delay := -1.0
+var _swing_t := -1.0
+var _swing_hit_done := false
+var _swing_dir := 1.0
 var _base_pos := Vector3.ZERO
 var _base_rot := Vector3.ZERO
 
@@ -45,7 +48,10 @@ func setup(id: String, level: int, owner_player: Player) -> void:
 	_muzzle = built.muzzle
 	_glow = built.match_glow
 	add_child(_model)
-	if stats.model == "pistol":
+	if is_melee():
+		_base_pos = Vector3(0.24, -0.3, -0.42)
+		_base_rot = Vector3(deg_to_rad(-55.0), deg_to_rad(10.0), deg_to_rad(-25.0))
+	elif stats.model == "pistol":
 		_base_pos = Vector3(0.2, -0.2, -0.42)
 		_base_rot = Vector3(deg_to_rad(2.0), deg_to_rad(4.0), 0)
 	else:
@@ -82,6 +88,10 @@ func _build_flash() -> void:
 	_muzzle.add_child(_flash_light)
 
 
+func is_melee() -> bool:
+	return bool(stats.get("melee", false))
+
+
 func is_reloading() -> bool:
 	return _reloading
 
@@ -94,12 +104,24 @@ func magazine() -> int:
 func draw() -> void:
 	_draw_t = 0.0
 	visible = true
-	ammo_changed.emit(ammo, magazine())
+	if is_melee():
+		AudioManager.play("sword_draw", -3.0)
+		ammo_changed.emit(-1, -1)
+	else:
+		ammo_changed.emit(ammo, magazine())
 
 
 func try_fire() -> bool:
 	if _cooldown > 0.0 or _reloading or _draw_t < 0.8:
 		return false
+	if is_melee():
+		_cooldown = float(stats.fire_interval)
+		_swing_t = 0.0
+		_swing_hit_done = false
+		_swing_dir = -_swing_dir
+		AudioManager.play("sword_swing", -2.0, 0.12)
+		shot_fired.emit()
+		return true
 	if ammo <= 0:
 		AudioManager.play("dry_fire", -4.0)
 		_cooldown = 0.35
@@ -115,6 +137,8 @@ func try_fire() -> bool:
 
 
 func start_reload() -> void:
+	if is_melee():
+		return
 	if _reloading or ammo >= magazine():
 		return
 	_reloading = true
@@ -209,6 +233,31 @@ func _process(delta: float) -> void:
 			ammo_changed.emit(ammo, magazine())
 			reload_changed.emit(false)
 
+	# Kılıç savurma
+	var swing_off := Vector3.ZERO
+	var swing_rot := Vector3.ZERO
+	if _swing_t >= 0.0:
+		_swing_t += delta / 0.42
+		var st := clampf(_swing_t, 0.0, 1.0)
+		if st < 0.25:
+			var k := st / 0.25
+			k = k * k
+			swing_off = Vector3(0.06, 0.08, 0.04) * k
+			swing_rot = Vector3(0.45, 0.0, -0.5 * _swing_dir) * k
+		elif st < 0.55:
+			var k2 := (st - 0.25) / 0.3
+			swing_off = Vector3(0.06 - 0.42 * k2, 0.08 - 0.14 * k2, 0.04 - 0.1 * k2)
+			swing_rot = Vector3(0.45 - 1.35 * k2, 0.0, (-0.5 + 1.9 * k2) * _swing_dir)
+			if not _swing_hit_done and k2 > 0.45:
+				_swing_hit_done = true
+				_melee_hit()
+		else:
+			var k3 := 1.0 - ease((st - 0.55) / 0.45, 0.5)
+			swing_off = Vector3(-0.36, -0.06, -0.06) * k3
+			swing_rot = Vector3(-0.9, 0.0, 1.4 * _swing_dir) * k3
+		if _swing_t >= 1.0:
+			_swing_t = -1.0
+
 	# Kuşanma
 	var draw_off := Vector3.ZERO
 	if _draw_t < 1.0:
@@ -221,5 +270,41 @@ func _process(delta: float) -> void:
 	var kick_off := Vector3(0, 0.01 * _kick, 0.11 * _kick)
 	var kick_rot := Vector3(0.22 * _kick, 0.03 * _kick * _kick_side, 0.05 * _kick * _kick_side)
 
-	position = _base_pos + reload_off + draw_off + kick_off + Vector3(bob.x + sway.x, bob.y + sway.y, 0)
-	rotation = _base_rot + reload_rot + kick_rot + Vector3(sway.y * 1.5, -sway.x * 1.5, 0)
+	position = _base_pos + reload_off + draw_off + kick_off + swing_off + Vector3(bob.x + sway.x, bob.y + sway.y, 0)
+	rotation = _base_rot + reload_rot + kick_rot + swing_rot + Vector3(sway.y * 1.5, -sway.x * 1.5, 0)
+
+
+## Kılıç isabeti: önündeki yay içinde menzildeki en yakın 2 düşmanı keser.
+func _melee_hit() -> void:
+	var origin := player.global_position
+	var fwd := -player.camera.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var reach := float(stats.range)
+	var arc := deg_to_rad(float(stats.get("arc_deg", 60.0)))
+	var targets: Array = []
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not e.is_alive():
+			continue
+		var to: Vector3 = e.global_position - origin
+		to.y = 0.0
+		var d := to.length()
+		if d > reach + 0.35:
+			continue
+		if d > 0.4 and fwd.angle_to(to) > arc:
+			continue
+		targets.append([d, e])
+	targets.sort_custom(func(a, b): return a[0] < b[0])
+	var hit := 0
+	for pair in targets:
+		if hit >= 2:
+			break
+		var e = pair[1]
+		var dir: Vector3 = (e.global_position - origin)
+		dir.y = 0.0
+		dir = dir.normalized()
+		e.take_hit(float(stats.damage), e.aim_point(), dir, false)
+		hit += 1
+	if hit > 0:
+		AudioManager.play("sword_hit", 0.0, 0.1)
+		player.add_trauma(0.18)

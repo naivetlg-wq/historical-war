@@ -13,6 +13,7 @@ var _players_2d: Array[AudioStreamPlayer] = []
 var _players_3d: Array[AudioStreamPlayer3D] = []
 var _ambience: AudioStreamPlayer
 var _music: AudioStreamPlayer
+var _voice: AudioStreamPlayer
 var _next_2d := 0
 var _next_3d := 0
 
@@ -34,6 +35,8 @@ func _ready() -> void:
 	add_child(_ambience)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+	_voice = AudioStreamPlayer.new()
+	add_child(_voice)
 
 
 func get_stream(sound_name: String) -> AudioStream:
@@ -114,3 +117,22 @@ func play_music(sound_name: String, volume_db: float = -8.0) -> void:
 func stop_loops() -> void:
 	_ambience.stop()
 	_music.stop()
+	_voice.stop()
+
+
+## Oyuncu karakterinin nidaları: aynı anda tek ses (üst üste binmez).
+func play_voice(sound_name: String, volume_db: float = 0.0, interrupt: bool = false) -> bool:
+	if _voice.playing and not interrupt:
+		return false
+	var s := get_stream(sound_name)
+	if s == null:
+		return false
+	_voice.stream = s
+	_voice.volume_db = _sfx_db(volume_db)
+	_voice.pitch_scale = randf_range(0.97, 1.03)
+	_voice.play()
+	return true
+
+
+func voice_playing() -> bool:
+	return _voice.playing

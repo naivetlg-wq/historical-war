@@ -10,7 +10,7 @@ signal enemy_killed(enemy: Enemy, headshot: bool)
 const SPAWN_MIN_AHEAD := 55.0
 const SPAWN_MAX_AHEAD := 85.0
 const DESPAWN_BEHIND := 10.0
-const LEVEL_DISTANCE := 160.0    # her 160 m'de zorluk 1 artar
+const LEVEL_DISTANCE := 120.0    # her 120 m'de zorluk 1 artar
 
 var player: Player
 var era: Dictionary
@@ -41,17 +41,18 @@ func _process(delta: float) -> void:
 	if _timer > 0.0:
 		return
 	var lvl := difficulty()
-	_timer = max(0.55, 2.0 - lvl * 0.13) * _rng.randf_range(0.7, 1.3)
+	_timer = max(0.4, 2.1 - lvl * 0.17) * _rng.randf_range(0.7, 1.3)
 	var alive := get_tree().get_nodes_in_group("enemies").size()
-	if alive >= max_alive:
+	var cap: int = max_alive + mini(6, int(lvl))
+	if alive >= cap:
 		return
 	var group_size := 1
 	var r := _rng.randf()
-	if r < 0.15 + lvl * 0.04:
-		group_size = _rng.randi_range(3, 4 + int(lvl / 3.0))
-	elif r < 0.5:
+	if r < 0.12 + lvl * 0.06:
+		group_size = _rng.randi_range(3, 4 + int(lvl / 2.0))
+	elif r < 0.45 + lvl * 0.03:
 		group_size = 2
-	group_size = min(group_size, max_alive - alive)
+	group_size = min(group_size, cap - alive)
 	var center_x := _rng.randf_range(-6.0, 6.0)
 	var z := player.global_position.z - _rng.randf_range(SPAWN_MIN_AHEAD, SPAWN_MAX_AHEAD)
 	for n in group_size:
@@ -70,7 +71,7 @@ func _pick_type(lvl: float) -> String:
 			w = float(d.weight)
 			# Zor türlerin oranı ilerledikçe artar
 			if float(d.min_level) > 0:
-				w *= 1.0 + (lvl - float(d.min_level)) * 0.25
+				w *= 1.0 + (lvl - float(d.min_level)) * 0.4
 		weights.append(w)
 		total += w
 	var pick := _rng.randf() * total

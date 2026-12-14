@@ -12,6 +12,8 @@ var world: WorldGenerator
 var spawner: EnemySpawner
 var hud: HUD
 var special: SpecialAttack
+var voices: VoiceDirector
+var _last_level := 0
 
 var kills := 0
 var headshots := 0
@@ -72,6 +74,13 @@ func _ready() -> void:
 		add_child(special)
 		special.setup(self, player, spawner)
 
+	voices = VoiceDirector.new()
+	voices.name = "Voices"
+	add_child(voices)
+	voices.setup(player)
+	voices.start_battle()
+	player.weapon_changed.connect(_on_weapon_changed)
+
 	AudioManager.play_ambience("ambience_battle", -5.0)
 	AudioManager.play_music("war_drums", -13.0)
 
@@ -90,6 +99,10 @@ func _process(delta: float) -> void:
 		_last_dist_coin = dist
 		coins_run += 1
 	hud.set_stats(dist, kills, coins_run)
+	var lvl := int(spawner.difficulty())
+	if lvl > _last_level:
+		_last_level = lvl
+		hud.show_popup("DÜŞMAN GÜÇLENİYOR!  Seviye %d" % (lvl + 1), Color(1.0, 0.45, 0.35))
 	hud.set_meter(meter, meter >= METER_MAX)
 	if Input.is_action_just_pressed("special"):
 		try_special()
@@ -100,7 +113,14 @@ func try_special() -> bool:
 		return false
 	meter = 0.0
 	special.activate()
+	voices.on_special()
 	return true
+
+
+func _on_weapon_changed(_n: String) -> void:
+	var w := player.get_weapon()
+	if w and w.is_melee() and player.distance > 5.0:
+		voices.on_sword_drawn()
 
 
 func _on_shot() -> void:
@@ -119,6 +139,7 @@ func _on_enemy_killed(e: Enemy, headshot: bool) -> void:
 	elif e.type_id == "kumandan":
 		hud.show_popup("KUMANDAN DÜŞTÜ!  +%d akçe" % gain)
 	coins_run += gain
+	voices.on_kill()
 	if not (special and special.active):
 		meter = min(METER_MAX, meter + m)
 	hud.hit_marker(true)

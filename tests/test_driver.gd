@@ -13,6 +13,8 @@ var _shot_i := 0
 var damage_events := 0
 var special_used := false
 var switched := false
+var switched_gun := false
+var sword_kills := 0
 var fps_samples: Array = []
 
 
@@ -34,7 +36,16 @@ func _process(delta: float) -> void:
 		fps_samples.append(Engine.get_frames_per_second())
 	var p: Player = game.player
 	# Sağa-sola kaçma
-	p.steer_input += sin(t * 0.9) * 0.05
+	if p.get_weapon().is_melee():
+		# Kılıçla en yakın düşmanın hizasına geç
+		var best = null
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e.global_position.z < p.global_position.z and (best == null or e.global_position.z > best.global_position.z):
+				best = e
+		if best:
+			p.steer_input += clampf(best.global_position.x - p.global_position.x, -1.0, 1.0) * 0.08
+	else:
+		p.steer_input += sin(t * 0.9) * 0.05
 	# Sürekli ateş
 	if p.alive:
 		Input.action_press("fire")
@@ -42,11 +53,16 @@ func _process(delta: float) -> void:
 	if p.hp < 35.0 and p.alive:
 		p.heal(100.0)
 	# 9. saniyede özel saldırı
-	if t > 9.0 and not special_used:
+	if t > 16.0 and not special_used:
 		game.meter = game.METER_MAX
 		special_used = game.try_special()
 		print("[TEST] özel saldırı tetiklendi: ", special_used, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size())
-	if t > 15.0 and not switched:
+	if t > 14.0 and not switched_gun:
+		switched_gun = true
+		print("[TEST] kılıçla öldürme: ", game.kills)
+		sword_kills = game.kills
+		p.switch_weapon()
+	if t > 22.0 and not switched:
 		switched = true
 		p.get_weapon()._reloading = false
 		p.switch_weapon()
@@ -70,6 +86,6 @@ func _finish() -> void:
 	print("[TEST] SONUÇ mesafe=%d m, öldürme=%d, kafadan=%d, akçe=%d, hasar_olayı=%d, can=%d, canlı_düşman=%d, özel=%s, silah=%s, ortalama_fps=%.1f" % [
 		int(p.distance), game.kills, game.headshots, game.coins_run, damage_events, int(p.hp),
 		get_tree().get_nodes_in_group("enemies").size(), special_used, p.get_weapon().weapon_id, avg])
-	var ok: bool = game.kills > 0 and p.distance > 50.0 and special_used
+	var ok: bool = game.kills > 0 and sword_kills > 0 and p.distance > 50.0 and special_used
 	print("[TEST] ", "BAŞARILI" if ok else "BAŞARISIZ")
 	get_tree().quit(0 if ok else 1)

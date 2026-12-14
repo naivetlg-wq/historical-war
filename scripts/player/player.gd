@@ -106,12 +106,12 @@ func _process(delta: float) -> void:
 
 	# Sağa-sola hareket
 	var axis := Input.get_axis("move_left", "move_right")
-	_target_x += axis * 8.5 * delta
+	_target_x += axis * 13.0 * delta
 	_target_x += steer_input
 	steer_input = 0.0
 	_target_x = clamp(_target_x, -LANE_HALF_WIDTH, LANE_HALF_WIDTH)
 	var prev_x := global_position.x
-	global_position.x = lerp(global_position.x, _target_x, 1.0 - exp(-delta * 9.0))
+	global_position.x = lerp(global_position.x, _target_x, 1.0 - exp(-delta * 20.0))
 	var lateral_v: float = (global_position.x - prev_x) / max(delta, 0.0001)
 
 	# Girdi
@@ -142,7 +142,7 @@ func _update_camera(delta: float, lateral_v: float) -> void:
 		AudioManager.play("footstep_%d" % (1 + randi() % 3), -9.0, 0.1)
 
 	# Yana kayarken kamera yatması
-	_roll = lerp(_roll, clamp(-lateral_v * 0.012, -0.07, 0.07), 1.0 - exp(-delta * 8.0))
+	_roll = lerp(_roll, clamp(-lateral_v * 0.006, -0.06, 0.06), 1.0 - exp(-delta * 10.0))
 
 	# Sarsıntı (trauma²)
 	_trauma = max(0.0, _trauma - delta * 1.4)

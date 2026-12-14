@@ -13,6 +13,8 @@ static var _flash_tex: ImageTexture
 static func build(model: String) -> Dictionary:
 	if model == "pistol":
 		return _build_pistol()
+	if model == "sword":
+		return _build_sword()
 	return _build_musket()
 
 
@@ -143,6 +145,56 @@ static func _build_pistol() -> Dictionary:
 	muzzle.position = Vector3(0, 0.028, -0.34)
 	root.add_child(muzzle)
 	return {"root": root, "muzzle": muzzle, "match_glow": null}
+
+
+## Yatağan: hafif öne kıvrık tek ağızlı kılıç, kemik kabza ve "kulaklı" kabza başı.
+## Bıçak +Y yönünde uzanır; Weapon scripti tutuş açısını verir.
+static func _build_sword() -> Dictionary:
+	var m := _mats()
+	var bone := Mats.leather(Color(0.86, 0.8, 0.66))
+	var blade := Mats.metal(Color(0.72, 0.73, 0.76), 0.22)
+	var g := MeshMerger.new()
+	# Kabza (kemik) + kulaklar
+	g.add_part(MeshMerger.cyl(0.017, 0.015, 0.13, 10), bone, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3(1.0, 1.0, 1.3))
+	g.add_part(MeshMerger.sphere(0.024, 8, 5), bone, Vector3(0.016, -0.09, 0), Vector3(0, 0, 30), Vector3(0.7, 1.2, 0.8))
+	g.add_part(MeshMerger.sphere(0.024, 8, 5), bone, Vector3(-0.016, -0.09, 0), Vector3(0, 0, -30), Vector3(0.7, 1.2, 0.8))
+	# Pirinç bilezik / balçak
+	g.add_part(MeshMerger.cyl(0.022, 0.022, 0.025, 10), m.brass, Vector3(0, 0.055, 0), Vector3.ZERO, Vector3(1.2, 1.0, 1.4))
+	g.add_part(MeshMerger.box(Vector3(0.03, 0.01, 0.05)), m.brass, Vector3(0, 0.07, 0))
+	# Bıçak: ileri doğru hafif kıvrım için segmentler
+	var y := 0.075
+	var x := 0.0
+	var ang := 0.0
+	for i in 7:
+		var seg_len := 0.085
+		var w := 0.034 - i * 0.002
+		ang += 2.2
+		var dir := Vector3(sin(deg_to_rad(ang)), cos(deg_to_rad(ang)), 0)
+		var c := Vector3(x, y, 0) + dir * seg_len * 0.5
+		g.add_part(MeshMerger.box(Vector3(w, seg_len + 0.004, 0.005)), blade, c, Vector3(0, 0, -ang))
+		g.add_part(MeshMerger.box(Vector3(0.006, seg_len + 0.004, 0.008)), m.barrel, c + Vector3(-w * 0.5, 0, 0).rotated(Vector3.BACK, deg_to_rad(-ang)), Vector3(0, 0, -ang))
+		x += dir.x * seg_len
+		y += dir.y * seg_len
+	g.add_part(MeshMerger.cyl(0.0, 0.016, 0.06, 4), blade, Vector3(x + 0.004, y + 0.02, 0), Vector3(0, 0, -ang), Vector3(1.0, 1.0, 0.25))
+	# Sağ el kabzayı kavrar
+	g.add_part(MeshMerger.sphere(0.042, 10, 6), m.skin, Vector3(0.026, -0.015, 0.0), Vector3.ZERO, Vector3(0.7, 1.15, 1.0))
+	for i in 4:
+		var fy := 0.035 - i * 0.022
+		_seg(g, MeshMerger.capsule(0.011, 0.05, 6), m.skin, Vector3(0.03, fy, -0.016), Vector3(-0.02, fy, -0.022))
+	_seg(g, MeshMerger.capsule(0.011, 0.06, 6), m.skin, Vector3(0.03, 0.02, 0.02), Vector3(-0.01, 0.04, 0.012))
+	_seg(g, MeshMerger.cyl(0.042, 0.04, 0.07, 12), m.cuff, Vector3(0.035, -0.06, 0.02), Vector3(0.05, -0.12, 0.05))
+	_seg(g, MeshMerger.capsule(0.05, 0.8, 10), m.sleeve, Vector3(0.045, -0.1, 0.04), Vector3(0.16, -0.5, 0.35))
+	var root := Node3D.new()
+	root.name = "Sword"
+	var mi := MeshInstance3D.new()
+	mi.mesh = g.build()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	var tip := Marker3D.new()
+	tip.name = "Muzzle"
+	tip.position = Vector3(x, y, 0)
+	root.add_child(tip)
+	return {"root": root, "muzzle": tip, "match_glow": null}
 
 
 ## Namlu alevi dokusu (yıldız biçimli parlama).

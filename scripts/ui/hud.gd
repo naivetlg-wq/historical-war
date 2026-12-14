@@ -347,7 +347,7 @@ func _input(event: InputEvent) -> void:
 		var sd := event as InputEventScreenDrag
 		if sd.index == _steer_index:
 			var sens := float(GameState.settings.get("steer_sensitivity", 1.0))
-			steer.emit(sd.relative.x / _vp_size.x * 16.0 * sens)
+			steer.emit(sd.relative.x / _vp_size.x * 24.0 * sens)
 			if _hint.visible:
 				_hint.visible = false
 
@@ -364,6 +364,14 @@ func show_damage() -> void:
 
 
 func set_ammo(cur: int, mag: int) -> void:
+	if mag < 0:
+		_ammo_label.text = "∞"
+		_ammo_label.add_theme_color_override("font_color", Color.WHITE)
+		_btn_labels["fire"].text = "SALDIR"
+		_reload_btn.visible = false
+		return
+	_btn_labels["fire"].text = "ATEŞ"
+	_reload_btn.visible = true
 	_ammo_label.text = "%d / %d" % [cur, mag]
 	_ammo_label.add_theme_color_override("font_color", Color(1, 0.35, 0.3) if cur == 0 else Color.WHITE)
 
