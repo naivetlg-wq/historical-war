@@ -42,13 +42,20 @@ func setup(id: String, level: int, owner_player: Player) -> void:
 	weapon_id = id
 	player = owner_player
 	stats = WeaponDatabase.stats_for_level(id, level)
+	stats.damage = float(stats.damage) * float(GameState.current_rank().get("dmg", 1.0))
 	ammo = int(stats.magazine)
-	var built := WeaponModelBuilder.build(stats.model)
+	var built := WeaponModelBuilder.build(stats.model, int(stats.get("variant", 0)))
 	_model = built.root
 	_muzzle = built.muzzle
 	_glow = built.match_glow
 	add_child(_model)
-	if is_melee():
+	if stats.model == "kargi":
+		_base_pos = Vector3(0.2, -0.26, -0.15)
+		_base_rot = Vector3(deg_to_rad(-82.0), deg_to_rad(4.0), deg_to_rad(-8.0))
+	elif stats.model == "bow":
+		_base_pos = Vector3(-0.2, -0.12, -0.85)
+		_base_rot = Vector3(deg_to_rad(4.0), deg_to_rad(-6.0), deg_to_rad(28.0))
+	elif is_melee():
 		_base_pos = Vector3(0.24, -0.3, -0.42)
 		_base_rot = Vector3(deg_to_rad(-55.0), deg_to_rad(10.0), deg_to_rad(-25.0))
 	elif stats.model == "pistol":
@@ -181,15 +188,17 @@ func _do_shot() -> void:
 			Effects.dust(world, hit_pos, Vector3.UP)
 
 	var muzzle_pos := _muzzle.global_position
-	Effects.tracer(world, muzzle_pos + dir * 0.6, hit_pos if hit_something else to)
-	Effects.muzzle_smoke(world, muzzle_pos + dir * 0.15, (dir + Vector3(0, 0.08, 0)).normalized(), stats.model != "pistol")
-
-	# Namlu alevi + ışık
-	_flash.visible = true
-	_flash.rotation.z = randf() * TAU
-	_flash.scale = Vector3.ONE * randf_range(0.85, 1.25)
-	_flash_t = 0.055
-	_flash_light.light_energy = 4.0
+	if stats.get("projectile", "") == "arrow":
+		_fly_arrow(world, muzzle_pos, hit_pos if hit_something else to)
+	else:
+		Effects.tracer(world, muzzle_pos + dir * 0.6, hit_pos if hit_something else to)
+		Effects.muzzle_smoke(world, muzzle_pos + dir * 0.15, (dir + Vector3(0, 0.08, 0)).normalized(), stats.model != "pistol")
+		# Namlu alevi + ışık
+		_flash.visible = true
+		_flash.rotation.z = randf() * TAU
+		_flash.scale = Vector3.ONE * randf_range(0.85, 1.25)
+		_flash_t = 0.055
+		_flash_light.light_energy = 4.0
 
 	# Geri tepme
 	_kick = float(stats.recoil)
@@ -198,6 +207,31 @@ func _do_shot() -> void:
 	player.add_recoil(float(stats.recoil))
 	AudioManager.play(stats.sound, 0.0, 0.06)
 	shot_fired.emit()
+
+
+static var _arrow_mesh: ArrayMesh
+
+
+## Ok: kısa bir an havada uçarak hedefe gider (isabet hesabı anında yapılır).
+func _fly_arrow(world: Node, from: Vector3, to: Vector3) -> void:
+	if _arrow_mesh == null:
+		var g := MeshMerger.new()
+		g.add_part(MeshMerger.cyl(0.006, 0.006, 0.8, 5), Mats.wood(Color(0.6, 0.45, 0.25)), Vector3.ZERO, Vector3(-90, 0, 0))
+		g.add_part(MeshMerger.cyl(0.0, 0.012, 0.06, 4), Mats.metal(Color(0.5, 0.5, 0.52)), Vector3(0, 0, -0.43), Vector3(-90, 0, 0))
+		g.add_part(MeshMerger.box(Vector3(0.003, 0.03, 0.09)), Mats.cloth(Color(0.85, 0.82, 0.75)), Vector3(0, 0, 0.36))
+		_arrow_mesh = g.build()
+	var a := MeshInstance3D.new()
+	a.mesh = _arrow_mesh
+	a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(a)
+	a.global_position = from
+	if from.distance_to(to) > 0.5:
+		a.look_at(to, Vector3.UP)
+	var t := from.distance_to(to) / 90.0
+	var tw := a.create_tween()
+	tw.tween_property(a, "global_position", to, t)
+	tw.tween_interval(2.5)
+	tw.tween_callback(a.queue_free)
 
 
 func _process(delta: float) -> void:
@@ -239,7 +273,14 @@ func _process(delta: float) -> void:
 	if _swing_t >= 0.0:
 		_swing_t += delta / 0.42
 		var st := clampf(_swing_t, 0.0, 1.0)
-		if st < 0.25:
+		if stats.model == "kargi":
+			var th := sin(st * PI)
+			swing_off = Vector3(-0.05 * th, 0.04 * th, -0.55 * th)
+			swing_rot = Vector3(0.05 * th, 0.0, 0.0)
+			if not _swing_hit_done and st > 0.4:
+				_swing_hit_done = true
+				_melee_hit()
+		elif st < 0.25:
 			var k := st / 0.25
 			k = k * k
 			swing_off = Vector3(0.06, 0.08, 0.04) * k
@@ -296,14 +337,15 @@ func _melee_hit() -> void:
 		targets.append([d, e])
 	targets.sort_custom(func(a, b): return a[0] < b[0])
 	var hit := 0
+	var cleave := int(stats.get("cleave", 2))
 	for pair in targets:
-		if hit >= 2:
+		if hit >= cleave:
 			break
 		var e = pair[1]
 		var dir: Vector3 = (e.global_position - origin)
 		dir.y = 0.0
 		dir = dir.normalized()
-		e.take_hit(float(stats.damage), e.aim_point(), dir, false)
+		e.take_hit(float(stats.damage), e.aim_point(), dir, false, float(stats.get("armor_pierce", 0.0)))
 		hit += 1
 	if hit > 0:
 		AudioManager.play("sword_hit", 0.0, 0.1)

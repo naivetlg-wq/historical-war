@@ -9,6 +9,7 @@ extends Node3D
 ## flinch, die, pop_helmet) çağırmaya devam edecek.
 
 const OUTFITS := ["landsknecht", "light", "veteran", "armored", "officer"]
+const OTTOMAN := ["sipahi", "yeniceri", "corbaci", "aga"]
 
 var bones: Dictionary = {}
 var helmet: MeshInstance3D
@@ -30,8 +31,9 @@ var _rng: RandomNumberGenerator
 
 
 # ================================================================= KURULUM
-func build(outfit: String, rng: RandomNumberGenerator) -> void:
+func build(outfit: String, rng: RandomNumberGenerator, weapon_override: String = "") -> void:
 	_rng = rng
+	var ottoman := outfit in OTTOMAN
 	_phase = rng.randf() * TAU
 	_make_bones()
 
@@ -70,7 +72,19 @@ func build(outfit: String, rng: RandomNumberGenerator) -> void:
 		sp.add_part(MeshMerger.box(Vector3(0.07, 0.6, 0.02)), Mats.cloth(Color(0.6, 0.08, 0.06)), Vector3(0, 0.25, -0.14), Vector3(0, 0, 38))
 	if outfit == "light":
 		sp.add_part(MeshMerger.box(Vector3(0.05, 0.55, 0.02)), leather, Vector3(0, 0.27, -0.12), Vector3(0, 0, -35))
+	if ottoman:
+		# Kuşak (sash) + yaka süsü
+		sp.add_part(MeshMerger.cyl(0.178, 0.178, 0.1, 14), m_acc, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3(1, 1, 0.74))
+		sp.add_part(MeshMerger.box(Vector3(0.03, 0.42, 0.02)), m_acc, Vector3(0, 0.3, -0.125))
+		if outfit == "sipahi":
+			sp.add_part(MeshMerger.cyl(0.2, 0.175, 0.4, 12), dark_steel, Vector3(0, 0.28, 0), Vector3.ZERO, Vector3(1, 1, 0.76))
 	_attach(sp, "spine")
+	if ottoman:
+		# Uzun kaftan / dolama eteği
+		var sk := MeshMerger.new()
+		sk.add_part(MeshMerger.cyl(0.19, 0.3, 0.56, 14), m_main, Vector3(0, -0.26, 0.01), Vector3.ZERO, Vector3(1, 1, 0.85))
+		sk.add_part(MeshMerger.cyl(0.302, 0.302, 0.03, 14), m_acc, Vector3(0, -0.53, 0.01), Vector3.ZERO, Vector3(1, 1, 0.85))
+		_attach(sk, "hips")
 
 	# ---------- Omuzlar + boyun (+ pelerin)
 	var ch := MeshMerger.new()
@@ -97,9 +111,9 @@ func build(outfit: String, rng: RandomNumberGenerator) -> void:
 	hd.add_part(MeshMerger.sphere(0.028, 6, 4), m_skin, Vector3(0.105, 0.13, 0.0), Vector3.ZERO, Vector3(0.5, 1, 0.8))
 	hd.add_part(MeshMerger.sphere(0.028, 6, 4), m_skin, Vector3(-0.105, 0.13, 0.0), Vector3.ZERO, Vector3(0.5, 1, 0.8))
 	hd.add_part(MeshMerger.sphere(0.12, 12, 6, true), m_hair, Vector3(0, 0.15, 0.015), Vector3(-10, 0, 0), Vector3(0.95, 0.9, 1.0))
-	if _rng.randf() < 0.65:
-		hd.add_part(MeshMerger.box(Vector3(0.085, 0.016, 0.022)), m_hair, Vector3(0, 0.093, -0.106), Vector3(0, 0, 0))
-	if _rng.randf() < 0.45:
+	if ottoman or _rng.randf() < 0.65:
+		hd.add_part(MeshMerger.box(Vector3(0.1, 0.02, 0.026)), m_hair, Vector3(0, 0.093, -0.106), Vector3(0, 0, 0))
+	if (ottoman and outfit != "yeniceri") or _rng.randf() < 0.45:
 		hd.add_part(MeshMerger.sphere(0.07, 8, 5), m_hair, Vector3(0, 0.055, -0.07), Vector3.ZERO, Vector3(1.0, 0.9, 0.7))
 	_attach(hd, "head")
 	_build_helmet(outfit, steel, dark_steel, m_main, m_acc)
@@ -143,7 +157,7 @@ func build(outfit: String, rng: RandomNumberGenerator) -> void:
 		sh.add_part(MeshMerger.box(Vector3(0.1, 0.08, 0.23)), m_boot, Vector3(0, -0.43, -0.045))
 		_attach(sh, "shin" + sfx)
 
-	_build_weapon(outfit, steel)
+	_build_weapon(outfit, steel, weapon_override)
 
 	# Boy ve yapı çeşitliliği (düşmanlar birbirinin aynısı olmasın)
 	var s := _rng.randf_range(0.94, 1.06)
@@ -197,6 +211,15 @@ func _palette(outfit: String) -> Dictionary:
 	if outfit == "light":
 		main_c = [Color(0.4, 0.32, 0.22), Color(0.33, 0.3, 0.24), Color(0.45, 0.4, 0.3)][_rng.randi() % 3]
 		hose_c = Color(0.3, 0.26, 0.2)
+	elif outfit in OTTOMAN:
+		var pal_o: Array = {
+			"sipahi": [Color(0.55, 0.12, 0.08), Color(0.75, 0.6, 0.3), Color(0.25, 0.18, 0.12), Color(0.35, 0.18, 0.08)],
+			"yeniceri": [Color(0.13, 0.17, 0.33), Color(0.62, 0.1, 0.07), Color(0.5, 0.12, 0.1), Color(0.75, 0.6, 0.2)],
+			"corbaci": [Color(0.15, 0.32, 0.17), Color(0.8, 0.62, 0.25), Color(0.5, 0.12, 0.1), Color(0.75, 0.6, 0.2)],
+			"aga": [Color(0.62, 0.08, 0.1), Color(0.88, 0.7, 0.3), Color(0.2, 0.15, 0.3), Color(0.75, 0.6, 0.2)],
+		}[outfit]
+		return {"main": pal_o[0], "accent": pal_o[1], "hose": pal_o[2], "boot": pal_o[3],
+			"skin": skins[_rng.randi() % skins.size()], "hair": Color(0.1, 0.07, 0.05)}
 	elif outfit == "officer":
 		main_c = Color(0.08, 0.07, 0.08)
 		acc_c = Color(0.62, 0.1, 0.08)
@@ -226,7 +249,38 @@ func _build_helmet(outfit: String, steel: Material, dark_steel: Material, m_main
 			kind = "close"
 		"officer":
 			kind = "plumed"
+		"sipahi":
+			kind = "chichak"
+		"yeniceri":
+			kind = "bork"
+		"corbaci":
+			kind = "bork_plume"
+		"aga":
+			kind = "kavuk"
 	match kind:
+		"chichak":
+			hm.add_part(MeshMerger.cyl(0.03, 0.135, 0.16, 14), steel, Vector3(0, 0.24, 0))
+			hm.add_part(MeshMerger.cyl(0.0, 0.03, 0.12, 8), steel, Vector3(0, 0.38, 0))
+			hm.add_part(MeshMerger.cyl(0.14, 0.14, 0.03, 14), Mats.metal(Color(0.7, 0.55, 0.3)), Vector3(0, 0.17, 0))
+			hm.add_part(MeshMerger.box(Vector3(0.012, 0.1, 0.012)), steel, Vector3(0, 0.12, -0.14))
+			hm.add_part(MeshMerger.cyl(0.14, 0.15, 0.12, 14), dark_steel, Vector3(0, 0.1, 0.02), Vector3.ZERO, Vector3(1, 1, 1.05))
+		"bork", "bork_plume":
+			var felt := Mats.cloth(Color(0.92, 0.9, 0.84))
+			hm.add_part(MeshMerger.cyl(0.1, 0.13, 0.42, 14), felt, Vector3(0, 0.38, 0.05), Vector3(-14, 0, 0))
+			hm.add_part(MeshMerger.box(Vector3(0.2, 0.45, 0.02)), felt, Vector3(0, 0.32, 0.17), Vector3(18, 0, 0))
+			hm.add_part(MeshMerger.cyl(0.135, 0.135, 0.06, 14), Mats.metal(Color(0.75, 0.6, 0.3)), Vector3(0, 0.19, 0))
+			hm.add_part(MeshMerger.box(Vector3(0.05, 0.16, 0.02)), Mats.metal(Color(0.75, 0.6, 0.3)), Vector3(0, 0.29, -0.13), Vector3(-10, 0, 0))
+			if kind == "bork_plume":
+				for i in 3:
+					hm.add_part(MeshMerger.box(Vector3(0.03, 0.32, 0.05)), Mats.cloth([Color(0.9, 0.88, 0.8), Color(0.15, 0.12, 0.1), Color(0.9, 0.88, 0.8)][i]), Vector3(-0.04 + i * 0.04, 0.5, -0.12), Vector3(-20, 0, -12 + i * 12))
+		"kavuk":
+			var white := Mats.cloth(Color(0.95, 0.94, 0.9))
+			hm.add_part(MeshMerger.sphere(0.2, 14, 8), white, Vector3(0, 0.26, 0), Vector3.ZERO, Vector3(1.0, 0.75, 1.0))
+			hm.add_part(MeshMerger.torus(0.13, 0.2, 18), white, Vector3(0, 0.2, 0))
+			hm.add_part(MeshMerger.cyl(0.07, 0.09, 0.14, 12), Mats.cloth(Color(0.62, 0.08, 0.1)), Vector3(0, 0.38, 0))
+			for i in 3:
+				hm.add_part(MeshMerger.box(Vector3(0.025, 0.3, 0.05)), Mats.cloth([Color(0.95, 0.92, 0.85), Color(0.1, 0.4, 0.2), Color(0.95, 0.92, 0.85)][i]), Vector3(-0.03 + i * 0.03, 0.52, -0.1), Vector3(-15, 0, -10 + i * 10))
+			hm.add_part(MeshMerger.sphere(0.03, 8, 5), Mats.metal(Color(0.85, 0.7, 0.3)), Vector3(0, 0.36, -0.12))
 		"morion":
 			hm.add_part(MeshMerger.sphere(0.135, 14, 6, true), steel, Vector3(0, 0.17, 0), Vector3.ZERO, Vector3(1.0, 1.15, 1.2))
 			hm.add_part(MeshMerger.cyl(0.2, 0.21, 0.014, 16), steel, Vector3(0, 0.175, 0), Vector3.ZERO, Vector3(0.85, 1, 1.25))
@@ -256,7 +310,15 @@ func _build_helmet(outfit: String, steel: Material, dark_steel: Material, m_main
 	bones["head"].add_child(helmet)
 
 
-func _build_weapon(outfit: String, steel: Material) -> void:
+func _build_weapon(outfit: String, steel: Material, override: String = "") -> void:
+	if override != "":
+		weapon_kind = override
+	else:
+		_pick_weapon(outfit)
+	_make_weapon_mesh(steel)
+
+
+func _pick_weapon(outfit: String) -> void:
 	match outfit:
 		"landsknecht":
 			weapon_kind = ["pike", "sword", "halberd", "sword"][_rng.randi() % 4]
@@ -268,6 +330,9 @@ func _build_weapon(outfit: String, steel: Material) -> void:
 			weapon_kind = "zweihander"
 		_:
 			weapon_kind = "sword"
+
+
+func _make_weapon_mesh(steel: Material) -> void:
 	var wood := Mats.wood(Color(0.35, 0.23, 0.13))
 	var grip := Mats.leather(Color(0.15, 0.09, 0.05))
 	var brass := Mats.metal(Color(0.7, 0.55, 0.3), 0.4)
@@ -287,6 +352,9 @@ func _build_weapon(outfit: String, steel: Material) -> void:
 			var length := 3.6 if weapon_kind == "pike" else 2.0
 			w.add_part(MeshMerger.cyl(0.018, 0.02, length, 6), wood, Vector3(0, length * 0.5 - 0.9, 0))
 			w.add_part(MeshMerger.cyl(0.0, 0.026, 0.28, 6), steel, Vector3(0, length - 0.9 + 0.13, 0))
+		"mace":
+			w.add_part(MeshMerger.cyl(0.016, 0.018, 0.6, 6), wood, Vector3(0, 0.15, 0))
+			w.add_part(MeshMerger.sphere(0.07, 10, 6), steel, Vector3(0, 0.48, 0))
 		"halberd":
 			w.add_part(MeshMerger.cyl(0.02, 0.022, 2.1, 6), wood, Vector3(0, 0.25, 0))
 			w.add_part(MeshMerger.box(Vector3(0.2, 0.2, 0.012)), steel, Vector3(0.09, 1.15, 0))

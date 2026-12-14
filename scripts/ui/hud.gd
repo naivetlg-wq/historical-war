@@ -36,6 +36,7 @@ var _hint: Label
 var _game_over: PanelContainer
 var _pause_panel: PanelContainer
 var _go_stats: Label
+var _top_bar: HBoxContainer
 var _steer_index := -1
 var _damage_flash := 0.0
 var _low_health := 0.0
@@ -136,6 +137,7 @@ void fragment() {
 
 func _build_top_bar() -> void:
 	var hb := HBoxContainer.new()
+	_top_bar = hb
 	hb.position = Vector2(24, 18)
 	hb.add_theme_constant_override("separation", 10)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -214,7 +216,7 @@ func _build_buttons() -> void:
 	_special_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_special_bar)
 	_special_btn = _touch_button("special", 54, Color(0.25, 0.18, 0.1, 0.4), Color(0, 0, 0, 0), "", 18)
-	_special_label = _label("TOP\nATIŞI", 19, Color(0.9, 0.85, 0.75))
+	_special_label = _label("ŞAHİ\nTOP", 19, Color(0.9, 0.85, 0.75))
 	_special_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_special_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_special_label.size = Vector2(124, 124)
@@ -306,15 +308,27 @@ func _on_resume() -> void:
 	pause_toggled.emit()
 
 
+func _safe_insets() -> Vector2:
+	var win := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if win.x <= 0 or safe.size.x <= 0 or safe.size.x >= win.x:
+		return Vector2.ZERO
+	var k := _vp_size.x / float(win.x)
+	return Vector2(safe.position.x * k, (win.x - safe.end.x) * k)
+
+
 func _layout() -> void:
 	_vp_size = get_viewport().get_visible_rect().size
-	var w := _vp_size.x
+	var ins := _safe_insets()
+	_top_bar.position = Vector2(24 + ins.x, 18)
+	# Sağ taraftaki düğmeler çentiğe girmesin: genişliği sağ boşluk kadar daralt
+	var w := _vp_size.x - ins.y
 	var h := _vp_size.y
 	var center: Control = _root.get_node("Center")
-	center.position = Vector2(w * 0.5 - 160, 10)
+	center.position = Vector2(_vp_size.x * 0.5 - 160, 10)
 	center.size = Vector2(320, 80)
-	_crosshair.position = Vector2(w * 0.5, h * 0.5)
-	_hint.position = Vector2(30, h - 70)
+	_crosshair.position = Vector2(_vp_size.x * 0.5, h * 0.5)
+	_hint.position = Vector2(30 + ins.x, h - 70)
 	_fire_btn.position = Vector2(w - 82 * 2 - 36, h - 82 * 2 - 36)
 	_reload_btn.position = Vector2(w - 82 * 2 - 36 - 46 * 2 - 24, h - 46 * 2 - 30)
 	_switch_btn.position = Vector2(w - 42 * 2 - 40, h - 82 * 2 - 36 - 42 * 2 - 70)

@@ -65,7 +65,14 @@ func _ready() -> void:
 	player.reload_changed.connect(hud.set_reloading)
 	player.weapon_changed.connect(hud.set_weapon)
 	player.died.connect(_on_player_died)
-	player.setup_weapons(era.get("weapons", ["yeniceri_tufegi"]))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--equip="):   # sadece otomatik test için
+			for id in a.split("=")[1].split(","):
+				if not GameState.owns(id):
+					GameState.owned_weapons.append(id)
+				GameState.equipped[WeaponDatabase.get_weapon(id).category] = id
+	player.setup_weapons(GameState.equipped_list())
+	hud.set_health(player.hp, player.MAX_HP)
 	for w in player.weapons:
 		w.shot_fired.connect(_on_shot)
 

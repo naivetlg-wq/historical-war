@@ -7,15 +7,26 @@ extends RefCounted
 ## Weapon scripti sadece "muzzle" noktasını ve kök düğümü kullanır.
 
 static var _flash_tex: ImageTexture
+## Rütbeye göre kol rengi (GameState'ten ayarlanır)
+static var sleeve_color := Color(0.5, 0.11, 0.08)
+static var cuff_color := Color(0.35, 0.33, 0.32)
 
 
 ## Dönüş: {"root": Node3D, "muzzle": Marker3D, "match_glow": Node3D/null}
-static func build(model: String) -> Dictionary:
-	if model == "pistol":
-		return _build_pistol()
-	if model == "sword":
-		return _build_sword()
-	return _build_musket()
+static func build(model: String, variant: int = 0) -> Dictionary:
+	var r := GameState.current_rank()
+	sleeve_color = r.get("sleeve", sleeve_color)
+	cuff_color = r.get("cuff", cuff_color)
+	match model:
+		"pistol":
+			return _build_pistol(variant)
+		"sword", "pala":
+			return _build_sword(model == "pala")
+		"kargi", "teber", "gurz", "sesper":
+			return _build_pole(model)
+		"bow":
+			return _build_bow()
+	return _build_musket(variant)
 
 
 static func _mats() -> Dictionary:
@@ -27,8 +38,8 @@ static func _mats() -> Dictionary:
 		"brass": Mats.metal(Color(0.78, 0.6, 0.32), 0.33),
 		"silver": Mats.metal(Color(0.8, 0.8, 0.82), 0.25),
 		"skin": Mats.skin(Color(0.8, 0.6, 0.47)),
-		"sleeve": Mats.cloth(Color(0.12, 0.15, 0.3)),
-		"cuff": Mats.cloth(Color(0.55, 0.09, 0.07)),
+		"sleeve": Mats.cloth(sleeve_color),
+		"cuff": Mats.cloth(cuff_color),
 		"glow": Mats.emissive(Color(1.0, 0.45, 0.12), 4.0),
 		"cord": Mats.plain(Color(0.35, 0.3, 0.2)),
 	}
@@ -44,8 +55,14 @@ static func _seg(g: MeshMerger, mesh: Mesh, mat: Material, from: Vector3, to: Ve
 	g.add(mesh, Transform3D(b, (from + to) * 0.5), mat)
 
 
-static func _build_musket() -> Dictionary:
+static func _build_musket(variant: int = 0) -> Dictionary:
 	var m := _mats()
+	if variant == 1:
+		m.wood = Mats.wood(Color(0.42, 0.25, 0.12))
+		m.barrel = Mats.metal(Color(0.4, 0.4, 0.42), 0.3)
+	elif variant == 2:
+		m.wood = Mats.wood(Color(0.2, 0.11, 0.06))
+		m.brass = Mats.metal(Color(0.82, 0.82, 0.85), 0.22)
 	var g := MeshMerger.new()
 	# Kundak: yuvarlatılmış ön kundak + daralan bilek + dipçik
 	g.add_part(MeshMerger.cyl(0.026, 0.03, 0.74, 10), m.wood, Vector3(0, 0.0, -0.21), Vector3(-90, 0, 0), Vector3(0.82, 1.0, 1.25))
@@ -115,9 +132,14 @@ static func _build_musket() -> Dictionary:
 	return {"root": root, "muzzle": muzzle, "match_glow": glow}
 
 
-static func _build_pistol() -> Dictionary:
+static func _build_pistol(variant: int = 0) -> Dictionary:
 	var m := _mats()
+	if variant == 2:
+		m.brass = Mats.metal(Color(0.85, 0.85, 0.88), 0.2)
+		m.wood = Mats.wood(Color(0.18, 0.1, 0.05))
 	var g := MeshMerger.new()
+	if variant == 1:
+		g.add_part(MeshMerger.cyl(0.011, 0.014, 0.34, 12), m.barrel, Vector3(0, 0.052, -0.16), Vector3(-90, 0, 0))
 	g.add_part(MeshMerger.cyl(0.011, 0.014, 0.34, 12), m.barrel, Vector3(0, 0.028, -0.16), Vector3(-90, 0, 0))
 	g.add_part(MeshMerger.cyl(0.017, 0.017, 0.03, 12), m.brass, Vector3(0, 0.028, -0.32), Vector3(-90, 0, 0))
 	g.add_part(MeshMerger.box(Vector3(0.036, 0.045, 0.26)), m.wood, Vector3(0, 0.0, -0.1))
@@ -149,8 +171,10 @@ static func _build_pistol() -> Dictionary:
 
 ## Yatağan: hafif öne kıvrık tek ağızlı kılıç, kemik kabza ve "kulaklı" kabza başı.
 ## Bıçak +Y yönünde uzanır; Weapon scripti tutuş açısını verir.
-static func _build_sword() -> Dictionary:
+static func _build_sword(pala: bool = false) -> Dictionary:
 	var m := _mats()
+	var wmul := 1.6 if pala else 1.0
+	var curve := 4.0 if pala else 2.2
 	var bone := Mats.leather(Color(0.86, 0.8, 0.66))
 	var blade := Mats.metal(Color(0.72, 0.73, 0.76), 0.22)
 	var g := MeshMerger.new()
@@ -167,8 +191,8 @@ static func _build_sword() -> Dictionary:
 	var ang := 0.0
 	for i in 7:
 		var seg_len := 0.085
-		var w := 0.034 - i * 0.002
-		ang += 2.2
+		var w := (0.034 - i * 0.002) * wmul
+		ang += curve
 		var dir := Vector3(sin(deg_to_rad(ang)), cos(deg_to_rad(ang)), 0)
 		var c := Vector3(x, y, 0) + dir * seg_len * 0.5
 		g.add_part(MeshMerger.box(Vector3(w, seg_len + 0.004, 0.005)), blade, c, Vector3(0, 0, -ang))
@@ -193,6 +217,106 @@ static func _build_sword() -> Dictionary:
 	var tip := Marker3D.new()
 	tip.name = "Muzzle"
 	tip.position = Vector3(x, y, 0)
+	root.add_child(tip)
+	return {"root": root, "muzzle": tip, "match_glow": null}
+
+
+## Uzun saplı / topuzlu yakın dövüş silahları: kargı, teber, gürz, şeşper.
+static func _build_pole(kind: String) -> Dictionary:
+	var m := _mats()
+	var wood := Mats.wood(Color(0.33, 0.2, 0.1))
+	var iron := Mats.metal(Color(0.45, 0.45, 0.48), 0.32)
+	var g := MeshMerger.new()
+	var tip_y := 0.0
+	match kind:
+		"kargi":
+			g.add_part(MeshMerger.cyl(0.016, 0.018, 2.0, 8), wood, Vector3(0, 0.55, 0))
+			g.add_part(MeshMerger.cyl(0.0, 0.03, 0.32, 4), iron, Vector3(0, 1.7, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.35))
+			g.add_part(MeshMerger.cyl(0.022, 0.022, 0.06, 8), m.brass, Vector3(0, 1.52, 0))
+			g.add_part(MeshMerger.box(Vector3(0.01, 0.12, 0.03)), Mats.cloth(Color(0.6, 0.08, 0.06)), Vector3(0.02, 1.45, 0))
+			tip_y = 1.86
+		"teber":
+			g.add_part(MeshMerger.cyl(0.016, 0.018, 0.95, 8), wood, Vector3(0, 0.3, 0))
+			g.add_part(MeshMerger.cyl(0.13, 0.13, 0.008, 16), iron, Vector3(0.08, 0.72, 0), Vector3(90, 0, 0), Vector3(1.0, 1.0, 1.3))
+			g.add_part(MeshMerger.box(Vector3(0.06, 0.05, 0.012)), iron, Vector3(-0.03, 0.72, 0))
+			g.add_part(MeshMerger.cyl(0.0, 0.015, 0.12, 6), iron, Vector3(0, 0.83, 0))
+			tip_y = 0.85
+		"gurz":
+			g.add_part(MeshMerger.cyl(0.015, 0.017, 0.55, 8), wood, Vector3(0, 0.12, 0))
+			g.add_part(MeshMerger.sphere(0.065, 12, 8), iron, Vector3(0, 0.43, 0))
+			for i in 8:
+				var a := i * TAU / 8.0
+				var c0 := Vector3(0, 0.43, 0)
+				var dv := Vector3(cos(a), 0.25 * (1 if i % 2 == 0 else -1), sin(a)).normalized()
+				_seg(g, MeshMerger.cyl(0.0, 0.016, 0.05, 5), iron, c0 + dv * 0.05, c0 + dv * 0.1)
+			tip_y = 0.5
+		"sesper":
+			g.add_part(MeshMerger.cyl(0.015, 0.017, 0.6, 8), iron, Vector3(0, 0.15, 0))
+			for i in 6:
+				var a2 := i * TAU / 6.0
+				g.add_part(MeshMerger.box(Vector3(0.008, 0.14, 0.05)), iron, Vector3(cos(a2) * 0.035, 0.47, sin(a2) * 0.035), Vector3(0, -rad_to_deg(a2), 0))
+			g.add_part(MeshMerger.sphere(0.02, 8, 5), m.brass, Vector3(0, 0.56, 0))
+			tip_y = 0.56
+	g.add_part(MeshMerger.sphere(0.042, 10, 6), m.skin, Vector3(0.026, -0.015, 0.0), Vector3.ZERO, Vector3(0.7, 1.15, 1.0))
+	for i in 4:
+		var fy := 0.035 - i * 0.022
+		_seg(g, MeshMerger.capsule(0.011, 0.05, 6), m.skin, Vector3(0.03, fy, -0.016), Vector3(-0.02, fy, -0.022))
+	_seg(g, MeshMerger.cyl(0.042, 0.04, 0.07, 12), m.cuff, Vector3(0.035, -0.06, 0.02), Vector3(0.05, -0.12, 0.05))
+	_seg(g, MeshMerger.capsule(0.05, 0.8, 10), m.sleeve, Vector3(0.045, -0.1, 0.04), Vector3(0.16, -0.5, 0.35))
+	var root := Node3D.new()
+	root.name = kind
+	var mi := MeshInstance3D.new()
+	mi.mesh = g.build()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	var tip := Marker3D.new()
+	tip.name = "Muzzle"
+	tip.position = Vector3(0, tip_y, 0)
+	root.add_child(tip)
+	return {"root": root, "muzzle": tip, "match_glow": null}
+
+
+## Türk yayı: kısa, çift kıvrımlı (reflex) kemikli yay; sol elde dikey tutulur,
+## ok kirişe takılı. Kök noktası sol elin kavradığı tutamaktır.
+static func _build_bow() -> Dictionary:
+	var m := _mats()
+	var horn := Mats.leather(Color(0.25, 0.14, 0.07))
+	var lacquer := Mats.leather(Color(0.55, 0.12, 0.08))
+	var g := MeshMerger.new()
+	# Yayın iki kolu: tutamaktan yukarı/aşağı kavis
+	for sgn in [1.0, -1.0]:
+		var p := Vector3.ZERO
+		var a := 0.0
+		for i in 7:
+			a += (8.0 if i < 5 else -26.0)
+			var d := Vector3(0, sgn * cos(deg_to_rad(a)), sin(deg_to_rad(a)))
+			var seg_len := 0.07
+			_seg(g, MeshMerger.cyl(0.012 - i * 0.0012, 0.014 - i * 0.0012, seg_len + 0.005, 6), lacquer if i % 2 == 0 else horn, p, p + d * seg_len, Vector2(1.3, 0.8))
+			p += d * seg_len
+		if sgn > 0:
+			g.add_part(MeshMerger.sphere(0.006, 4, 3), horn, p)
+	# Kiriş
+	g.add_part(MeshMerger.cyl(0.0018, 0.0018, 0.84, 4), Mats.plain(Color(0.85, 0.8, 0.7)), Vector3(0, 0, 0.16))
+	# Ok
+	g.add_part(MeshMerger.cyl(0.004, 0.004, 0.78, 5), Mats.wood(Color(0.6, 0.45, 0.25)), Vector3(0.012, 0.0, -0.23), Vector3(-90, 0, 0))
+	g.add_part(MeshMerger.cyl(0.0, 0.009, 0.05, 4), Mats.metal(Color(0.5, 0.5, 0.52)), Vector3(0.012, 0.0, -0.64), Vector3(-90, 0, 0))
+	for k in 3:
+		g.add_part(MeshMerger.box(Vector3(0.002, 0.02, 0.07)), Mats.cloth(Color(0.8, 0.78, 0.7) if k else Color(0.6, 0.1, 0.08)), Vector3(0.012, 0.0, 0.12), Vector3(0, 0, k * 120.0))
+	# Sol el tutamakta, sağ el kirişte
+	g.add_part(MeshMerger.sphere(0.04, 10, 6), m.skin, Vector3(-0.012, 0.0, 0.0), Vector3.ZERO, Vector3(0.8, 1.2, 0.9))
+	_seg(g, MeshMerger.cyl(0.04, 0.038, 0.07, 12), m.cuff, Vector3(-0.03, -0.03, 0.03), Vector3(-0.07, -0.08, 0.08))
+	_seg(g, MeshMerger.capsule(0.045, 0.45, 10), m.sleeve, Vector3(-0.05, -0.06, 0.06), Vector3(-0.2, -0.26, 0.26))
+	g.add_part(MeshMerger.sphere(0.038, 10, 6), m.skin, Vector3(0.02, -0.01, 0.17), Vector3.ZERO, Vector3(0.8, 1.0, 1.1))
+	_seg(g, MeshMerger.capsule(0.045, 0.4, 10), m.sleeve, Vector3(0.04, -0.05, 0.2), Vector3(0.15, -0.22, 0.4))
+	var root := Node3D.new()
+	root.name = "Bow"
+	var mi := MeshInstance3D.new()
+	mi.mesh = g.build()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	var tip := Marker3D.new()
+	tip.name = "Muzzle"
+	tip.position = Vector3(0.012, 0.0, -0.66)
 	root.add_child(tip)
 	return {"root": root, "muzzle": tip, "match_glow": null}
 

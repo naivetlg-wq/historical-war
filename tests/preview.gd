@@ -23,7 +23,11 @@ func _ready() -> void:
 	add_child(world)
 	world.setup(player, era)
 	world.set_process(false)
-	player.setup_weapons(["yeniceri_tufegi"])
+	var wid := "yeniceri_tufegi"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--weapon="):
+			wid = a.split("=")[1]
+	player.setup_weapons([wid])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var types := ["piyade", "hafif", "dayanikli", "zirhli", "kumandan", "piyade"]
@@ -57,6 +61,6 @@ func _process(delta: float) -> void:
 
 func _save() -> void:
 	var img := get_viewport().get_texture().get_image()
-	img.save_png("%s/preview_%d.png" % [out_dir, _shot])
+	img.save_png("%s/preview_%s_%d.png" % [out_dir, player.get_weapon().weapon_id, _shot])
 	print("[PREVIEW] ", _shot)
 	_shot += 1

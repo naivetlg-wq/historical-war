@@ -12,7 +12,7 @@ signal weapon_changed(weapon_name: String)
 
 const LANE_HALF_WIDTH := 6.2
 const EYE_HEIGHT := 1.62
-const MAX_HP := 100.0
+var MAX_HP := 100.0
 
 var base_speed := 6.4
 var max_speed := 10.5
@@ -41,6 +41,8 @@ var _start_z := 0.0
 
 
 func _ready() -> void:
+	MAX_HP = float(GameState.current_rank().get("hp", 100.0))
+	hp = MAX_HP
 	head = Node3D.new()
 	head.name = "Head"
 	head.position = Vector3(0, EYE_HEIGHT, 0)

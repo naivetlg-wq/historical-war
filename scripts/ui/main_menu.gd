@@ -16,6 +16,8 @@ var _weapons_box: VBoxContainer
 var _settings_panel: PanelContainer
 var _reset_confirm := false
 var _reset_btn: Button
+var _char_screen: CharacterScreen
+var _margin: MarginContainer
 
 
 func _ready() -> void:
@@ -26,6 +28,13 @@ func _ready() -> void:
 	_build_layout()
 	_build_weapons_panel()
 	_build_settings_panel()
+	_char_screen = CharacterScreen.new()
+	_char_screen.visible = false
+	add_child(_char_screen)
+	_char_screen.setup(_btn)
+	_char_screen.changed.connect(_refresh)
+	get_viewport().size_changed.connect(_apply_safe_area)
+	_apply_safe_area()
 	_select_era(GameState.selected_era if EraDatabase.get_era(GameState.selected_era).get("implemented", false) else "ottoman")
 	_refresh()
 	GameState.coins_changed.connect(func(_c): _refresh())
@@ -109,6 +118,7 @@ func _build_layout() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 28)
 	add_child(margin)
+	_margin = margin
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	margin.add_child(root)
@@ -176,6 +186,12 @@ func _build_layout() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 14)
 	root.add_child(bottom)
+	var cb := _btn("KARAKTER", 24, Vector2(220, 58))
+	cb.pressed.connect(func():
+		_click()
+		_char_screen.refresh()
+		_char_screen.visible = true)
+	bottom.add_child(cb)
 	var wb := _btn("SİLAHLAR", 24, Vector2(220, 58))
 	wb.pressed.connect(func(): _click(); _weapons_panel.visible = true; _rebuild_weapons())
 	bottom.add_child(wb)
@@ -199,15 +215,22 @@ func _overlay_panel(title: String) -> Array:
 	var center := CenterContainer.new()
 	shade.add_child(center)
 	var card := _card()
-	card.custom_minimum_size = Vector2(760, 0)
+	card.custom_minimum_size = Vector2(820, 0)
 	center.add_child(card)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
+	vb.add_theme_constant_override("separation", 10)
 	card.add_child(vb)
-	vb.add_child(_lbl(title, 34, GOLD))
+	vb.add_child(_lbl(title, 30, GOLD))
+	# İçerik kaydırılabilir: telefonda ekrana sığmazsa parmakla aşağı kaydırılır
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(780, 0)
+	scroll.set_meta("overlay_scroll", true)
+	vb.add_child(scroll)
 	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 12)
-	vb.add_child(content)
+	scroll.add_child(content)
 	var close := _btn("KAPAT", 24, Vector2(0, 56))
 	close.pressed.connect(func(): _click(); shade.visible = false)
 	vb.add_child(close)
@@ -215,7 +238,7 @@ func _overlay_panel(title: String) -> Array:
 
 
 func _build_weapons_panel() -> void:
-	var r := _overlay_panel("SİLAHLAR VE GELİŞTİRME")
+	var r := _overlay_panel("SİLAH DÜKKÂNI")
 	_weapons_panel = r[0]
 	_weapons_box = r[1]
 
@@ -223,37 +246,97 @@ func _build_weapons_panel() -> void:
 func _rebuild_weapons() -> void:
 	for c in _weapons_box.get_children():
 		c.queue_free()
-	var era := EraDatabase.get_era(GameState.selected_era)
-	for id in era.get("weapons", []):
-		var lvl := GameState.get_weapon_level(id)
-		var st := WeaponDatabase.stats_for_level(id, lvl)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		_weapons_box.add_child(row)
-		var txt := _lbl("%s  (Seviye %d/%d)\nHasar %d  •  Fişek %d  •  Dolum %.1f sn" % [st.name, lvl, int(st.max_level), int(st.damage), int(st.magazine), float(st.reload_time)], 20)
-		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(txt)
-		var b: Button
-		if lvl >= int(st.max_level):
-			b = _btn("EN ÜST SEVİYE", 18, Vector2(220, 56))
-			b.disabled = true
+	_weapons_box.add_child(_lbl("Akçe: %d" % GameState.coins, 22, GOLD))
+	for cat in WeaponDatabase.CATEGORY_ORDER:
+		_weapons_box.add_child(_lbl("— %s —" % WeaponDatabase.CATEGORY_NAMES[cat], 22, GOLD))
+		for id in WeaponDatabase.ids_for_era("ottoman", cat):
+			_weapons_box.add_child(_weapon_row(id))
+	_weapons_box.add_child(_lbl("Her gruptan kuşandığın silah oyuna girer; oyunda SİLAH düğmesiyle aralarında geçersin.", 16, Color(0.75, 0.68, 0.58)))
+	_resize_overlays()
+
+
+func _weapon_row(id: String) -> Control:
+	var w := WeaponDatabase.get_weapon(id)
+	var owned := GameState.owns(id)
+	var lvl := GameState.get_weapon_level(id)
+	var st := WeaponDatabase.stats_for_level(id, lvl)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var info := "%s%s\n%s\n" % [w.name, ("   (Seviye %d/%d)" % [lvl, int(w.max_level)]) if owned else "", w.desc]
+	if w.get("melee", false):
+		info += "Hasar %d  •  Menzil %.1f m  •  Aynı anda %d düşman" % [int(st.damage), float(st.range), int(w.get("cleave", 1))]
+	else:
+		info += "Hasar %d  •  %s %d  •  Dolum %.1f sn" % [int(st.damage), "Ok" if w.model == "bow" else "Fişek", int(st.magazine), float(st.reload_time)]
+	var txt := _lbl(info, 17)
+	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(txt)
+	var b: Button
+	if not owned:
+		b = _btn("SATIN AL\n%d akçe" % int(w.price), 16, Vector2(170, 62))
+		b.disabled = GameState.coins < int(w.price)
+		b.pressed.connect(func():
+			if GameState.buy_weapon(id):
+				AudioManager.play("sword_draw", -4.0, 0.0)
+			_rebuild_weapons()
+			_refresh())
+	elif not GameState.is_equipped(id):
+		b = _btn("KUŞAN", 18, Vector2(170, 62))
+		b.pressed.connect(func():
+			GameState.equip(id)
+			_click()
+			_rebuild_weapons())
+	else:
+		b = _btn("KUŞANILDI", 16, Vector2(170, 62))
+		b.disabled = true
+	row.add_child(b)
+	if owned:
+		var u: Button
+		if lvl >= int(w.max_level):
+			u = _btn("EN ÜST", 16, Vector2(150, 62))
+			u.disabled = true
 		else:
 			var cost := WeaponDatabase.upgrade_cost(id, lvl)
-			b = _btn("GELİŞTİR\n%d akçe" % cost, 18, Vector2(220, 64))
-			b.disabled = GameState.coins < cost
-			b.pressed.connect(func():
+			u = _btn("GELİŞTİR\n%d akçe" % cost, 16, Vector2(150, 62))
+			u.disabled = GameState.coins < cost
+			u.pressed.connect(func():
 				if GameState.upgrade_weapon(id):
 					AudioManager.play("reload", -6.0, 0.0)
 				_rebuild_weapons()
 				_refresh())
-		row.add_child(b)
-	_weapons_box.add_child(_lbl("Oyunda iki silah arasında SİLAH düğmesiyle geçiş yapabilirsin.", 17, Color(0.75, 0.68, 0.58)))
+		row.add_child(u)
+	return row
+
+
+## Ayarlar/Silahlar pencereleri ekran yüksekliğini aşmasın.
+func _resize_overlays() -> void:
+	var h := get_viewport_rect().size.y
+	for n in find_children("*", "ScrollContainer", true, false):
+		if n.has_meta("overlay_scroll"):
+			n.custom_minimum_size.y = max(200.0, h - 230.0)
+
+
+## iPhone çentiği ve kenar boşlukları (güvenli alan).
+func _apply_safe_area() -> void:
+	var win := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	var vp := get_viewport_rect().size
+	var left := 28.0
+	var right := 28.0
+	if win.x > 0 and safe.size.x > 0 and safe.size.x < win.x:
+		var k := vp.x / float(win.x)
+		left = max(28.0, safe.position.x * k + 8.0)
+		right = max(28.0, (win.x - safe.end.x) * k + 8.0)
+	_margin.add_theme_constant_override("margin_left", int(left))
+	_margin.add_theme_constant_override("margin_right", int(right))
+	_resize_overlays()
 
 
 func _build_settings_panel() -> void:
 	var r := _overlay_panel("AYARLAR")
 	_settings_panel = r[0]
 	var box: VBoxContainer = r[1]
+	_settings_panel.visibility_changed.connect(_resize_overlays)
 
 	var qrow := HBoxContainer.new()
 	box.add_child(qrow)
@@ -337,8 +420,8 @@ func _select_era(id: String) -> void:
 	_info_title.text = era.name
 	var body: String = str(era.subtitle) + "\n\n"
 	if era.get("implemented", false):
-		body += "Senin tarafın: %s\nKarşındaki ordu: %s\nÖzel saldırı: %s\n\n" % [era.player_side, era.enemy_faction, era.special_name]
-		body += "Nasıl oynanır:\n• Ekranın sol yarısında parmağını sağa-sola kaydır.\n• ATEŞ düğmesine bas; nişan yakındaki düşmana kendiliğinden kayar.\n• Gösterge dolunca TOP ATIŞI düğmesine bas."
+		body += "Rütben: %s\nKarşındaki ordu: %s\nÖzel saldırı: %s\n\n" % [GameState.current_rank().name, era.enemy_faction, era.special_name]
+		body += "Nasıl oynanır:\n• Ekranın sol yarısında parmağını sağa-sola kaydır.\n• ATEŞ düğmesine bas; nişan yakındaki düşmana kendiliğinden kayar.\n• Gösterge dolunca ŞAHİ TOP düğmesine bas.\n• Akçeyle KARAKTER bölümünden rütbe atla, SİLAHLAR'dan yeni silah al."
 		GameState.selected_era = id
 		_start_btn.disabled = not EraDatabase.is_unlocked(id)
 		_start_btn.text = "SAVAŞA BAŞLA"

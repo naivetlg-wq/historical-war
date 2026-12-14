@@ -21,6 +21,7 @@ var _grass_mat: ShaderMaterial
 var _fire_lights: Array = []
 var _distant_timer := 3.0
 var _horizon: Node3D
+var _build_queue: Array = []     # [Callable] – her karede bir parça inşa edilir (takılmayı önler)
 
 
 func setup(p: Node3D, era_data: Dictionary) -> void:
@@ -37,6 +38,9 @@ func setup(p: Node3D, era_data: Dictionary) -> void:
 	_make_materials()
 	_make_horizon()
 	_update_chunks()
+	# Başlangıçta önceden hepsini kur (oyun açılırken)
+	while not _build_queue.is_empty():
+		_build_queue.pop_front().call()
 
 
 # ================================================================= Malzemeler
@@ -123,6 +127,8 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	_update_chunks()
+	if not _build_queue.is_empty():
+		_build_queue.pop_front().call()
 	_horizon.global_position = Vector3(0, 0, player.global_position.z)
 	# Ateş ışıkları titrer
 	var t := Time.get_ticks_msec() * 0.001
@@ -155,39 +161,64 @@ func _make_chunk(i: int) -> Node3D:
 	var z0 := -i * CHUNK_LEN
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(i * 7919 + 13)
-	_build_ground(chunk, z0)
-	_build_grass(chunk, z0, rng)
-	_build_props(chunk, z0, rng)
+	_build_queue.append(func(): if is_instance_valid(chunk): _build_ground(chunk, z0))
+	_build_queue.append(func(): if is_instance_valid(chunk): _build_grass(chunk, z0, rng))
+	_build_queue.append(func(): if is_instance_valid(chunk): _build_props(chunk, z0, rng))
 	return chunk
 
 
 func _build_ground(chunk: Node3D, z0: float) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Yolun yakını sık, uzağı seyrek ızgara
+	# Yolun yakını sık, uzağı seyrek ızgara. Yükseklikler bir kez hesaplanır
+	# (eskiden her köşe için 5 kez hesaplanıyordu; telefonda takılma yapıyordu).
 	var xs: Array = []
 	var x := -HALF_WIDTH
 	while x < HALF_WIDTH + 0.01:
 		xs.append(x)
-		var ax: float = abs(x)
-		x += 2.0 if ax < 26.0 else 6.0
+		x += 2.0 if abs(x) < 26.0 else 6.0
 	var zs: Array = []
 	var zz := 0.0
 	while zz <= CHUNK_LEN + 0.01:
 		zs.append(z0 - zz)
 		zz += 4.0
-	for zi in zs.size() - 1:
-		for xi in xs.size() - 1:
-			var p := [Vector3(xs[xi], 0, zs[zi]), Vector3(xs[xi + 1], 0, zs[zi]),
-				Vector3(xs[xi + 1], 0, zs[zi + 1]), Vector3(xs[xi], 0, zs[zi + 1])]
-			for id in [0, 2, 1, 0, 3, 2]:
-				var v: Vector3 = p[id]
-				v.y = height_at(v.x, v.z)
-				st.set_normal(_normal_at(v.x, v.z))
-				st.set_uv(Vector2(v.x, v.z) * 0.1)
-				st.add_vertex(v)
+	var nx := xs.size()
+	var nz := zs.size()
+	var hgt := PackedFloat32Array()
+	hgt.resize(nx * nz)
+	for zi in nz:
+		for xi in nx:
+			hgt[zi * nx + xi] = height_at(xs[xi], zs[zi])
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	verts.resize(nx * nz)
+	norms.resize(nx * nz)
+	for zi in nz:
+		for xi in nx:
+			var i := zi * nx + xi
+			verts[i] = Vector3(xs[xi], hgt[i], zs[zi])
+			var xl: int = max(0, xi - 1)
+			var xr: int = min(nx - 1, xi + 1)
+			var zb: int = max(0, zi - 1)
+			var zf: int = min(nz - 1, zi + 1)
+			var dx: float = (hgt[zi * nx + xr] - hgt[zi * nx + xl]) / max(0.01, xs[xr] - xs[xl])
+			var dz: float = (hgt[zf * nx + xi] - hgt[zb * nx + xi]) / min(-0.01, zs[zf] - zs[zb])
+			norms[i] = Vector3(-dx, 1.0, -dz).normalized()
+	var idx := PackedInt32Array()
+	for zi in nz - 1:
+		for xi in nx - 1:
+			var a := zi * nx + xi
+			var b := a + 1
+			var c := a + nx + 1
+			var d := a + nx
+			idx.append_array([a, c, b, a, d, c])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = am
 	mi.material_override = _ground_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.add_child(mi)

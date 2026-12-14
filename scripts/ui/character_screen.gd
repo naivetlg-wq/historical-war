@@ -1,0 +1,193 @@
+class_name CharacterScreen
+extends PanelContainer
+## KARAKTER bölümü: askerini dışarıdan, 360 derece döndürülebilir sahnede gösterir.
+## Parmağınla sağa-sola sürükleyerek çevirebilirsin. Sağ tarafta rütbe yükseltme.
+
+signal closed
+signal changed
+
+const GOLD := Color(0.95, 0.78, 0.4)
+const CREAM := Color(0.95, 0.88, 0.76)
+
+var _vp: SubViewport
+var _pivot: Node3D
+var _model: Humanoid
+var _yaw := 0.0
+var _dragging := false
+var _idle_spin := true
+var _info: Label
+var _title: Label
+var _btn: Button
+var _make_btn: Callable
+
+
+func setup(make_button: Callable) -> void:
+	_make_btn = make_button
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.03, 0.02, 0.96)
+	add_theme_stylebox_override("panel", sb)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 18)
+	add_child(margin)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 18)
+	margin.add_child(hb)
+
+	# 3D sahne
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	svc.custom_minimum_size = Vector2(560, 480)
+	svc.gui_input.connect(_on_drag)
+	hb.add_child(svc)
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.msaa_3d = Viewport.MSAA_2X
+	svc.add_child(_vp)
+	_build_stage()
+
+	# Sağ panel
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(420, 0)
+	right.add_theme_constant_override("separation", 12)
+	hb.add_child(right)
+	_title = _lbl("", 34, GOLD)
+	right.add_child(_title)
+	_info = _lbl("", 20, CREAM)
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(_info)
+	right.add_child(_lbl("◄ Sürükleyerek askerini çevir ►", 16, Color(0.7, 0.62, 0.5)))
+	_btn = _make_btn.call("YÜKSEL", 24, Vector2(0, 70))
+	_btn.pressed.connect(_on_upgrade)
+	right.add_child(_btn)
+	var close: Button = _make_btn.call("KAPAT", 22, Vector2(0, 56))
+	close.pressed.connect(func():
+		visible = false
+		closed.emit())
+	right.add_child(close)
+	refresh()
+
+
+func _lbl(t: String, size: int, c: Color) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 4)
+	return l
+
+
+func _build_stage() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.07, 0.05, 0.04)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.45, 0.38)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.1, 0.07, 0.05)
+	env.fog_density = 0.05
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_vp.add_child(we)
+	var key := DirectionalLight3D.new()
+	key.light_color = Color(1.0, 0.78, 0.55)
+	key.light_energy = 1.4
+	key.rotation_degrees = Vector3(-35, -40, 0)
+	key.shadow_enabled = true
+	_vp.add_child(key)
+	var rim := OmniLight3D.new()
+	rim.light_color = Color(1.0, 0.5, 0.2)
+	rim.light_energy = 3.0
+	rim.omni_range = 6.0
+	rim.position = Vector3(-1.2, 2.0, -1.6)
+	_vp.add_child(rim)
+	var floor_mi := MeshInstance3D.new()
+	floor_mi.mesh = MeshMerger.cyl(1.4, 1.5, 0.12, 32)
+	floor_mi.material_override = Mats.wood(Color(0.25, 0.17, 0.1))
+	floor_mi.position = Vector3(0, -0.06, 0)
+	_vp.add_child(floor_mi)
+	var rug := MeshInstance3D.new()
+	rug.mesh = MeshMerger.cyl(1.1, 1.1, 0.01, 32)
+	rug.material_override = Mats.cloth(Color(0.5, 0.08, 0.07))
+	rug.position = Vector3(0, 0.005, 0)
+	_vp.add_child(rug)
+	_pivot = Node3D.new()
+	_vp.add_child(_pivot)
+	var cam := Camera3D.new()
+	cam.fov = 38.0
+	cam.position = Vector3(0, 1.25, 4.2)
+	_vp.add_child(cam)
+	cam.look_at(Vector3(0, 0.95, 0), Vector3.UP)
+
+
+func _weapon_kind() -> String:
+	var id: String = GameState.equipped.get("melee", "yeniceri_kilici")
+	match WeaponDatabase.get_weapon(id).get("model", "sword"):
+		"kargi":
+			return "spear"
+		"teber":
+			return "halberd"
+		"gurz", "sesper":
+			return "mace"
+	return "sword"
+
+
+func refresh() -> void:
+	if is_instance_valid(_model):
+		_model.queue_free()
+	var r := GameState.current_rank()
+	_model = Humanoid.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1453
+	_pivot.add_child(_model)
+	_model.build(r.outfit, rng, _weapon_kind())
+	_model.scale = Vector3.ONE
+	_model.rotation.y = PI
+	_model.set_run_speed(0.0)
+
+	_title.text = r.name
+	var txt := "%s\n\nCan: %d\nHasar gücü: x%.2f\n" % [r.desc, int(r.hp), float(r.dmg)]
+	txt += "Silahın: %s\n" % WeaponDatabase.get_weapon(GameState.equipped.get("melee", "")).get("name", "")
+	if GameState.rank < RankDatabase.RANKS.size() - 1:
+		var nx: Dictionary = RankDatabase.RANKS[GameState.rank + 1]
+		txt += "\nSonraki rütbe: %s\nCan %d, hasar x%.2f" % [nx.name, int(nx.hp), float(nx.dmg)]
+		_btn.text = "%s OL  (%d akçe)" % [nx.name.to_upper(), int(nx.price)]
+		_btn.disabled = GameState.coins < int(nx.price)
+	else:
+		txt += "\nEn yüksek rütbedesin!"
+		_btn.text = "EN YÜKSEK RÜTBE"
+		_btn.disabled = true
+	txt += "\n\nAkçen: %d" % GameState.coins
+	_info.text = txt
+
+
+func _on_upgrade() -> void:
+	if GameState.upgrade_rank():
+		AudioManager.play("crowd_allah_allah", -6.0, 0.0)
+		refresh()
+		changed.emit()
+
+
+func _on_drag(e: InputEvent) -> void:
+	if e is InputEventScreenTouch or e is InputEventMouseButton:
+		_dragging = e.pressed
+		_idle_spin = false
+	elif e is InputEventScreenDrag:
+		_yaw += e.relative.x * 0.012
+	elif e is InputEventMouseMotion and _dragging:
+		_yaw += e.relative.x * 0.012
+
+
+func _process(delta: float) -> void:
+	if not visible or _pivot == null:
+		return
+	if _idle_spin:
+		_yaw += delta * 0.5
+	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, _yaw, 1.0 - exp(-delta * 12.0))

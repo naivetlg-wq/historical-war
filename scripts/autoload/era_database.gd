@@ -13,7 +13,7 @@ const ERAS := {
 		"player_side": "Yeniçeri",
 		"enemy_faction": "Avrupa paralı askerleri (Landsknecht tarzı)",
 		"special": "ottoman_cannon",
-		"special_name": "TOP ATIŞI",
+		"special_name": "ŞAHİ TOP",
 		"weapons": ["yeniceri_kilici", "yeniceri_tufegi", "yeniceri_tabancasi"],
 		# Ortam / ışık
 		"sun_color": Color(1.0, 0.66, 0.42),

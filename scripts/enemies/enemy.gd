@@ -25,6 +25,20 @@ var _wobble_seed := 0.0
 var _idle_time := 0.0          # bazı askerler önce bekler
 var _side_drift := 0.0
 var _passed := false
+var _shouted := false
+static var _last_shout_ms := 0
+const SHOUTS := ["enemy_vorwaerts", "enemy_angriff", "enemy_kaiser", "enemy_toetet", "enemy_haltet", "enemy_los", "enemy_daister"]
+
+
+## Düşman kendi dilinde (Almanca) bağırır; üst üste binmesin diye aralıklı.
+func _shout(line: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_shout_ms < 1600:
+		return
+	if not ResourceLoader.exists("res://assets/audio/%s.wav" % line):
+		return
+	_last_shout_ms = now
+	AudioManager.play_at(line, global_position + Vector3(0, 1.6, 0), 6.0, 0.08)
 
 
 func setup(enemy_type: String, player: Player, rng: RandomNumberGenerator, difficulty: float) -> void:
@@ -95,6 +109,10 @@ func _physics_process(delta: float) -> void:
 		_face(to)
 		return
 
+	if not _shouted and dist < 30.0:
+		_shouted = true
+		if randf() < 0.45:
+			_shout(SHOUTS[randi() % SHOUTS.size()])
 	_stagger = max(0.0, _stagger - delta)
 	var spd := speed * (0.25 if _stagger > 0.0 else 1.0)
 	if _attack_timer >= 0.0:
@@ -115,6 +133,8 @@ func _physics_process(delta: float) -> void:
 	if not _has_attacked and _attack_timer < 0.0 and ahead > 0.2 and dist < ATTACK_RANGE + target.speed * 0.12:
 		_attack_timer = 0.0
 		humanoid.play_attack()
+		if randf() < 0.5:
+			_shout("enemy_stirb")
 	if _attack_timer >= 0.0:
 		_attack_timer += delta
 		if _attack_timer >= 0.3 and not _has_attacked:
@@ -133,7 +153,7 @@ func _face(dir: Vector3) -> void:
 	rotation.y = lerp_angle(rotation.y, yaw, 0.2)
 
 
-func take_hit(damage: float, hit_pos: Vector3, dir: Vector3, is_head: bool) -> void:
+func take_hit(damage: float, hit_pos: Vector3, dir: Vector3, is_head: bool, armor_pierce: float = 0.0) -> void:
 	if not _alive:
 		return
 	var world := get_tree().current_scene
@@ -141,8 +161,8 @@ func take_hit(damage: float, hit_pos: Vector3, dir: Vector3, is_head: bool) -> v
 	if is_head:
 		dmg *= 2.6
 	else:
-		dmg *= (1.0 - armor)
-	var metal_hit := armor > 0.2 and not is_head and randf() < armor + 0.2
+		dmg *= (1.0 - armor * (1.0 - armor_pierce))
+	var metal_hit := armor > 0.2 and not is_head and randf() < (armor + 0.2) * (1.0 - armor_pierce * 0.5)
 	if metal_hit or (is_head and humanoid.helmet != null and type_id == "zirhli"):
 		Effects.metal_sparks(world, hit_pos, -dir)
 		AudioManager.play_at("hit_armor", hit_pos, 2.0)
