@@ -12,7 +12,7 @@ const WEAPONS := {
 		"era": "ottoman",
 		"model": "sword",
 		"melee": true,
-		"damage": 95.0,
+		"damage": 80.0,
 		"fire_interval": 0.48,
 		"magazine": 0,
 		"reload_time": 1.0,
@@ -81,7 +81,7 @@ static func upgrade_cost(id: String, current_level: int) -> int:
 static func stats_for_level(id: String, level: int) -> Dictionary:
 	var w := get_weapon(id).duplicate()
 	var l: int = max(1, level) - 1
-	w.damage = float(w.damage) * (1.0 + 0.12 * l)
+	w.damage = float(w.damage) * (1.0 + 0.18 * l)
 	w.reload_time = float(w.reload_time) * pow(0.92, l)
 	if not w.get("melee", false):
 		w.magazine = int(w.magazine) + int(l / 2)

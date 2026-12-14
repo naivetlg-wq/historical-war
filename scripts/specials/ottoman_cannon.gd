@@ -7,7 +7,7 @@ extends SpecialAttack
 
 const RANGE := 95.0
 const BLAST_RADIUS := 7.5
-const MAX_SHELLS := 8
+const MAX_SHELLS := 6
 
 var _shells: Array = []
 var _t := 0.0
@@ -146,8 +146,23 @@ func _explode(pos: Vector3) -> void:
 
 
 ## Gülleler bittikten sonra önde kalan düşmanları da temizler.
+## Telefon donmasın diye her düşmana ayrı büyük patlama yerine en fazla 2
+## ek patlama + kalanlar için zaman içine yayılmış küçük toz/kan efekti.
 func _final_sweep() -> void:
-	var left: Array = spawner.enemies_ahead(RANGE)
+	var left: Array = spawner.enemies_ahead(RANGE).filter(func(e): return is_instance_valid(e) and e.is_alive())
+	var big := 0
+	var delay := 0.0
 	for e in left:
-		if is_instance_valid(e) and e.is_alive():
+		if not (is_instance_valid(e) and e.is_alive()):
+			continue
+		if big < 2:
+			big += 1
 			_explode(e.global_position)
+		else:
+			delay += 0.09
+			var en = e
+			get_tree().create_timer(delay).timeout.connect(func():
+				if is_instance_valid(en) and en.is_alive():
+					var w := get_tree().current_scene
+					Effects.dust(w, en.global_position + Vector3(0, 0.3, 0))
+					en.kill_by_explosion(en.global_position + Vector3(randf_range(-1, 1), 0, -1.5)))

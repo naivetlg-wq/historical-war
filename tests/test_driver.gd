@@ -16,6 +16,9 @@ var switched := false
 var switched_gun := false
 var sword_kills := 0
 var fps_samples: Array = []
+var special2_done := false
+var max_frame := 0.0
+var max_frame_t := 0.0
 
 
 func _ready() -> void:
@@ -32,6 +35,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	if t > 2.0 and delta > max_frame:
+		max_frame = delta
+		max_frame_t = t
 	if t > 1.0:
 		fps_samples.append(Engine.get_frames_per_second())
 	var p: Player = game.player
@@ -62,6 +68,10 @@ func _process(delta: float) -> void:
 		print("[TEST] kılıçla öldürme: ", game.kills)
 		sword_kills = game.kills
 		p.switch_weapon()
+	if t > 24.0 and not special2_done:
+		game.meter = game.METER_MAX
+		special2_done = game.try_special()
+		print("[TEST] 2. top atışı: ", special2_done, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size())
 	if t > 22.0 and not switched:
 		switched = true
 		p.get_weapon()._reloading = false
@@ -87,5 +97,6 @@ func _finish() -> void:
 		int(p.distance), game.kills, game.headshots, game.coins_run, damage_events, int(p.hp),
 		get_tree().get_nodes_in_group("enemies").size(), special_used, p.get_weapon().weapon_id, avg])
 	var ok: bool = game.kills > 0 and sword_kills > 0 and p.distance > 50.0 and special_used
+	print("[TEST] en uzun kare: %.3f sn (t=%.1f)" % [max_frame, max_frame_t])
 	print("[TEST] ", "BAŞARILI" if ok else "BAŞARISIZ")
 	get_tree().quit(0 if ok else 1)

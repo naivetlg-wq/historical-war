@@ -7,6 +7,9 @@ static var _soft_tex: ImageTexture
 static var _smoke_tex: ImageTexture
 static var _mat_cache: Dictionary = {}
 static var particle_quality := 1.0   # Grafik ayarından gelir (0.5 – 1.0)
+static var _active_lights := 0
+static var _scorch_mat: StandardMaterial3D
+const MAX_FLASH_LIGHTS := 3
 
 
 # ---------------------------------------------------------------- Dokular
@@ -198,6 +201,10 @@ static func metal_sparks(parent: Node, pos: Vector3, dir: Vector3) -> void:
 
 
 static func flash_light(parent: Node, pos: Vector3, color: Color, energy: float, light_range: float, duration: float) -> void:
+	# Aynı anda çok fazla ışık telefonda takılmaya yol açar: en fazla 3
+	if _active_lights >= MAX_FLASH_LIGHTS:
+		return
+	_active_lights += 1
 	var l := OmniLight3D.new()
 	l.light_color = color
 	l.light_energy = energy
@@ -207,7 +214,9 @@ static func flash_light(parent: Node, pos: Vector3, color: Color, energy: float,
 	l.global_position = pos
 	var tw := l.create_tween()
 	tw.tween_property(l, "light_energy", 0.0, duration).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(l.queue_free)
+	tw.tween_callback(func():
+		_active_lights = max(0, _active_lights - 1)
+		l.queue_free())
 
 
 static func tracer(parent: Node, from: Vector3, to: Vector3) -> void:
@@ -238,12 +247,13 @@ static func scorch(parent: Node, pos: Vector3, radius: float) -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2.ONE * radius * 2.0
 	mi.mesh = pm
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = soft_texture()
-	m.albedo_color = Color(0.05, 0.04, 0.03, 0.85)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 1.0
-	mi.material_override = m
+	if _scorch_mat == null:
+		_scorch_mat = StandardMaterial3D.new()
+		_scorch_mat.albedo_texture = soft_texture()
+		_scorch_mat.albedo_color = Color(0.05, 0.04, 0.03, 0.85)
+		_scorch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_scorch_mat.roughness = 1.0
+	mi.material_override = _scorch_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.global_position = pos + Vector3(0, 0.03, 0)
@@ -255,7 +265,7 @@ static func explosion(parent: Node, pos: Vector3, size: float = 1.0) -> void:
 	flash_light(parent, pos + Vector3(0, 2.0, 0), Color(1.0, 0.6, 0.3), 14.0, 28.0 * size, 0.6)
 	# Ateş topu
 	burst(parent, pos + Vector3(0, 0.8, 0), {
-		"kind": "fire", "amount": 26, "life": 0.75, "size": 2.2 * size,
+		"kind": "fire", "amount": 18, "life": 0.75, "size": 2.2 * size,
 		"dir": Vector3.UP, "spread": 70.0, "vmin": 3.0, "vmax": 9.0, "damp": 6.0,
 		"gravity": Vector3(0, 3.0, 0), "smin": 0.6, "smax": 1.4, "radius": 0.8 * size,
 		"scurve": _curve(0.5, 1.0, 0.3),
@@ -263,7 +273,7 @@ static func explosion(parent: Node, pos: Vector3, size: float = 1.0) -> void:
 	})
 	# Kara duman
 	burst(parent, pos + Vector3(0, 1.2, 0), {
-		"kind": "smoke", "amount": 22, "life": 4.5, "size": 3.0 * size,
+		"kind": "smoke", "amount": 12, "life": 4.0, "size": 3.0 * size,
 		"dir": Vector3.UP, "spread": 50.0, "vmin": 2.0, "vmax": 6.0, "damp": 2.2,
 		"gravity": Vector3(0.6, 1.2, 0), "smin": 0.5, "smax": 1.2, "radius": 1.0 * size,
 		"scurve": _curve(0.3, 1.0, 1.6), "explosive": 0.8,
@@ -271,14 +281,14 @@ static func explosion(parent: Node, pos: Vector3, size: float = 1.0) -> void:
 	})
 	# Toprak parçaları
 	burst(parent, pos + Vector3(0, 0.3, 0), {
-		"kind": "default", "amount": 30, "life": 1.6, "size": 0.14,
+		"kind": "default", "amount": 16, "life": 1.4, "size": 0.14,
 		"dir": Vector3.UP, "spread": 35.0, "vmin": 6.0, "vmax": 15.0, "damp": 0.2,
 		"gravity": Vector3(0, -12.0, 0), "smin": 0.5, "smax": 1.6,
 		"colors": _gradient([Color(0.2, 0.15, 0.1, 1), Color(0.2, 0.15, 0.1, 1)]),
 	})
 	# Kıvılcımlar
 	burst(parent, pos + Vector3(0, 0.6, 0), {
-		"kind": "spark", "amount": 24, "life": 1.2, "size": 0.08,
+		"kind": "spark", "amount": 12, "life": 1.0, "size": 0.08,
 		"dir": Vector3.UP, "spread": 80.0, "vmin": 5.0, "vmax": 14.0, "damp": 0.6,
 		"gravity": Vector3(0, -7.0, 0),
 		"colors": _gradient([Color(1, 0.8, 0.4, 1), Color(1, 0.35, 0.05, 0)]),

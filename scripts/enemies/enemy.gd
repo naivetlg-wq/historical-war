@@ -31,7 +31,7 @@ func setup(enemy_type: String, player: Player, rng: RandomNumberGenerator, diffi
 	type_id = enemy_type
 	data = EraDatabase.get_enemy_type(enemy_type)
 	target = player
-	hp = float(data.hp) * (1.0 + difficulty * 0.1)
+	hp = float(data.hp) * (1.0 + difficulty * 0.2)
 	speed = float(data.speed) * rng.randf_range(0.85, 1.15) * min(1.6, 1.0 + difficulty * 0.06)
 	armor = float(data.armor)
 	_wobble_seed = rng.randf() * 100.0

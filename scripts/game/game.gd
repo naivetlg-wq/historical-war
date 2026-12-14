@@ -84,6 +84,8 @@ func _ready() -> void:
 	AudioManager.play_ambience("ambience_battle", -5.0)
 	AudioManager.play_music("war_drums", -13.0)
 
+	get_tree().create_timer(0.3).timeout.connect(_prewarm_effects)
+
 	if "--autotest" in OS.get_cmdline_user_args():
 		var drv = load("res://tests/test_driver.gd").new()
 		add_child(drv)
@@ -106,6 +108,15 @@ func _process(delta: float) -> void:
 	hud.set_meter(meter, meter >= METER_MAX)
 	if Input.is_action_just_pressed("special"):
 		try_special()
+
+
+## Patlama/duman/ışık efektlerini oyunun başında uzakta bir kez çalıştırır;
+## böylece telefonda ilk top atışında grafik derlemesi yüzünden takılma olmaz.
+func _prewarm_effects() -> void:
+	var p := player.global_position + Vector3(0, -3.0, -60.0)
+	Effects.explosion(self, p, 0.3)
+	Effects.blood(self, p, Vector3.UP)
+	Effects.metal_sparks(self, p, Vector3.UP)
 
 
 func try_special() -> bool:
