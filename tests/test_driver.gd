@@ -1,0 +1,75 @@
+extends Node
+## Otomatik test sürücüsü (sadece geliştirme için).
+## Kullanım: godot --path . res://scenes/game/game.tscn -- --autotest [--seconds=30] [--shots=/klasör]
+## Oyunu kendi kendine oynar: ateş eder, sağa-sola kaçar, özel saldırıyı
+## kullanır; sonunda sonuçları yazdırıp çıkar.
+
+var game: Node
+var t := 0.0
+var duration := 30.0
+var shots_dir := ""
+var shot_times: Array = [2.5, 6.0, 9.6, 10.4, 14.0, 20.0]
+var _shot_i := 0
+var damage_events := 0
+var special_used := false
+var switched := false
+var fps_samples: Array = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	game = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seconds="):
+			duration = float(a.split("=")[1])
+		elif a.begins_with("--shots="):
+			shots_dir = a.split("=")[1]
+	game.player.damaged.connect(func(_a): damage_events += 1)
+	print("[TEST] başladı, süre=", duration)
+
+
+func _process(delta: float) -> void:
+	t += delta
+	if t > 1.0:
+		fps_samples.append(Engine.get_frames_per_second())
+	var p: Player = game.player
+	# Sağa-sola kaçma
+	p.steer_input += sin(t * 0.9) * 0.05
+	# Sürekli ateş
+	if p.alive:
+		Input.action_press("fire")
+	# Can azalınca testi sürdürmek için iyileştir
+	if p.hp < 35.0 and p.alive:
+		p.heal(100.0)
+	# 9. saniyede özel saldırı
+	if t > 9.0 and not special_used:
+		game.meter = game.METER_MAX
+		special_used = game.try_special()
+		print("[TEST] özel saldırı tetiklendi: ", special_used, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size())
+	if t > 15.0 and not switched:
+		switched = true
+		p.get_weapon()._reloading = false
+		p.switch_weapon()
+	if shots_dir != "" and _shot_i < shot_times.size() and t >= shot_times[_shot_i]:
+		var img := get_viewport().get_texture().get_image()
+		var path := "%s/shot_%02d.png" % [shots_dir, _shot_i]
+		img.save_png(path)
+		print("[TEST] ekran görüntüsü: ", path)
+		_shot_i += 1
+	if t >= duration:
+		_finish()
+
+
+func _finish() -> void:
+	Input.action_release("fire")
+	var p: Player = game.player
+	var avg := 0.0
+	for f in fps_samples:
+		avg += f
+	avg = avg / max(1, fps_samples.size())
+	print("[TEST] SONUÇ mesafe=%d m, öldürme=%d, kafadan=%d, akçe=%d, hasar_olayı=%d, can=%d, canlı_düşman=%d, özel=%s, silah=%s, ortalama_fps=%.1f" % [
+		int(p.distance), game.kills, game.headshots, game.coins_run, damage_events, int(p.hp),
+		get_tree().get_nodes_in_group("enemies").size(), special_used, p.get_weapon().weapon_id, avg])
+	var ok: bool = game.kills > 0 and p.distance > 50.0 and special_used
+	print("[TEST] ", "BAŞARILI" if ok else "BAŞARISIZ")
+	get_tree().quit(0 if ok else 1)

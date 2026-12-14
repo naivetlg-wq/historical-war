@@ -1,0 +1,389 @@
+class_name WorldGenerator
+extends Node3D
+## Sonsuz savaş alanı: oyuncu ilerledikçe önde yeni parçalar (chunk) oluşturur,
+## arkada kalanları siler. Zemin, çimen, ağaçlar, ordugâh, toplar, ateşler, duman.
+
+const CHUNK_LEN := 40.0
+const HALF_WIDTH := 95.0
+const AHEAD := 6
+const BEHIND := 1
+const ROAD_FLAT := 9.0
+
+var player: Node3D
+var era: Dictionary
+var quality: Dictionary
+var chunks: Dictionary = {}
+var _noise := FastNoiseLite.new()
+var _hill_noise := FastNoiseLite.new()
+var _ground_mat: ShaderMaterial
+var _grass_mesh: ArrayMesh
+var _grass_mat: ShaderMaterial
+var _fire_lights: Array = []
+var _distant_timer := 3.0
+var _horizon: Node3D
+
+
+func setup(p: Node3D, era_data: Dictionary) -> void:
+	player = p
+	era = era_data
+	quality = GameState.quality_profile()
+	PropLibrary.palette.tree = era.get("tree_color", Color(0.22, 0.27, 0.13))
+	_noise.seed = 1337
+	_noise.frequency = 0.035
+	_noise.fractal_octaves = 3
+	_hill_noise.seed = 4242
+	_hill_noise.frequency = 0.008
+	_hill_noise.fractal_octaves = 3
+	_make_materials()
+	_make_horizon()
+	_update_chunks()
+
+
+# ================================================================= Malzemeler
+func _make_materials() -> void:
+	var nt := NoiseTexture2D.new()
+	var n := FastNoiseLite.new()
+	n.frequency = 0.02
+	n.fractal_octaves = 5
+	nt.noise = n
+	nt.seamless = true
+	nt.width = 512
+	nt.height = 512
+	nt.generate_mipmaps = true
+	var nrm := NoiseTexture2D.new()
+	var n2 := FastNoiseLite.new()
+	n2.frequency = 0.09
+	n2.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n2.fractal_octaves = 2
+	nrm.noise = n2
+	nrm.seamless = true
+	nrm.as_normal_map = true
+	nrm.bump_strength = 2.5
+	nrm.width = 512
+	nrm.height = 512
+	nrm.generate_mipmaps = true
+
+	_ground_mat = ShaderMaterial.new()
+	_ground_mat.shader = load("res://shaders/ground.gdshader")
+	var gc: Color = era.get("grass_color", Color(0.36, 0.36, 0.2))
+	var dc: Color = era.get("dirt_color", Color(0.36, 0.28, 0.2))
+	_ground_mat.set_shader_parameter("grass_color", gc)
+	_ground_mat.set_shader_parameter("grass_color2", gc.lerp(Color(0.55, 0.48, 0.3), 0.35))
+	_ground_mat.set_shader_parameter("dirt_color", dc)
+	_ground_mat.set_shader_parameter("mud_color", dc * 0.55)
+	_ground_mat.set_shader_parameter("noise_tex", nt)
+	_ground_mat.set_shader_parameter("detail_normal", nrm)
+
+	_grass_mat = ShaderMaterial.new()
+	_grass_mat.shader = load("res://shaders/grass.gdshader")
+	_grass_mat.set_shader_parameter("base_color", gc * 0.55)
+	_grass_mat.set_shader_parameter("tip_color", gc.lerp(Color(0.62, 0.56, 0.32), 0.5))
+	_grass_mesh = _build_grass_tuft()
+
+
+func _build_grass_tuft() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in 14:
+		var base := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
+		var h := rng.randf_range(0.18, 0.45)
+		var a := rng.randf() * TAU
+		var side := Vector3(cos(a), 0, sin(a)) * 0.035
+		var lean := Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15))
+		var tip := base + Vector3(0, h, 0) + lean
+		for v in [[base - side, 0.0], [base + side, 0.0], [tip, 1.0]]:
+			st.set_color(Color.WHITE)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0, v[1]))
+			st.add_vertex(v[0])
+	return st.commit()
+
+
+# ================================================================= Yükseklik
+func height_at(x: float, z: float) -> float:
+	var ax: float = abs(x)
+	var side := smoothstep(ROAD_FLAT, 24.0, ax)
+	var far := smoothstep(30.0, 90.0, ax)
+	var h := side * (_noise.get_noise_2d(x, z) * 2.0 + 0.9)
+	h += far * (_hill_noise.get_noise_2d(x, z) * 12.0 + 9.0)
+	return h
+
+
+func _normal_at(x: float, z: float) -> Vector3:
+	var e := 0.8
+	var hx := height_at(x + e, z) - height_at(x - e, z)
+	var hz := height_at(x, z + e) - height_at(x, z - e)
+	return Vector3(-hx, 2.0 * e, -hz).normalized()
+
+
+# ================================================================= Parçalar
+func _process(delta: float) -> void:
+	if player == null:
+		return
+	_update_chunks()
+	_horizon.global_position = Vector3(0, 0, player.global_position.z)
+	# Ateş ışıkları titrer
+	var t := Time.get_ticks_msec() * 0.001
+	for l in _fire_lights:
+		if is_instance_valid(l):
+			l.light_energy = l.get_meta("base") * (0.8 + 0.2 * sin(t * 13.0 + l.get_meta("seed")) + 0.12 * sin(t * 31.0))
+	_distant_battle(delta)
+
+
+func _update_chunks() -> void:
+	var idx := int(floor(-player.global_position.z / CHUNK_LEN))
+	var wanted := {}
+	for i in range(idx - BEHIND, idx + AHEAD + 1):
+		wanted[i] = true
+		if not chunks.has(i):
+			chunks[i] = _make_chunk(i)
+	for k in chunks.keys():
+		if not wanted.has(k):
+			var c: Node3D = chunks[k]
+			for l in c.get_meta("lights", []):
+				_fire_lights.erase(l)
+			c.queue_free()
+			chunks.erase(k)
+
+
+func _make_chunk(i: int) -> Node3D:
+	var chunk := Node3D.new()
+	chunk.name = "Chunk_%d" % i
+	add_child(chunk)
+	var z0 := -i * CHUNK_LEN
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(i * 7919 + 13)
+	_build_ground(chunk, z0)
+	_build_grass(chunk, z0, rng)
+	_build_props(chunk, z0, rng)
+	return chunk
+
+
+func _build_ground(chunk: Node3D, z0: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Yolun yakını sık, uzağı seyrek ızgara
+	var xs: Array = []
+	var x := -HALF_WIDTH
+	while x < HALF_WIDTH + 0.01:
+		xs.append(x)
+		var ax: float = abs(x)
+		x += 2.0 if ax < 26.0 else 6.0
+	var zs: Array = []
+	var zz := 0.0
+	while zz <= CHUNK_LEN + 0.01:
+		zs.append(z0 - zz)
+		zz += 4.0
+	for zi in zs.size() - 1:
+		for xi in xs.size() - 1:
+			var p := [Vector3(xs[xi], 0, zs[zi]), Vector3(xs[xi + 1], 0, zs[zi]),
+				Vector3(xs[xi + 1], 0, zs[zi + 1]), Vector3(xs[xi], 0, zs[zi + 1])]
+			for id in [0, 2, 1, 0, 3, 2]:
+				var v: Vector3 = p[id]
+				v.y = height_at(v.x, v.z)
+				st.set_normal(_normal_at(v.x, v.z))
+				st.set_uv(Vector2(v.x, v.z) * 0.1)
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _ground_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(mi)
+
+
+func _build_grass(chunk: Node3D, z0: float, rng: RandomNumberGenerator) -> void:
+	var count := int(quality.grass)
+	if count <= 0:
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _grass_mesh
+	mm.instance_count = count
+	for n in count:
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		# Yola yakın daha yoğun
+		var ax := 5.0 + pow(rng.randf(), 1.5) * 34.0
+		var px := side * ax
+		var pz := z0 - rng.randf() * CHUNK_LEN
+		var s := rng.randf_range(0.7, 1.5)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
+		mm.set_instance_transform(n, Transform3D(b, Vector3(px, height_at(px, pz) - 0.02, pz)))
+		var tone := rng.randf_range(0.75, 1.15)
+		mm.set_instance_color(n, Color(tone, tone * rng.randf_range(0.95, 1.05), tone * 0.9))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = _grass_mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(mmi)
+
+
+func _place(chunk: Node3D, kind: String, x: float, z: float, rot_y: float, s: float = 1.0, shadow: bool = true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = PropLibrary.get_mesh(kind)
+	mi.position = Vector3(x, height_at(x, z) - 0.05, z)
+	mi.rotation.y = rot_y
+	mi.scale = Vector3.ONE * s
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(mi)
+	return mi
+
+
+func _build_props(chunk: Node3D, z0: float, rng: RandomNumberGenerator) -> void:
+	var dens := float(quality.props)
+	var lights: Array = []
+	# Ağaçlar
+	var trees := ["oak_a", "oak_b", "cypress", "dead_tree_a", "dead_tree_b", "oak_a", "dead_tree_a"]
+	for n in int(14 * dens):
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		var x := side * rng.randf_range(15.0, 80.0)
+		var z := z0 - rng.randf() * CHUNK_LEN
+		_place(chunk, trees[rng.randi() % trees.size()], x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.35), abs(x) < 40.0)
+	# Yol kenarı enkazı
+	var road_items := ["rock_a", "rock_b", "barrel", "cart", "crates", "palisade", "logs", "barrel", "banner", "cannon"]
+	for n in int(rng.randi_range(4, 7) * dens):
+		var side2 := -1.0 if rng.randf() < 0.5 else 1.0
+		var kind: String = road_items[rng.randi() % road_items.size()]
+		var x2 := side2 * rng.randf_range(8.8, 16.0)
+		var z2 := z0 - rng.randf() * CHUNK_LEN
+		var rot := rng.randf() * TAU
+		if kind == "cannon":
+			rot = PI + rng.randf_range(-0.5, 0.5)
+		elif kind == "palisade":
+			rot = rng.randf_range(-0.3, 0.3)
+		_place(chunk, kind, x2, z2, rot, rng.randf_range(0.9, 1.15))
+	# Ordugâh (çadırlar + ateş)
+	if rng.randf() < 0.45:
+		var side3 := -1.0 if rng.randf() < 0.5 else 1.0
+		var cx := side3 * rng.randf_range(20.0, 34.0)
+		var cz := z0 - rng.randf_range(5.0, 35.0)
+		if rng.randf() < 0.35:
+			_place(chunk, "tent_big", cx, cz, rng.randf_range(-0.3, 0.3))
+		for n in rng.randi_range(2, 4):
+			_place(chunk, "tent", cx + rng.randf_range(-12, 12), cz + rng.randf_range(-10, 10), rng.randf() * TAU, rng.randf_range(0.85, 1.1))
+		lights.append(_bonfire(chunk, cx - side3 * 7.0, cz + rng.randf_range(-4, 4)))
+	elif rng.randf() < 0.4:
+		var side4 := -1.0 if rng.randf() < 0.5 else 1.0
+		lights.append(_bonfire(chunk, side4 * rng.randf_range(10.0, 18.0), z0 - rng.randf() * CHUNK_LEN))
+	# Uzakta yükselen duman sütunları
+	if rng.randf() < 0.55:
+		var side5 := -1.0 if rng.randf() < 0.5 else 1.0
+		_smoke_column(chunk, side5 * rng.randf_range(25.0, 65.0), z0 - rng.randf() * CHUNK_LEN, rng.randf_range(0.8, 1.5))
+	lights = lights.filter(func(l): return l != null)
+	chunk.set_meta("lights", lights)
+
+
+func _bonfire(chunk: Node3D, x: float, z: float) -> OmniLight3D:
+	var y := height_at(x, z)
+	_place(chunk, "logs", x, z, 0.0, 1.0, false)
+	var fire := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.7, 0.9)
+	q.material = Effects.particle_material("fire")
+	fire.mesh = q
+	fire.amount = int(18 * float(quality.particles)) + 4
+	fire.lifetime = 0.8
+	fire.direction = Vector3.UP
+	fire.spread = 12.0
+	fire.initial_velocity_min = 1.0
+	fire.initial_velocity_max = 2.2
+	fire.gravity = Vector3(0, 1.5, 0)
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = 0.35
+	fire.scale_amount_min = 0.6
+	fire.scale_amount_max = 1.2
+	fire.scale_amount_curve = Effects._curve(0.6, 1.0, 0.2)
+	fire.color_ramp = Effects._gradient([Color(1, 0.8, 0.4, 0.0), Color(1, 0.6, 0.2, 0.9), Color(0.8, 0.2, 0.05, 0.0)], [0.0, 0.2, 1.0])
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fire.position = Vector3(x, y + 0.25, z)
+	chunk.add_child(fire)
+	var smoke := CPUParticles3D.new()
+	var q2 := QuadMesh.new()
+	q2.size = Vector2(1.4, 1.4)
+	q2.material = Effects.particle_material("smoke")
+	smoke.mesh = q2
+	smoke.amount = int(10 * float(quality.particles)) + 3
+	smoke.lifetime = 4.0
+	smoke.direction = Vector3.UP
+	smoke.spread = 10.0
+	smoke.initial_velocity_min = 1.0
+	smoke.initial_velocity_max = 1.6
+	smoke.gravity = Vector3(0.5, 0.3, 0)
+	smoke.scale_amount_curve = Effects._curve(0.4, 1.0, 2.2)
+	smoke.color_ramp = Effects._gradient([Color(0.2, 0.18, 0.16, 0.0), Color(0.22, 0.2, 0.18, 0.5), Color(0.3, 0.3, 0.3, 0.0)], [0.0, 0.15, 1.0])
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smoke.position = Vector3(x, y + 1.0, z)
+	chunk.add_child(smoke)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.55, 0.25)
+	l.light_energy = 2.2
+	l.omni_range = 11.0
+	l.shadow_enabled = false
+	l.position = Vector3(x, y + 1.0, z)
+	l.set_meta("base", 2.2)
+	l.set_meta("seed", randf() * 10.0)
+	chunk.add_child(l)
+	_fire_lights.append(l)
+	return l
+
+
+func _smoke_column(chunk: Node3D, x: float, z: float, s: float) -> void:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(6, 6) * s
+	q.material = Effects.particle_material("smoke")
+	p.mesh = q
+	p.amount = int(14 * float(quality.particles)) + 4
+	p.lifetime = 12.0
+	p.preprocess = 12.0
+	p.direction = Vector3.UP
+	p.spread = 8.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 3.0
+	p.gravity = Vector3(1.2, 0.2, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 2.0 * s
+	p.scale_amount_curve = Effects._curve(0.4, 1.0, 2.6)
+	p.color_ramp = Effects._gradient([Color(0.15, 0.13, 0.12, 0.0), Color(0.16, 0.14, 0.13, 0.75), Color(0.35, 0.33, 0.32, 0.0)], [0.0, 0.1, 1.0])
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = Vector3(x, height_at(x, z) + 1.0, z)
+	chunk.add_child(p)
+
+
+# ================================================================= Ufuk
+func _make_horizon() -> void:
+	_horizon = Node3D.new()
+	_horizon.name = "Horizon"
+	add_child(_horizon)
+	var g := MeshMerger.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var mat := Mats.plain(Color(0.24, 0.24, 0.25), 1.0)
+	var mat2 := Mats.plain(Color(0.2, 0.21, 0.2), 1.0)
+	# Yumuşak, yuvarlak tepeler (sıra dağlar)
+	for i in 34:
+		var a := deg_to_rad(-175.0 + i * 10.5 + rng.randf_range(-4, 4))
+		var d := rng.randf_range(230.0, 340.0)
+		var pos := Vector3(sin(a) * d, -6.0, -cos(a) * d)
+		var r := rng.randf_range(45.0, 95.0)
+		var h := rng.randf_range(18.0, 46.0)
+		g.add_part(MeshMerger.sphere(1.0, 14, 7, true), mat if i % 2 == 0 else mat2, pos,
+			Vector3(0, rng.randf() * 180.0, 0), Vector3(r, h, r * rng.randf_range(0.6, 1.0)))
+	var mi := MeshInstance3D.new()
+	mi.mesh = g.build()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_horizon.add_child(mi)
+
+
+# ================================================================= Uzak savaş
+func _distant_battle(delta: float) -> void:
+	_distant_timer -= delta
+	if _distant_timer > 0.0:
+		return
+	_distant_timer = randf_range(3.5, 9.0)
+	var side := -1.0 if randf() < 0.5 else 1.0
+	var pos := player.global_position + Vector3(side * randf_range(45, 110), 3.0, -randf_range(20, 120))
+	Effects.flash_light(self, pos, Color(1.0, 0.6, 0.3), 9.0, 60.0, 0.35)
+	AudioManager.play_at("cannon_fire", pos, 6.0, 0.15)
