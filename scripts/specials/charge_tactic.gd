@@ -34,7 +34,7 @@ func activate() -> void:
 		tier = 2
 	var weapon := "spear" if mounted else ""
 	var p0 := player.global_position
-	_duration = 8.0 if mounted else 6.5   # atlılar daha ağır ve gerçekçi ilerler
+	_duration = 12.0 if mounted else 10.5   # oyuncuya göre yavaş ve görünür ilerleyiş
 	var start_delay := 0.0 if _volley_done else 1.3
 	if not _volley_done:
 		_volley(p0)
@@ -50,17 +50,21 @@ func activate() -> void:
 		match pattern:
 			"flank":
 				var side := -1.0 if i % 2 == 0 else 1.0
-				u["a"] = Vector3(side * _rng.randf_range(24.0, 32.0), 0, -_rng.randf_range(18.0, 70.0))
+				u["a"] = Vector3(side * _rng.randf_range(24.0, 32.0), 0, -_rng.randf_range(14.0, 45.0))
 				u["b"] = Vector3(-side * _rng.randf_range(24.0, 32.0), 0, u.a.z - _rng.randf_range(5.0, 20.0))
 				u["c"] = (u.a + u.b) * 0.5
 			"crescent":
 				var side2 := -1.0 if i % 2 == 0 else 1.0
 				u["a"] = Vector3(side2 * _rng.randf_range(8.0, 12.0), 0, _rng.randf_range(6.0, 14.0))
-				u["c"] = Vector3(side2 * _rng.randf_range(17.0, 22.0), 0, -_rng.randf_range(22.0, 32.0))
-				u["b"] = Vector3(side2 * _rng.randf_range(0.5, 3.0), 0, -_rng.randf_range(50.0, 60.0))
+				u["c"] = Vector3(side2 * _rng.randf_range(17.0, 22.0), 0, -_rng.randf_range(16.0, 22.0))
+				u["b"] = Vector3(side2 * _rng.randf_range(0.5, 3.0), 0, -_rng.randf_range(38.0, 44.0))
 			_:
-				u["a"] = Vector3(lane, 0, _rng.randf_range(8.0, 18.0))
-				u["b"] = Vector3(lane * 0.8, 0, -62.0)
+				if mounted:
+					u["a"] = Vector3(lane, 0, _rng.randf_range(8.0, 14.0))
+					u["b"] = Vector3(lane * 0.8, 0, -44.0)
+				else:
+					u["a"] = Vector3(lane, 0, _rng.randf_range(2.0, 6.0))
+					u["b"] = Vector3(lane * 0.9, 0, -30.0)
 				u["c"] = (u.a + u.b) * 0.5
 		u["dur"] = _duration - u.t0
 		d.root.global_position = p0 + u.a
@@ -130,7 +134,7 @@ func _process(delta: float) -> void:
 		root.global_position = world_pos
 		if dir.length_squared() > 0.0001:
 			root.rotation.y = atan2(-dir.x, -dir.z)
-		var spd := 9.0 if u.horse else 6.0
+		var spd := 7.0 if u.horse else 4.5
 		if u.horse:
 			u.horse.set_run_speed(spd)
 			u.body.set_run_speed(0.0)

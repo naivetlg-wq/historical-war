@@ -41,6 +41,7 @@ var settings: Dictionary = {
 	"steer_sensitivity": 1.0,
 	"camera_mode": 1,        # 1 = birinci şahıs (varsayılan), 0 = arkadan (üçüncü şahıs)
 	"camera_v3": true,
+	"lang_v4": true,
 	"language": "",          # "tr" Türkçe, "en" English ("" = telefonun diline göre)
 }
 
@@ -352,6 +353,10 @@ func load_game() -> void:
 		if not s.has("camera_v3"):
 			settings["camera_mode"] = 1
 			settings["camera_v3"] = true
+		# Sürüm 0.4: 0.3'te telefon diline göre İngilizce seçilmiş olabilir → Türkçeye dön
+		if not s.has("lang_v4"):
+			settings["language"] = "tr"
+			settings["lang_v4"] = true
 
 
 func reset_save() -> void:

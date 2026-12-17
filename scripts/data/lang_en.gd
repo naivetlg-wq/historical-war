@@ -692,7 +692,7 @@ const EN := {
 	"Yardımcı (Cirit, Balta, Tabanca)": "Sidearm (Javelin, Axe, Pistol)",
 	"Dil / Language": "Language / Dil",
 	"English": "English",
-	"Sürüm 0.3": "Version 0.3",
+	"Sürüm 0.4": "Version 0.4",
 	"Ok": "Arrows",
 	"Okluk": "Bolts",
 	"BİRİNCİ ŞAHIS": "FIRST PERSON",

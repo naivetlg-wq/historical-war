@@ -1,0 +1,36 @@
+# Kamu malı (NPS, ABD Milli Parklar) ve CC0 (OpenGameArt) gerçek silah kayıtlarını indirir.
+# İşlenmemiş kayıtlar tools/raw_sounds/ klasörüne kaydedilir (oyuna doğrudan girmez).
+name: Gercek silah kayitlarini indir
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Indir
+        run: |
+          mkdir -p tools/raw_sounds && cd tools/raw_sounds
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+          for u in \
+            https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-MusketFireMIMA.mp3 \
+            https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-cannon.mp3 \
+            https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-battlesounds.mp3 ; do
+            curl -sSL -A "$UA" -o "$(basename $u)" "$u" || echo "HATA $u"
+          done
+          curl -sSL -A "$UA" https://opengameart.org/content/gunshots -o oga_gunshots.html
+          grep -o 'https://opengameart.org/sites/default/files/[^"]*\.wav' oga_gunshots.html | sort -u > oga_list.txt || true
+          cat oga_list.txt
+          while read u; do curl -sSL -A "$UA" -o "oga_$(basename "$u" | sed 's/%20/_/g')" "$u"; done < oga_list.txt
+          rm -f oga_gunshots.html
+          ls -la
+          file * || true
+      - name: Kaydet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add tools/raw_sounds
+          git commit -m "Ham silah kayitlari (NPS kamu mali, OGA CC0) [skip ci]" || echo "degisiklik yok"
+          git push

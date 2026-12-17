@@ -149,14 +149,6 @@ func _build_layout() -> void:
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	stats.add_child(_coins_label)
 	stats.add_child(_best_label)
-	# Dil düğmesi: Türkçe <-> English
-	var lang_btn := _btn("ENGLISH" if I18n.current() == "tr" else "TÜRKÇE", 17, Vector2(130, 46))
-	lang_btn.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	lang_btn.pressed.connect(func():
-		_click()
-		I18n.set_language("en" if I18n.current() == "tr" else "tr")
-		get_tree().reload_current_scene())
-	top.add_child(lang_btn)
 
 	# Orta: medeniyet listesi + çağ/bölüm/bilgi kartı
 	var mid := HBoxContainer.new()
@@ -253,7 +245,7 @@ func _build_layout() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(spacer)
-	bottom.add_child(_lbl(tr("Sürüm 0.3"), 16, Color(0.7, 0.62, 0.5)))
+	bottom.add_child(_lbl(tr("Sürüm 0.4"), 16, Color(0.7, 0.62, 0.5)))
 
 
 func _overlay_panel(title: String) -> Array:

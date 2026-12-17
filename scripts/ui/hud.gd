@@ -317,6 +317,7 @@ func hide_pip() -> void:
 		tw.tween_property(_pip, "modulate:a", 0.0, 0.3)
 		tw.tween_callback(func():
 			_pip.visible = false
+			_set_special_ui_visible(true)
 			_pip_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
 
 
@@ -326,8 +327,16 @@ func _layout_pip() -> void:
 	var ins := _safe_insets()
 	var w := _vp_size.x - ins.y
 	_pip.reset_size()
-	var x := w - 82 * 2 - 36 - 62 * 2 - 150 - _pip.size.x - 24
-	_pip.position = Vector2(max(ins.x + 20.0, x), _vp_size.y - _pip.size.y - 22)
+	# Sağ alt köşe: ATEŞ ve DOLDUR düğmelerinin hemen solu. Taktik göstergesi bu sırada gizlenir.
+	var x := w - 82 * 2 - 36 - 46 * 2 - 24 - 14 - _pip.size.x
+	_pip.position = Vector2(max(ins.x + 20.0, x), _vp_size.y - _pip.size.y - 18)
+	_set_special_ui_visible(not _pip.visible)
+
+
+func _set_special_ui_visible(v: bool) -> void:
+	for n in [_special_bar, _special_btn, _tactic_btn]:
+		if n:
+			n.modulate.a = (0.85 if n == _special_bar else 1.0) if v else 0.0
 
 
 func _small_button(text: String) -> Button:
@@ -611,10 +620,10 @@ func _process(delta: float) -> void:
 	_pulse_t += delta
 	if _special_ready:
 		var k := 0.75 + 0.25 * sin(_pulse_t * 6.0)
-		_special_bar.modulate = Color(1.0, k, k * 0.7)
+		_special_bar.modulate = Color(1.0, k, k * 0.7, _special_bar.modulate.a)
 		_special_label.add_theme_color_override("font_color", GOLD)
 	else:
-		_special_bar.modulate = Color(1, 1, 1, 0.85)
+		_special_bar.modulate = Color(1, 1, 1, _special_bar.modulate.a)
 		_special_label.add_theme_color_override("font_color", Color(0.75, 0.7, 0.62))
 	if Input.is_action_just_pressed("pause") and not _game_over.visible:
 		pause_toggled.emit()
