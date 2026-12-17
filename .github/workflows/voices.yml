@@ -5,6 +5,10 @@ name: Asker sesleri (Gemini)
 
 on:
   workflow_dispatch:
+    inputs:
+      derle:
+        description: "Sesler eklenince iPhone/Android derlemesini başlat"
+        default: "evet"
   schedule:
     - cron: "23 * * * *"
   push:
@@ -29,7 +33,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          pip install numpy >/dev/null
+          pip install numpy edge-tts >/dev/null
           python3 tools/gen_voices.py assets/audio
       - name: Değişiklik varsa kaydet ve derlemeleri başlat
         env:
@@ -41,8 +45,10 @@ jobs:
             git add assets/audio
             git commit -m "Gemini TTS asker sesleri eklendi"
             git push
-            gh workflow run ios.yml --ref main || true
-            gh workflow run android.yml --ref main || true
+            if [ "${{ github.event.inputs.derle }}" != "hayir" ]; then
+              gh workflow run ios.yml --ref main || true
+              gh workflow run android.yml --ref main || true
+            fi
           else
             echo "Yeni ses yok."
           fi

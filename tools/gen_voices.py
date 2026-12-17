@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Asker seslerini Gemini TTS ile üretir (doğal insan sesi, robotik değil).
-GitHub Actions'ta GEMINI_API_KEY gizli anahtarıyla çalışır; sadece eksik
-dosyaları üretir. Satırlar: tools/voice_lines.json
+"""Asker seslerini üretir (doğal insan sesi, robotik değil).
+ - GEMINI_API_KEY varsa: Gemini TTS (en iyisi, bağıran komutan sesi).
+ - Yoksa: Microsoft Edge sinir ağı sesleri (edge-tts, anahtarsız, doğal).
+Sadece eksik dosyaları üretir (FORCE_GEMINI=1 ile Edge seslerinin yerine Gemini yazılır).
+Satırlar: tools/voice_lines.json
 Çıktı: assets/audio/v_<ses_seti>_<anahtar>.wav (44.1 kHz mono)
 """
 import base64, json, os, sys, time, wave, urllib.request, urllib.error
@@ -56,14 +58,60 @@ def finish(pcm, rate, path):
         w.writeframes((x * 32767).astype(np.int16).tobytes())
 
 
+EDGE_VOICES = {
+    "Turkish": "tr-TR-AhmetNeural",
+    "Arabic": "ar-SA-HamedNeural",
+    "French": "fr-FR-HenriNeural",
+    "English": "en-GB-RyanNeural",
+    "Latin (Classical Latin pronunciation)": "it-IT-DiegoNeural",
+    "Italian": "it-IT-DiegoNeural",
+    "German": "de-DE-ConradNeural",
+}
+
+
+def edge(text, lang, path):
+    """edge-tts ile üret, savaş alanı için işle (hafif sertlik + açık hava yankısı)."""
+    import asyncio, subprocess, tempfile
+    import edge_tts
+    voice = EDGE_VOICES.get(lang, "en-GB-RyanNeural")
+    tmp = tempfile.mktemp(suffix=".mp3")
+    comm = edge_tts.Communicate(text, voice, rate="+8%", pitch="-4Hz", volume="+20%")
+    asyncio.run(comm.save(tmp))
+    raw = tmp + ".wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-ac", "1", "-ar", "24000", raw], check=True)
+    with wave.open(raw) as w:
+        pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32768
+    # Bağırış hissi: hafif doygunluk + kısa açık hava yankısı
+    x = np.tanh(pcm * 2.2) / np.tanh(2.2)
+    ir = np.zeros(int(24000 * 0.5))
+    for d, g in ((0.045, 0.22), (0.11, 0.14), (0.19, 0.09), (0.31, 0.05)):
+        ir[int(24000 * d)] = g
+    ir[0] = 1.0
+    x = np.convolve(x, ir)[: len(x) + int(24000 * 0.35)]
+    finish(x, 24000, path)
+
+
 def main():
     lines = json.load(open(os.path.join(os.path.dirname(__file__), "voice_lines.json"), encoding="utf-8"))
-    missing = [l for l in lines if not os.path.exists(os.path.join(OUT, l["file"] + ".wav"))]
+    force = os.environ.get("FORCE_GEMINI", "") == "1" and KEY
+    missing = [l for l in lines if force or not os.path.exists(os.path.join(OUT, l["file"] + ".wav"))]
     print("Eksik ses: %d / %d" % (len(missing), len(lines)))
     if not missing:
         return 0
     if not KEY:
-        print("::notice::GEMINI_API_KEY tanımlı değil; asker sesleri üretilemedi (oyun sessiz satırları atlar).")
+        print("Gemini anahtarı yok: Microsoft Edge doğal sesleriyle üretiliyor.")
+        made = 0
+        for l in missing:
+            for attempt in range(3):
+                try:
+                    edge(l["text"], l["lang"], os.path.join(OUT, l["file"] + ".wav"))
+                    made += 1
+                    print("  +", l["file"])
+                    break
+                except Exception as e:
+                    print("::warning::%s: %s" % (l["file"], e))
+                    time.sleep(3)
+        print("Üretilen: %d" % made)
         return 0
     made = 0
     model_i = 0
