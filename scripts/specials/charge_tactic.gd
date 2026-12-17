@@ -34,7 +34,7 @@ func activate() -> void:
 		tier = 2
 	var weapon := "spear" if mounted else ""
 	var p0 := player.global_position
-	_duration = 4.2 if mounted else 5.2
+	_duration = 8.0 if mounted else 6.5   # atlılar daha ağır ve gerçekçi ilerler
 	var start_delay := 0.0 if _volley_done else 1.3
 	if not _volley_done:
 		_volley(p0)
@@ -56,11 +56,11 @@ func activate() -> void:
 			"crescent":
 				var side2 := -1.0 if i % 2 == 0 else 1.0
 				u["a"] = Vector3(side2 * _rng.randf_range(8.0, 12.0), 0, _rng.randf_range(6.0, 14.0))
-				u["c"] = Vector3(side2 * _rng.randf_range(26.0, 34.0), 0, -_rng.randf_range(35.0, 50.0))
-				u["b"] = Vector3(side2 * _rng.randf_range(0.5, 3.0), 0, -_rng.randf_range(70.0, 85.0))
+				u["c"] = Vector3(side2 * _rng.randf_range(17.0, 22.0), 0, -_rng.randf_range(22.0, 32.0))
+				u["b"] = Vector3(side2 * _rng.randf_range(0.5, 3.0), 0, -_rng.randf_range(50.0, 60.0))
 			_:
 				u["a"] = Vector3(lane, 0, _rng.randf_range(8.0, 18.0))
-				u["b"] = Vector3(lane * 0.8, 0, -RANGE - 10.0)
+				u["b"] = Vector3(lane * 0.8, 0, -62.0)
 				u["c"] = (u.a + u.b) * 0.5
 		u["dur"] = _duration - u.t0
 		d.root.global_position = p0 + u.a
@@ -120,9 +120,9 @@ func _process(delta: float) -> void:
 		var a: Vector3 = u.a
 		var b: Vector3 = u.b
 		var c: Vector3 = u.c
-		var e := ease(tt, 0.85)
+		var e := tt
 		var pos := a.lerp(c, e).lerp(c.lerp(b, e), e)
-		var nxt_e := ease(min(1.0, tt + 0.02), 0.85)
+		var nxt_e: float = min(1.0, tt + 0.02)
 		var nxt := a.lerp(c, nxt_e).lerp(c.lerp(b, nxt_e), nxt_e)
 		var world_pos := Vector3(pos.x, 0.0, p0.z + pos.z)
 		var dir := (nxt - pos)
@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 		root.global_position = world_pos
 		if dir.length_squared() > 0.0001:
 			root.rotation.y = atan2(-dir.x, -dir.z)
-		var spd := 14.0 if u.horse else 7.0
+		var spd := 9.0 if u.horse else 6.0
 		if u.horse:
 			u.horse.set_run_speed(spd)
 			u.body.set_run_speed(0.0)

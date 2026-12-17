@@ -59,18 +59,22 @@ func _build_battery() -> void:
 	var world := get_tree().current_scene
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	for side in [-1.0, 1.0]:
+	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	for i in 2:
 		var root := Node3D.new()
 		world.add_child(root)
-		root.global_position = Vector3(side * 8.0, 0, player.global_position.z - 24.0 - rng.randf_range(0.0, 4.0))
-		root.rotation.y = side * -0.12
+		root.global_position = battery_spot(i, side)
+		var aim := Vector3(0, 0, player.global_position.z - 60.0) - root.global_position
+		root.rotation.y = atan2(-aim.x, -aim.z)
 		var mi := MeshInstance3D.new()
 		mi.mesh = PropLibrary.get_mesh("cannon")
 		root.add_child(mi)
 		var crew := AllyFactory.make(root, "ottoman", 0, "spear", false, rng)
 		crew.root.position = Vector3(-side * 1.1, 0, -1.6)
 		crew.root.rotation.y = side * PI * 0.5
+		hide_from_main(root)
 		_battery.append({"node": root, "barrel": mi, "crew": crew})
+	open_pip((_battery[0].node.global_position + _battery[1].node.global_position) * 0.5, side, tr("ŞAHİ TOP"), 5.5)
 
 
 func _process(delta: float) -> void:
@@ -132,7 +136,7 @@ func _launch(s: Dictionary) -> void:
 	var start: Vector3
 	var g = _battery[_next_gun % _battery.size()] if _battery.size() > 0 else null
 	_next_gun += 1
-	if g != null and is_instance_valid(g.node) and g.node.global_position.z < player.global_position.z + 6.0:
+	if g != null and is_instance_valid(g.node):
 		start = g.node.global_transform * Vector3(0, 1.1, -1.75)
 		g.barrel.position.z = 0.7
 		Effects.muzzle_smoke(world, start, Vector3(0, 0.15, -1), true)
@@ -140,13 +144,14 @@ func _launch(s: Dictionary) -> void:
 		var side := -1.0 if randf() < 0.5 else 1.0
 		start = player.global_position + Vector3(side * randf_range(10, 22), 6.0, randf_range(25, 40))
 	s.start = start
-	AudioManager.play("cannon_fire", -2.0, 0.12)
-	player.add_trauma(0.18)
+	AudioManager.play("cannon_fire", -4.0, 0.12)
+	player.add_trauma(0.08)
 	Effects.flash_light(world, start, Color(1, 0.6, 0.3), 8.0, 40.0, 0.3)
 
 	var ball := MeshInstance3D.new()
 	ball.mesh = MeshMerger.sphere(0.2, 10, 6)
 	ball.material_override = Mats.metal(Color(0.12, 0.12, 0.12), 0.5)
+	ball.layers = PIP_LAYER
 	world.add_child(ball)
 	ball.global_position = start
 	var trail := CPUParticles3D.new()
@@ -164,6 +169,7 @@ func _launch(s: Dictionary) -> void:
 	trail.scale_amount_curve = Effects._curve(0.4, 1.0, 1.8)
 	trail.color_ramp = Effects._gradient([Color(1, 0.7, 0.3, 0.8), Color(0.4, 0.38, 0.36, 0.5), Color(0.5, 0.5, 0.5, 0.0)], [0.0, 0.15, 1.0])
 	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail.layers = PIP_LAYER
 	ball.add_child(trail)
 	s.node = ball
 

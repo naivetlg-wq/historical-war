@@ -10,6 +10,9 @@ func _ready() -> void:
 		if a.begins_with("--out="):
 			out = a.split("=")[1]
 	GameState.coins = 3000
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lang="):
+			I18n.set_language(a.split("=")[1])
 	menu = load("res://scenes/ui/main_menu.tscn").instantiate()
 	add_child(menu)
 

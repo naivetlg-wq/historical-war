@@ -21,7 +21,7 @@ func activate() -> void:
 	_phase = 0
 	player.speed_mult = 0.35
 	if game.has_method("popup"):
-		game.popup("GERİ ÇEKİLİN!", Color(0.95, 0.85, 0.6))
+		game.popup(tr("GERİ ÇEKİLİN!"), Color(0.95, 0.85, 0.6))
 	AudioManager.play("war_horn", -2.0, 0.0)
 	# Düşman yem'e gelir: hızlanıp toplanır
 	for e in _ahead(RANGE):
@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 		_phase = 1
 		player.speed_mult = 1.0
 		if game.has_method("popup"):
-			game.popup("DÖNÜN, VURUN!", Color(1.0, 0.5, 0.3))
+			game.popup(tr("DÖNÜN, VURUN!"), Color(1.0, 0.5, 0.3))
 		AudioManager.play("crowd_charge", 0.0, 0.0)
 		for e in _boosted:
 			if is_instance_valid(e):

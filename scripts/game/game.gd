@@ -5,7 +5,7 @@ extends Node3D
 
 const METER_MAX := 100.0
 const MAIN_MENU := "res://scenes/ui/main_menu.tscn"
-const PRELOAD_SOUNDS := ["musket_shot", "pistol_shot", "bow_shot", "crossbow_shot", "crossbow_reload", "javelin_throw",
+const PRELOAD_SOUNDS := ["musket_shot", "matchlock_shot", "flintlock_shot", "rifle_shot", "pistol_shot2", "pistol_shot", "bow_shot", "crossbow_shot", "crossbow_reload", "javelin_throw",
 	"bow_draw", "reload", "ramrod", "dry_fire", "sword_swing", "sword_hit", "sword_draw", "weapon_switch", "hit_flesh",
 	"hit_armor", "enemy_fall", "player_hurt", "explosion", "cannon_fire", "shell_whistle", "footstep_1", "footstep_2",
 	"footstep_3", "hoof_1", "hoof_2", "hoof_3", "arrow_volley", "arrow_impact", "musket_volley", "war_horn",
@@ -45,6 +45,7 @@ func _ready() -> void:
 			GameState.trial_mode = true
 		elif a.begins_with("--camera="):
 			GameState.settings["camera_mode"] = 1 if a.split("=")[1] == "fp" else 0
+			GameState.settings["camera_v3"] = true
 		elif a.begins_with("--unit="):
 			GameState.trial_unit[GameState.selected_era] = int(a.split("=")[1])
 	era_id = GameState.selected_era
@@ -131,9 +132,9 @@ func _ready() -> void:
 	if bool(era.get("biome_data", {}).get("snow", false)):
 		_add_snowfall()
 
-	var title := "%s – %s (%s)" % [era.get("name", ""), chapter.get("name", ""), chapter.get("year", "")]
+	var title := tr("%s – %s (%s)") % [tr(era.get("name", "")), tr(chapter.get("name", "")), tr(chapter.get("year", ""))]
 	if GameState.trial_mode:
-		title += "  •  DENEME MODU"
+		title += tr("  •  DENEME MODU")
 	get_tree().create_timer(0.6).timeout.connect(func(): hud.show_popup(title, Color(0.95, 0.85, 0.6)))
 	get_tree().create_timer(0.3).timeout.connect(_prewarm_effects)
 
@@ -161,7 +162,7 @@ func _make_special() -> void:
 	if special:
 		add_child(special)
 		special.setup(self, player, spawner)
-	hud.set_special_name(str(EraDatabase.get_tactic(tid).get("name", era.get("special_name", "ÖZEL"))))
+	hud.set_special_name(tr(str(EraDatabase.get_tactic(tid).get("name", era.get("special_name", "ÖZEL")))))
 
 
 func _next_tactic() -> void:
@@ -171,7 +172,7 @@ func _next_tactic() -> void:
 	GameState.selected_tactic[era_id] = tactic_index
 	_make_special()
 	AudioManager.play("ui_click")
-	hud.show_popup(str(EraDatabase.get_tactic(tactics[tactic_index]).get("name", "")), Color(0.95, 0.78, 0.4))
+	hud.show_popup(str(tr(EraDatabase.get_tactic(tactics[tactic_index]).get("name", ""))), Color(0.95, 0.78, 0.4))
 
 
 func _toggle_camera() -> void:
@@ -198,7 +199,7 @@ func _process(delta: float) -> void:
 	var lvl := int(spawner.difficulty())
 	if lvl > _last_level:
 		_last_level = lvl
-		hud.show_popup("DÜŞMAN GÜÇLENİYOR!  Seviye %d" % (lvl + 1), Color(1.0, 0.45, 0.35))
+		hud.show_popup(tr("DÜŞMAN GÜÇLENİYOR!  Seviye %d") % (lvl + 1), Color(1.0, 0.45, 0.35))
 	hud.set_meter(meter, meter >= METER_MAX)
 	if Input.is_action_just_pressed("special"):
 		try_special()
@@ -209,7 +210,7 @@ func _process(delta: float) -> void:
 		var first := GameState.complete_chapter(era_id, str(chapter.get("id", "")))
 		var bonus := goal / 4
 		coins_run += bonus
-		hud.show_victory(str(chapter.get("name", "")), bonus, first)
+		hud.show_victory(str(tr(chapter.get("name", ""))), bonus, first)
 		AudioManager.play("crowd_charge", -2.0, 0.0)
 		voices.on_tactic("kill")
 
@@ -256,9 +257,9 @@ func _on_enemy_killed(e: Enemy, headshot: bool) -> void:
 		headshots += 1
 		gain += 3
 		m *= 1.5
-		hud.show_popup("KAFADAN!  +%d akçe" % gain)
+		hud.show_popup(tr("KAFADAN!  +%d akçe") % gain)
 	elif e.type_id == "kumandan" or e.type_id.ends_with("/officer"):
-		hud.show_popup("KUMANDAN DÜŞTÜ!  +%d akçe" % gain)
+		hud.show_popup(tr("KUMANDAN DÜŞTÜ!  +%d akçe") % gain)
 	coins_run += gain
 	voices.on_kill()
 	if not (special and special.active):

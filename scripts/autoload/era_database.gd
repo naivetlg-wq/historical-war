@@ -842,7 +842,7 @@ func unlock_hint(id: String) -> String:
 	if age == 0:
 		return ""
 	var prev: String = CIVS[str(era.civ)].eras[age - 1]
-	return "%s döneminin ilk bölümünü kazan" % get_era(prev).name
+	return tr("%s döneminin ilk bölümünü kazan") % tr(get_era(prev).name)
 
 
 func is_chapter_unlocked(era_id: String, index: int) -> bool:

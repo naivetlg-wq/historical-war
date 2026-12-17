@@ -32,7 +32,7 @@ var head: Node3D
 var body: Humanoid           # dışarıdan görünen asker (arkadan kamerada)
 var horse: Horse
 var mounted := false
-var third_person := true
+var third_person := false
 var _cam_rig: Node3D
 var _body_lean := 0.0
 var shield_wall_t := 0.0     # kalkan duvarı taktiği: hasar almaz
@@ -73,10 +73,11 @@ func _ready() -> void:
 	camera.fov = 74.0
 	camera.near = 0.03
 	camera.far = 420.0
+	camera.cull_mask = 0xFFFFF & ~SpecialAttack.PIP_LAYER   # top/mancınık bataryası sadece küçük ekranda
 	head.add_child(camera)
 	camera.make_current()
 	_build_body(unit)
-	set_camera_mode(int(GameState.settings.get("camera_mode", 0)) == 0)
+	set_camera_mode(int(GameState.settings.get("camera_mode", 1)) == 0)
 	_shake_noise.frequency = 2.5
 	_start_z = global_position.z
 	_build_ambient_particles()
@@ -118,7 +119,7 @@ func set_camera_mode(tp: bool) -> void:
 		camera.fov = 74.0
 	body.visible = tp
 	if horse:
-		horse.visible = tp
+		horse.visible = true   # birinci şahısta da atın başı ve boynu görünür
 	for w in weapons:
 		w.set_third_person(tp)
 	var cw := get_weapon()

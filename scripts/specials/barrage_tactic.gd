@@ -23,16 +23,19 @@ func activate() -> void:
 	_stone = str(tactic.get("projectile", "cannon")) == "stone"
 	var p0 := player.global_position
 	var world := get_tree().current_scene
-	for side in [-1.0, 1.0]:
-		var g := _make_gun(world, Vector3(side * 8.0, 0, p0.z - 26.0 - _rng.randf_range(0.0, 4.0)), side)
+	var side := -1.0 if _rng.randf() < 0.5 else 1.0
+	for i in 2:
+		var g := _make_gun(world, battery_spot(i, side), side)
 		_guns.append(g)
+	open_pip((_guns[0].node.global_position + _guns[1].node.global_position) * 0.5, side,
+		tr(str(tactic.get("name", "TOPÇU"))), 1.0 + 6 * 0.42 + 2.2)
 	var targets := _ahead(RANGE)
 	targets.sort_custom(func(a, b): return a.global_position.z > b.global_position.z)
 	var n := 6
 	for i in n:
 		var tgt = targets[i] if i < targets.size() else null
 		var pt := p0 + Vector3(_rng.randf_range(-7, 7), 0, -_rng.randf_range(35.0, 80.0))
-		_shots.append({"t_fire": 0.9 + i * 0.42, "gun": _guns[i % 2], "target": tgt, "point": pt, "node": null, "flight": _rng.randf_range(1.0, 1.25), "done": false})
+		_shots.append({"t_fire": 0.9 + i * 0.42, "gun": _guns[i % 2], "target": tgt, "point": pt, "node": null, "flight": _rng.randf_range(1.5, 1.8), "done": false})
 	AudioManager.play("special_ready", -4.0, 0.0)
 
 
@@ -40,7 +43,8 @@ func _make_gun(world: Node, pos: Vector3, side: float) -> Dictionary:
 	var root := Node3D.new()
 	world.add_child(root)
 	root.global_position = pos
-	root.rotation.y = side * -0.12
+	var aim := Vector3(0, 0, player.global_position.z - 60.0) - pos
+	root.rotation.y = atan2(-aim.x, -aim.z)
 	var d := {"node": root, "side": side}
 	if _stone:
 		# Mancınık: çerçeve + dönen kol + karşı ağırlık
@@ -77,6 +81,7 @@ func _make_gun(world: Node, pos: Vector3, side: float) -> Dictionary:
 	crew.root.position = Vector3(-side * 1.1, 0, -1.6 if not _stone else 1.6)
 	crew.root.rotation.y = side * PI * 0.5
 	d["crew"] = crew
+	hide_from_main(root)
 	return d
 
 
@@ -159,8 +164,9 @@ func _fire(s: Dictionary) -> void:
 			"colors": Effects._gradient([Color(0.9, 0.88, 0.85, 0.0), Color(0.85, 0.83, 0.8, 0.6), Color(0.8, 0.8, 0.8, 0.0)], [0.0, 0.1, 1.0])})
 		if g.has("barrel"):
 			g.barrel.position.z = 0.7
-	player.add_trauma(0.15)
+	player.add_trauma(0.08)
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ball.layers = PIP_LAYER
 	world.add_child(ball)
 	ball.global_position = start
 	s.node = ball

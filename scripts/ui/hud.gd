@@ -33,6 +33,12 @@ var _btn_labels: Dictionary = {}
 var _tactic_btn: Button
 var _camera_btn: Button
 var _victory: Label
+# Sağ alttaki küçük taktik ekranı (top / mancınık atışları burada izlenir)
+var _pip: PanelContainer
+var _pip_vp: SubViewport
+var _pip_cam: Camera3D
+var _pip_title: Label
+var _pip_t := 0.0
 var _crosshair: Control
 var _vignette: ColorRect
 var _vignette_mat: ShaderMaterial
@@ -147,7 +153,7 @@ func _build_top_bar() -> void:
 	hb.add_theme_constant_override("separation", 10)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(hb)
-	hb.add_child(_label("CAN", 22, Color(0.95, 0.85, 0.75)))
+	hb.add_child(_label(tr("CAN"), 22, Color(0.95, 0.85, 0.75)))
 	_health_bar = ProgressBar.new()
 	_health_bar.custom_minimum_size = Vector2(240, 22)
 	_health_bar.max_value = 100
@@ -178,12 +184,12 @@ func _build_top_bar() -> void:
 	row.add_theme_constant_override("separation", 26)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(row)
-	_kills_label = _label("Öldürme: 0", 22, Color(0.95, 0.85, 0.75))
-	_coins_label = _label("Akçe: 0", 22, GOLD)
+	_kills_label = _label(tr("Öldürme: 0"), 22, Color(0.95, 0.85, 0.75))
+	_coins_label = _label(tr("Akçe: 0"), 22, GOLD)
 	row.add_child(_kills_label)
 	row.add_child(_coins_label)
 
-	_hint = _label("◄  Sol tarafta parmağını kaydırarak sağa-sola kaç  ►", 24, Color(1, 1, 1, 0.85))
+	_hint = _label(tr("◄  Sol tarafta parmağını kaydırarak sağa-sola kaç  ►"), 24, Color(1, 1, 1, 0.85))
 	_root.add_child(_hint)
 
 
@@ -207,10 +213,10 @@ func _draw_crosshair() -> void:
 
 
 func _build_buttons() -> void:
-	_fire_btn = _touch_button("fire", 82, Color(0.55, 0.08, 0.06, 0.55), Color(0.95, 0.75, 0.4, 0.9), "ATEŞ", 30)
-	_reload_btn = _touch_button("reload", 46, Color(0.1, 0.1, 0.1, 0.5), Color(0.9, 0.9, 0.9, 0.7), "DOLDUR", 16)
-	_switch_btn = _touch_button("switch_weapon", 42, Color(0.1, 0.1, 0.1, 0.5), Color(0.9, 0.9, 0.9, 0.7), "SİLAH", 16)
-	_pause_btn = _touch_button("pause", 32, Color(0.1, 0.1, 0.1, 0.5), Color(0.9, 0.9, 0.9, 0.7), "II", 22)
+	_fire_btn = _touch_button("fire", 82, Color(0.55, 0.08, 0.06, 0.55), Color(0.95, 0.75, 0.4, 0.9), tr("ATEŞ"), 30)
+	_reload_btn = _touch_button("reload", 46, Color(0.1, 0.1, 0.1, 0.5), Color(0.9, 0.9, 0.9, 0.7), tr("DOLDUR"), 16)
+	_switch_btn = _touch_button("switch_weapon", 42, Color(0.1, 0.1, 0.1, 0.5), Color(0.9, 0.9, 0.9, 0.7), tr("SİLAH"), 16)
+	_pause_btn = _touch_button("pause", 32, Color(0.1, 0.1, 0.1, 0.5), Color(0.9, 0.9, 0.9, 0.7), tr("II"), 22)
 
 	# Özel saldırı: dairesel dolum göstergesi + düğme
 	_special_bar = TextureProgressBar.new()
@@ -221,7 +227,7 @@ func _build_buttons() -> void:
 	_special_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_special_bar)
 	_special_btn = _touch_button("special", 54, Color(0.25, 0.18, 0.1, 0.4), Color(0, 0, 0, 0), "", 18)
-	_special_label = _label("ŞAHİ\nTOP", 19, Color(0.9, 0.85, 0.75))
+	_special_label = _label(tr("ŞAHİ\nTOP"), 19, Color(0.9, 0.85, 0.75))
 	_special_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_special_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_special_label.size = Vector2(124, 124)
@@ -233,19 +239,95 @@ func _build_buttons() -> void:
 	_weapon_label = _label("", 20, Color(0.95, 0.85, 0.75))
 	_weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_root.add_child(_weapon_label)
-	_reload_label = _label("DOLDURULUYOR...", 22, GOLD)
+	_reload_label = _label(tr("DOLDURULUYOR..."), 22, GOLD)
 	_reload_label.visible = false
 	_root.add_child(_reload_label)
 
 	# Taktik değiştir + kamera düğmeleri (dokunmatik için Button; oyun duraklamaz)
-	_tactic_btn = _small_button("TAKTİK ►")
+	_tactic_btn = _small_button(tr("TAKTİK ►"))
 	_tactic_btn.pressed.connect(func(): tactic_switch.emit())
-	_camera_btn = _small_button("KAMERA")
+	_camera_btn = _small_button(tr("KAMERA"))
 	_camera_btn.pressed.connect(func(): camera_toggle.emit())
 	_victory = _label("", 40, GOLD)
 	_victory.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_victory.modulate.a = 0.0
 	_root.add_child(_victory)
+
+
+## Küçük taktik ekranını açar. Kamera topçu bataryasını izler.
+func show_pip(cam_pos: Vector3, look_at_pos: Vector3, title: String, duration: float) -> void:
+	if _pip == null:
+		_pip = PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.04, 0.03, 0.9)
+		sb.border_color = Color(0.85, 0.7, 0.45)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(6)
+		sb.set_content_margin_all(3)
+		_pip.add_theme_stylebox_override("panel", sb)
+		_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 0)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pip.add_child(vb)
+		_pip_title = _label("", 15, GOLD)
+		_pip_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(_pip_title)
+		var c := SubViewportContainer.new()
+		c.stretch = true
+		c.custom_minimum_size = Vector2(320, 180)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(c)
+		_pip_vp = SubViewport.new()
+		_pip_vp.size = Vector2i(320, 180)
+		_pip_vp.world_3d = get_viewport().world_3d
+		_pip_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		c.add_child(_pip_vp)
+		_pip_cam = Camera3D.new()
+		_pip_cam.fov = 50.0
+		_pip_cam.far = 400.0
+		_pip_cam.cull_mask = 0xFFFFF
+		# Sinematik görünüm: hafif sıcak, kontrastlı
+		var env := Environment.new()
+		env.background_mode = Environment.BG_SKY
+		var main_env := get_viewport().get_camera_3d().get_world_3d().environment if get_viewport().get_camera_3d() else null
+		if main_env:
+			env = main_env.duplicate()
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.15
+		env.adjustment_saturation = 0.85
+		_pip_cam.environment = env
+		_pip_vp.add_child(_pip_cam)
+		_root.add_child(_pip)
+	_pip_title.text = title
+	_pip_cam.position = cam_pos
+	_pip_cam.look_at(look_at_pos, Vector3.UP)
+	_pip_cam.current = true
+	_pip.visible = true
+	_pip.modulate.a = 0.0
+	create_tween().tween_property(_pip, "modulate:a", 1.0, 0.25)
+	_pip_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_pip_t = duration
+	_layout_pip()
+
+
+func hide_pip() -> void:
+	if _pip and _pip.visible:
+		var tw := create_tween()
+		tw.tween_property(_pip, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(func():
+			_pip.visible = false
+			_pip_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+
+
+func _layout_pip() -> void:
+	if _pip == null:
+		return
+	var ins := _safe_insets()
+	var w := _vp_size.x - ins.y
+	_pip.reset_size()
+	var x := w - 82 * 2 - 36 - 62 * 2 - 150 - _pip.size.x - 24
+	_pip.position = Vector2(max(ins.x + 20.0, x), _vp_size.y - _pip.size.y - 22)
 
 
 func _small_button(text: String) -> Button:
@@ -306,26 +388,26 @@ func _menu_button(text: String) -> Button:
 
 
 func _build_panels() -> void:
-	var r := _panel("ŞEHİT DÜŞTÜN")
+	var r := _panel(tr("ŞEHİT DÜŞTÜN"))
 	_game_over = r[0]
 	var vb: VBoxContainer = r[1]
 	_go_stats = _label("", 26)
 	_go_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_go_stats)
-	var again := _menu_button("TEKRAR SAVAŞ")
+	var again := _menu_button(tr("TEKRAR SAVAŞ"))
 	again.pressed.connect(_on_restart)
 	vb.add_child(again)
-	var menu := _menu_button("ANA MENÜ")
+	var menu := _menu_button(tr("ANA MENÜ"))
 	menu.pressed.connect(_on_menu)
 	vb.add_child(menu)
 
-	var p := _panel("DURAKLATILDI")
+	var p := _panel(tr("DURAKLATILDI"))
 	_pause_panel = p[0]
 	var pvb: VBoxContainer = p[1]
-	var resume := _menu_button("DEVAM ET")
+	var resume := _menu_button(tr("DEVAM ET"))
 	resume.pressed.connect(_on_resume)
 	pvb.add_child(resume)
-	var pmenu := _menu_button("ANA MENÜ")
+	var pmenu := _menu_button(tr("ANA MENÜ"))
 	pmenu.pressed.connect(_on_menu)
 	pvb.add_child(pmenu)
 
@@ -386,6 +468,7 @@ func _layout() -> void:
 	for pnl in [_game_over, _pause_panel]:
 		pnl.reset_size()
 		pnl.position = (_vp_size - pnl.size) * 0.5
+	_layout_pip()
 
 
 # ================================================================= Girdi (kaydırma)
@@ -422,12 +505,12 @@ func set_ammo(cur: int, mag: int) -> void:
 	if mag < 0:
 		_ammo_label.text = "∞"
 		_ammo_label.add_theme_color_override("font_color", Color.WHITE)
-		_btn_labels["fire"].text = "SALDIR"
+		_btn_labels["fire"].text = tr("SALDIR")
 		_reload_btn.visible = false
 		return
-	_btn_labels["fire"].text = "ATEŞ"
+	_btn_labels["fire"].text = tr("ATEŞ")
 	_reload_btn.visible = true
-	_ammo_label.text = "%d / %d" % [cur, mag]
+	_ammo_label.text = tr("%d / %d") % [cur, mag]
 	_ammo_label.add_theme_color_override("font_color", Color(1, 0.35, 0.3) if cur == 0 else Color.WHITE)
 
 
@@ -457,7 +540,7 @@ func set_tactic_count(n: int) -> void:
 
 ## Bölüm hedefi geçilince "ZAFER!" yazısı.
 func show_victory(chapter_name: String, bonus: int, first: bool) -> void:
-	_victory.text = "ZAFER!\n%s  •  +%d akçe%s" % [chapter_name, bonus, "\nYeni bölüm açıldı!" if first else ""]
+	_victory.text = tr("ZAFER!\n%s  •  +%d akçe%s") % [chapter_name, bonus, tr("\nYeni bölüm açıldı!") if first else ""]
 	_victory.modulate.a = 1.0
 	var tw := create_tween()
 	tw.tween_interval(3.0)
@@ -467,14 +550,14 @@ func show_victory(chapter_name: String, bonus: int, first: bool) -> void:
 func set_meter(v: float, ready: bool) -> void:
 	_special_bar.value = v
 	if ready and not _special_ready:
-		show_popup("ÖZEL SALDIRI HAZIR!", GOLD)
+		show_popup(tr("ÖZEL SALDIRI HAZIR!"), GOLD)
 	_special_ready = ready
 
 
 func set_stats(distance: int, kills: int, coins: int) -> void:
-	_dist_label.text = "%d m" % distance
-	_kills_label.text = "Öldürme: %d" % kills
-	_coins_label.text = "Akçe: %d" % coins
+	_dist_label.text = tr("%d m") % distance
+	_kills_label.text = tr("Öldürme: %d") % kills
+	_coins_label.text = tr("Akçe: %d") % coins
 
 
 func hit_marker(kill: bool) -> void:
@@ -497,11 +580,11 @@ func show_game_over(data: Dictionary) -> void:
 	for b in [_fire_btn, _reload_btn, _switch_btn, _special_btn, _pause_btn]:
 		b.visible = false
 	_special_bar.visible = false
-	var txt := "Mesafe: %d m\nÖldürülen düşman: %d\nKazanılan akçe: %d" % [data.distance, data.kills, data.coins]
+	var txt := tr("Mesafe: %d m\nÖldürülen düşman: %d\nKazanılan akçe: %d") % [data.distance, data.kills, data.coins]
 	if data.get("new_record", false):
-		txt += "\n\nYENİ REKOR!"
+		txt += tr("\n\nYENİ REKOR!")
 	if data.get("trial", false):
-		txt += "\n\n(Deneme modu: akçe ve rekor kaydedilmez)"
+		txt += tr("\n\n(Deneme modu: akçe ve rekor kaydedilmez)")
 	for b in [_tactic_btn, _camera_btn]:
 		b.visible = false
 	_go_stats.text = txt
@@ -515,6 +598,10 @@ func set_paused(p: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if _pip_t > 0.0:
+		_pip_t -= delta
+		if _pip_t <= 0.0:
+			hide_pip()
 	_damage_flash = max(0.0, _damage_flash - delta * 1.6)
 	_vignette_mat.set_shader_parameter("damage", max(_damage_flash, _low_health + sin(Time.get_ticks_msec() * 0.006) * 0.08 * _low_health))
 	if _hit_flash > 0.0:

@@ -23,6 +23,14 @@ var _info: Label
 var _title: Label
 var _btn: Button
 var _make_btn: Callable
+var _margin: MarginContainer
+
+
+## iPhone çentiği için sol/sağ boşluk.
+func apply_insets(left: float, right: float) -> void:
+	if _margin:
+		_margin.add_theme_constant_override("margin_left", int(max(18.0, left)))
+		_margin.add_theme_constant_override("margin_right", int(max(18.0, right)))
 
 
 func setup(make_button: Callable) -> void:
@@ -32,9 +40,11 @@ func setup(make_button: Callable) -> void:
 	sb.bg_color = Color(0.04, 0.03, 0.02, 0.96)
 	add_theme_stylebox_override("panel", sb)
 	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 18)
 	add_child(margin)
+	_margin = margin
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 18)
 	margin.add_child(hb)
@@ -44,7 +54,7 @@ func setup(make_button: Callable) -> void:
 	svc.stretch = true
 	svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	svc.custom_minimum_size = Vector2(560, 480)
+	svc.custom_minimum_size = Vector2(380, 300)
 	svc.gui_input.connect(_on_drag)
 	hb.add_child(svc)
 	_vp = SubViewport.new()
@@ -55,31 +65,36 @@ func setup(make_button: Callable) -> void:
 
 	# Sağ panel
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(420, 0)
-	right.add_theme_constant_override("separation", 12)
+	right.custom_minimum_size = Vector2(430, 0)
+	right.add_theme_constant_override("separation", 8)
 	hb.add_child(right)
-	_title = _lbl("", 34, GOLD)
+	_title = _lbl("", 30, GOLD)
 	right.add_child(_title)
-	_info = _lbl("", 20, CREAM)
+	# Açıklama kaydırılabilir: düğmeler her ekranda görünür kalır
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(sc)
+	_info = _lbl("", 18, CREAM)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(_info)
-	right.add_child(_lbl("◄ Sürükleyerek askerini çevir ►", 16, Color(0.7, 0.62, 0.5)))
+	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(_info)
+	right.add_child(_lbl(tr("◄ Sürükleyerek askerini çevir ►"), 16, Color(0.7, 0.62, 0.5)))
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 8)
 	right.add_child(nav)
-	_prev_btn = _make_btn.call("◄ ÖNCEKİ", 18, Vector2(0, 50))
+	_prev_btn = _make_btn.call(tr("◄ ÖNCEKİ"), 18, Vector2(0, 50))
 	_prev_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_prev_btn.pressed.connect(func(): _browse(-1))
 	nav.add_child(_prev_btn)
-	_next_btn = _make_btn.call("SONRAKİ ►", 18, Vector2(0, 50))
+	_next_btn = _make_btn.call(tr("SONRAKİ ►"), 18, Vector2(0, 50))
 	_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_next_btn.pressed.connect(func(): _browse(1))
 	nav.add_child(_next_btn)
-	_btn = _make_btn.call("YÜKSEL", 24, Vector2(0, 70))
+	_btn = _make_btn.call(tr("YÜKSEL"), 22, Vector2(0, 58))
 	_btn.pressed.connect(_on_upgrade)
 	right.add_child(_btn)
-	var close: Button = _make_btn.call("KAPAT", 22, Vector2(0, 56))
+	var close: Button = _make_btn.call(tr("KAPAT"), 21, Vector2(0, 50))
 	close.pressed.connect(func():
 		visible = false
 		_view_index = -1
@@ -193,33 +208,33 @@ func refresh() -> void:
 		_pivot.scale = Vector3.ONE
 
 	var era := EraDatabase.get_era(GameState.selected_era)
-	_title.text = r.name
-	var txt := "%s\n%s\n\nCan: %d\nHasar gücü: x%.2f%s\n" % [era.name, r.desc, int(r.hp), float(r.dmg), "\nAtlı birlik" if r.get("mounted", false) else ""]
+	_title.text = tr(r.name)
+	var txt := tr("%s\n%s\n\nCan: %d\nHasar gücü: x%.2f%s\n") % [tr(era.name), tr(r.desc), int(r.hp), float(r.dmg), tr("\nAtlı birlik") if r.get("mounted", false) else ""]
 	var ids := GameState.equipped_list(GameState.selected_era)
 	var names: Array = []
 	for wid in ids:
-		names.append(WeaponDatabase.get_weapon(wid).get("name", ""))
-	txt += "Silahların: %s\n" % ", ".join(names)
+		names.append(tr(WeaponDatabase.get_weapon(wid).get("name", "")))
+	txt += tr("Silahların: %s\n") % ", ".join(names)
 	_prev_btn.disabled = idx <= 0
 	_next_btn.disabled = idx >= units.size() - 1
 	if GameState.trial_mode:
-		txt += "\nDENEME MODU: ◄ ► ile istediğin birliği seç; oyuna o birlikle girersin."
-		_btn.text = "SEÇİLİ BİRLİK" if idx == cur else "BU BİRLİĞİ SEÇ"
+		txt += tr("\nDENEME MODU: ◄ ► ile istediğin birliği seç; oyuna o birlikle girersin.")
+		_btn.text = tr("SEÇİLİ BİRLİK") if idx == cur else tr("BU BİRLİĞİ SEÇ")
 		_btn.disabled = idx == cur
 	elif idx != cur:
-		txt += "\n(Önizleme) Bu rütbe sırayla yükselerek açılır."
-		_btn.text = "ÖNİZLEME"
+		txt += tr("\n(Önizleme) Bu rütbe sırayla yükselerek açılır.")
+		_btn.text = tr("ÖNİZLEME")
 		_btn.disabled = true
 	elif cur < units.size() - 1:
 		var nx: Dictionary = units[cur + 1]
-		txt += "\nSonraki rütbe: %s\nCan %d, hasar x%.2f%s" % [nx.name, int(nx.hp), float(nx.dmg), " (yeni taktik açılır)" if cur + 1 < era.get("tactics", []).size() else ""]
-		_btn.text = "%s OL  (%d akçe)" % [nx.name.to_upper(), int(nx.price)]
+		txt += tr("\nSonraki rütbe: %s\nCan %d, hasar x%.2f%s") % [tr(nx.name), int(nx.hp), float(nx.dmg), tr(" (yeni taktik açılır)") if cur + 1 < era.get("tactics", []).size() else ""]
+		_btn.text = tr("%s OL  (%d akçe)") % [tr(nx.name).to_upper(), int(nx.price)]
 		_btn.disabled = GameState.coins < int(nx.price)
 	else:
-		txt += "\nEn yüksek rütbedesin!"
-		_btn.text = "EN YÜKSEK RÜTBE"
+		txt += tr("\nEn yüksek rütbedesin!")
+		_btn.text = tr("EN YÜKSEK RÜTBE")
 		_btn.disabled = true
-	txt += "\n\nAkçen: %d" % GameState.coins
+	txt += tr("\n\nAkçen: %d") % GameState.coins
 	_info.text = txt
 
 

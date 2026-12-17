@@ -1,6 +1,15 @@
-# HISTORICAL WAR – TARİHÎ ASKERLER (Sürüm 0.2)
+# HISTORICAL WAR – TARİHÎ ASKERLER (Sürüm 0.3)
 
 Godot Engine 4.7.2 · GDScript · Android ve iPhone
+
+## Sürüm 0.3'te neler değişti?
+- Kamera yeniden **birinci şahıs** (varsayılan). Arkadan görünüm Ayarlar'da hâlâ seçilebilir.
+- Atlı hücum taktiklerinde atlar daha yavaş ve görünür ilerliyor.
+- Silah sesleri silaha göre ayrıldı: fitilli tüfek, çakmaklı tüfek, yivli tüfek, tabanca, şahi top.
+- Her milletin askerleri kendi dilinde konuşuyor (Gemini anahtarı yoksa Microsoft sinir ağı sesleriyle üretilir).
+- Yatay ekranda taşan menüler düzeltildi (karakter ekranı, bölüm listesi, ayarlar).
+- **İngilizce dil desteği**: ana menüde ENGLISH/TÜRKÇE düğmesi ve Ayarlar'da "Dil / Language". Telefon dili Türkçe değilse oyun ilk açılışta İngilizce başlar.
+- Şahi top, top bataryası ve mancınık atışları artık ana ekranda görünmez; sağ altta açılan küçük ekranda izlenir.
 
 ## Sürüm 0.2'de neler var?
 

@@ -31,6 +31,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seconds="):
 			duration = float(a.split("=")[1])
+		elif a.begins_with("--lang="):
+			I18n.set_language(a.split("=")[1])
 		elif a.begins_with("--shots="):
 			shots_dir = a.split("=")[1]
 		elif a == "--tactics":

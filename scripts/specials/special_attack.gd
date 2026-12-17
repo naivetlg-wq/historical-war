@@ -88,3 +88,41 @@ func _sweep(max_dist: float, half_width: float = 10.0, delay_step: float = 0.08)
 		get_tree().create_timer(delay).timeout.connect(func():
 			if is_instance_valid(en) and en.is_alive():
 				_kill(en, Vector3(0, 0, -1)))
+
+
+# ---------------------------------------------------------------- Küçük ekran (top / mancınık)
+## Ana kameranın görmediği katman: topçu bataryası ve gülleler sadece sağ
+## alttaki küçük taktik ekranında görünür.
+const PIP_LAYER := 2
+
+
+static func hide_from_main(n: Node) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = PIP_LAYER
+	for c in n.get_children():
+		hide_from_main(c)
+
+
+## Bataryanın yeri: yolun bir yanında, ana kameranın görüş alanı dışında.
+func battery_spot(i: int, side: float) -> Vector3:
+	var x := side * (36.0 + i * 1.5)
+	var z := player.global_position.z + 2.0 - i * 5.5
+	var y := 0.0
+	var w = game.get("world")
+	if w != null and w.has_method("height_at"):
+		y = w.height_at(x, z)
+	return Vector3(x, y, z)
+
+
+## Küçük ekranı bataryaya çevirir.
+func open_pip(battery_center: Vector3, side: float, title: String, duration: float) -> void:
+	var hud = game.get("hud")
+	if hud == null:
+		return
+	var target := Vector3(0, 0, player.global_position.z - 60.0)
+	var dir := (target - battery_center)
+	dir.y = 0.0
+	dir = dir.normalized()
+	var right := dir.cross(Vector3.UP).normalized()
+	var cam := battery_center - dir * 5.0 + right * side * -2.6 + Vector3(0, 2.1, 0)
+	hud.show_pip(cam, battery_center + dir * 14.0 + Vector3(0, 1.6, 0), title, duration)

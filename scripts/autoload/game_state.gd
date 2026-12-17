@@ -39,7 +39,9 @@ var settings: Dictionary = {
 	"sfx_volume": 1.0,
 	"music_volume": 0.8,
 	"steer_sensitivity": 1.0,
-	"camera_mode": 0,        # 0 = arkadan (üçüncü şahıs), 1 = birinci şahıs
+	"camera_mode": 1,        # 1 = birinci şahıs (varsayılan), 0 = arkadan (üçüncü şahıs)
+	"camera_v3": true,
+	"language": "",          # "tr" Türkçe, "en" English ("" = telefonun diline göre)
 }
 
 # Son oyun sonucu (oyun bitti ekranı için)
@@ -346,6 +348,10 @@ func load_game() -> void:
 	if typeof(s) == TYPE_DICTIONARY:
 		for k in s.keys():
 			settings[k] = s[k]
+		# Sürüm 0.3: varsayılan kamera tekrar birinci şahıs
+		if not s.has("camera_v3"):
+			settings["camera_mode"] = 1
+			settings["camera_v3"] = true
 
 
 func reset_save() -> void:

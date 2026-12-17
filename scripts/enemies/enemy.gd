@@ -204,7 +204,7 @@ func _fire_at_player(dist: float) -> void:
 	var flight := 0.0
 	match ranged:
 		"musket":
-			AudioManager.play_at("musket_shot", from, 2.0, 0.08)
+			AudioManager.play_at("flintlock_shot" if randf() < 0.5 else "matchlock_shot", from, 2.0, 0.08)
 			Effects.muzzle_smoke(world, from, (aim_at - from).normalized(), true)
 			Effects.flash_light(world, from, Color(1, 0.7, 0.4), 3.0, 6.0, 0.08)
 			flight = 0.12
