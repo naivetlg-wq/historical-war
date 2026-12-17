@@ -8,6 +8,8 @@ signal steer(meters: float)
 signal restart_pressed
 signal menu_pressed
 signal pause_toggled
+signal tactic_switch
+signal camera_toggle
 
 const GOLD := Color(0.95, 0.78, 0.4)
 
@@ -28,6 +30,9 @@ var _reload_btn: TouchScreenButton
 var _switch_btn: TouchScreenButton
 var _pause_btn: TouchScreenButton
 var _btn_labels: Dictionary = {}
+var _tactic_btn: Button
+var _camera_btn: Button
+var _victory: Label
 var _crosshair: Control
 var _vignette: ColorRect
 var _vignette_mat: ShaderMaterial
@@ -232,6 +237,38 @@ func _build_buttons() -> void:
 	_reload_label.visible = false
 	_root.add_child(_reload_label)
 
+	# Taktik değiştir + kamera düğmeleri (dokunmatik için Button; oyun duraklamaz)
+	_tactic_btn = _small_button("TAKTİK ►")
+	_tactic_btn.pressed.connect(func(): tactic_switch.emit())
+	_camera_btn = _small_button("KAMERA")
+	_camera_btn.pressed.connect(func(): camera_toggle.emit())
+	_victory = _label("", 40, GOLD)
+	_victory.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_victory.modulate.a = 0.0
+	_root.add_child(_victory)
+
+
+func _small_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 17)
+	b.custom_minimum_size = Vector2(118, 44)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.06, 0.05, 0.6)
+	sb.border_color = Color(0.85, 0.7, 0.45, 0.8)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	b.add_theme_stylebox_override("normal", sb)
+	var sp := sb.duplicate()
+	sp.bg_color = Color(0.35, 0.22, 0.1, 0.85)
+	b.add_theme_stylebox_override("pressed", sp)
+	b.add_theme_stylebox_override("hover", sb)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", Color(0.95, 0.88, 0.76))
+	_root.add_child(b)
+	return b
+
 
 func _build_popup() -> void:
 	_popup = _label("", 30, GOLD)
@@ -335,6 +372,10 @@ func _layout() -> void:
 	_pause_btn.position = Vector2(w - 32 * 2 - 24, 18)
 	_special_bar.position = Vector2(w - 82 * 2 - 36 - 62 * 2 - 150, h - 62 * 2 - 40)
 	_special_btn.position = _special_bar.position + Vector2(62 - 54, 62 - 54)
+	_tactic_btn.position = _special_bar.position + Vector2(3, -52)
+	_camera_btn.position = Vector2(w - 32 * 2 - 24 - 130, 18)
+	_victory.position = Vector2(w * 0.5 - 300, h * 0.28)
+	_victory.size = Vector2(600, 120)
 	_ammo_label.position = Vector2(w - 260, h - 82 * 2 - 36 - 60)
 	_ammo_label.size = Vector2(150, 40)
 	_weapon_label.position = Vector2(w - 360, h - 82 * 2 - 36 - 88)
@@ -399,7 +440,28 @@ func set_weapon(n: String) -> void:
 
 
 func set_special_name(n: String) -> void:
-	_special_label.text = n.replace(" ", "\n")
+	var words := n.split(" ")
+	if words.size() > 2:
+		var mid := int(ceil(words.size() / 2.0))
+		n = " ".join(words.slice(0, mid)) + "\n" + " ".join(words.slice(mid))
+		_special_label.add_theme_font_size_override("font_size", 14)
+	else:
+		n = n.replace(" ", "\n")
+		_special_label.add_theme_font_size_override("font_size", 17 if n.length() > 10 else 19)
+	_special_label.text = n
+
+
+func set_tactic_count(n: int) -> void:
+	_tactic_btn.visible = n > 1
+
+
+## Bölüm hedefi geçilince "ZAFER!" yazısı.
+func show_victory(chapter_name: String, bonus: int, first: bool) -> void:
+	_victory.text = "ZAFER!\n%s  •  +%d akçe%s" % [chapter_name, bonus, "\nYeni bölüm açıldı!" if first else ""]
+	_victory.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_property(_victory, "modulate:a", 0.0, 0.8)
 
 
 func set_meter(v: float, ready: bool) -> void:
@@ -421,6 +483,8 @@ func hit_marker(kill: bool) -> void:
 
 func show_popup(text: String, color: Color = GOLD) -> void:
 	_popup.text = text
+	_popup.size = Vector2(max(400.0, text.length() * 16.0), 50)
+	_popup.position.x = _vp_size.x * 0.5 - _popup.size.x * 0.5
 	_popup.add_theme_color_override("font_color", color)
 	_popup.modulate.a = 1.0
 	_popup.scale = Vector2.ONE
@@ -436,6 +500,10 @@ func show_game_over(data: Dictionary) -> void:
 	var txt := "Mesafe: %d m\nÖldürülen düşman: %d\nKazanılan akçe: %d" % [data.distance, data.kills, data.coins]
 	if data.get("new_record", false):
 		txt += "\n\nYENİ REKOR!"
+	if data.get("trial", false):
+		txt += "\n\n(Deneme modu: akçe ve rekor kaydedilmez)"
+	for b in [_tactic_btn, _camera_btn]:
+		b.visible = false
 	_go_stats.text = txt
 	_game_over.visible = true
 	_layout()

@@ -1,7 +1,12 @@
 class_name Weapon
 extends Node3D
-## Birinci şahıs silah: ateş etme, fişek (şarjör) sayısı, dolum,
-## geri tepme, namlu alevi, barut dumanı, mermi izi ve isabet.
+## Oyuncunun silahı: ateş etme, fişek (şarjör) sayısı, dolum, geri tepme,
+## namlu alevi, barut dumanı, mermi izi, ok/cirit/arbalet oku uçuşu ve isabet.
+##
+## İki kamera modu desteklenir:
+##  - Birinci şahıs: silah + eller ekranda görünür (eski sürüm).
+##  - Arkadan (üçüncü şahıs): bu modelin yerine askerin elindeki silah görünür;
+##    namlu alevi ve mermi izi oradan çıkar. Pozları Humanoid çizer (sync_body).
 
 signal ammo_changed(current: int, magazine: int)
 signal reload_changed(is_reloading: bool)
@@ -13,6 +18,7 @@ var weapon_id := ""
 var stats: Dictionary = {}
 var ammo := 0
 var player: Player
+var third_person := false
 
 var _model: Node3D
 var _muzzle: Marker3D
@@ -32,6 +38,13 @@ var _swing_hit_done := false
 var _swing_dir := 1.0
 var _base_pos := Vector3.ZERO
 var _base_rot := Vector3.ZERO
+# Animasyonlu parçalar
+var _bow: Dictionary = {}
+var _ammo_node: Node3D
+var _ramrod: Node3D
+var _release_t := 1.0         # yay: ok bırakıldıktan sonra yeniden germe (0→1)
+var _throw_t := 1.0           # cirit/balta: atış hareketi (0→1)
+var _reload_sfx_done := {}
 
 ## Kafa sallanmasından gelen silah salınımı (Player ayarlar)
 var sway := Vector2.ZERO
@@ -48,25 +61,37 @@ func setup(id: String, level: int, owner_player: Player) -> void:
 	_model = built.root
 	_muzzle = built.muzzle
 	_glow = built.match_glow
+	_bow = built.get("bow", {})
+	_ammo_node = built.get("ammo", null)
+	_ramrod = built.get("ramrod", null)
 	add_child(_model)
-	if stats.model == "kargi":
-		_base_pos = Vector3(0.2, -0.26, -0.15)
-		_base_rot = Vector3(deg_to_rad(-82.0), deg_to_rad(4.0), deg_to_rad(-8.0))
-	elif stats.model == "bow":
-		_base_pos = Vector3(-0.2, -0.12, -0.85)
-		_base_rot = Vector3(deg_to_rad(4.0), deg_to_rad(-6.0), deg_to_rad(28.0))
-	elif is_melee():
-		_base_pos = Vector3(0.24, -0.3, -0.42)
-		_base_rot = Vector3(deg_to_rad(-55.0), deg_to_rad(10.0), deg_to_rad(-25.0))
-	elif stats.model == "pistol":
-		_base_pos = Vector3(0.2, -0.2, -0.42)
-		_base_rot = Vector3(deg_to_rad(2.0), deg_to_rad(4.0), 0)
-	else:
-		_base_pos = Vector3(0.16, -0.2, -0.27)
-		_base_rot = Vector3(deg_to_rad(0.8), deg_to_rad(1.2), deg_to_rad(-3.0))
+	match str(stats.model):
+		"kargi":
+			_base_pos = Vector3(0.2, -0.26, -0.15)
+			_base_rot = Vector3(deg_to_rad(-82.0), deg_to_rad(4.0), deg_to_rad(-8.0))
+		"bow", "longbow":
+			_base_pos = Vector3(-0.2, -0.12, -0.85)
+			_base_rot = Vector3(deg_to_rad(4.0), deg_to_rad(-6.0), deg_to_rad(28.0))
+		"crossbow":
+			_base_pos = Vector3(0.14, -0.2, -0.3)
+			_base_rot = Vector3(deg_to_rad(0.8), deg_to_rad(1.2), deg_to_rad(-2.0))
+		"javelin", "throwaxe":
+			_base_pos = Vector3(0.3, -0.02, -0.25)
+			_base_rot = Vector3(deg_to_rad(4.0), deg_to_rad(4.0), deg_to_rad(-6.0))
+		"pistol":
+			_base_pos = Vector3(0.2, -0.2, -0.42)
+			_base_rot = Vector3(deg_to_rad(2.0), deg_to_rad(4.0), 0)
+		_:
+			if is_melee():
+				_base_pos = Vector3(0.24, -0.3, -0.42)
+				_base_rot = Vector3(deg_to_rad(-55.0), deg_to_rad(10.0), deg_to_rad(-25.0))
+			else:
+				_base_pos = Vector3(0.16, -0.2, -0.27)
+				_base_rot = Vector3(deg_to_rad(0.8), deg_to_rad(1.2), deg_to_rad(-3.0))
 	position = _base_pos
 	rotation = _base_rot
 	_build_flash()
+	_update_bow(1.0)
 
 
 func _build_flash() -> void:
@@ -95,6 +120,40 @@ func _build_flash() -> void:
 	_muzzle.add_child(_flash_light)
 
 
+## Arkadan kamera modunda: ekrandaki silah modeli gizlenir, alev/ışık
+## askerin elindeki silahın namlusuna taşınır.
+func set_third_person(tp: bool) -> void:
+	third_person = tp
+	_model.visible = not tp
+	if not tp:
+		detach_flash()
+
+
+## Alev ve ışığı silahın kendi namlusuna geri alır (vücuttaki silah değişmeden önce).
+func detach_flash() -> void:
+	for n in [_flash, _flash_light]:
+		if is_instance_valid(n) and n.get_parent() != _muzzle:
+			n.get_parent().remove_child(n)
+			_muzzle.add_child(n)
+	_flash.position = Vector3(0, 0, -0.08)
+
+
+func _attach_flash_to_body() -> void:
+	if not third_person or player.body == null or player.body.muzzle == null:
+		return
+	for n in [_flash, _flash_light]:
+		if n.get_parent() != player.body.muzzle:
+			n.get_parent().remove_child(n)
+			player.body.muzzle.add_child(n)
+	_flash.position = Vector3(0, 0, -0.08) if not is_melee() else Vector3.ZERO
+
+
+func muzzle_position() -> Vector3:
+	if third_person and player.body and is_instance_valid(player.body.muzzle):
+		return player.body.muzzle.global_position
+	return _muzzle.global_position
+
+
 func is_melee() -> bool:
 	return bool(stats.get("melee", false))
 
@@ -107,10 +166,19 @@ func magazine() -> int:
 	return int(stats.magazine)
 
 
+func projectile() -> String:
+	return str(stats.get("projectile", ""))
+
+
 ## Silah eline alınırken aşağıdan yukarı kalkar.
 func draw() -> void:
 	_draw_t = 0.0
 	visible = true
+	if third_person and player.body:
+		for w in player.weapons:
+			w.detach_flash()
+		player.body.set_weapon(Humanoid.kind_for_model(str(stats.model)))
+		_attach_flash_to_body()
 	if is_melee():
 		AudioManager.play("sword_draw", -3.0)
 		ammo_changed.emit(-1, -1)
@@ -127,6 +195,8 @@ func try_fire() -> bool:
 		_swing_hit_done = false
 		_swing_dir = -_swing_dir
 		AudioManager.play("sword_swing", -2.0, 0.12)
+		if third_person and player.body:
+			player.body.play_attack()
 		shot_fired.emit()
 		return true
 	if ammo <= 0:
@@ -139,7 +209,7 @@ func try_fire() -> bool:
 	_do_shot()
 	ammo_changed.emit(ammo, magazine())
 	if ammo <= 0:
-		_auto_reload_delay = 0.35
+		_auto_reload_delay = 0.3 if projectile() in ["bolt", "javelin", "axe"] else 0.35
 	return true
 
 
@@ -150,17 +220,24 @@ func start_reload() -> void:
 		return
 	_reloading = true
 	_reload_t = 0.0
-	AudioManager.play("reload", -3.0, 0.0)
+	_reload_sfx_done = {}
+	match projectile():
+		"bolt":
+			AudioManager.play("crossbow_reload", -3.0, 0.03)
+		"arrow", "javelin", "axe":
+			AudioManager.play("bow_draw", -6.0, 0.05)
+		_:
+			AudioManager.play("reload", -3.0, 0.0)
 	reload_changed.emit(true)
 
 
 func _do_shot() -> void:
-	var cam: Camera3D = player.camera
-	var origin := cam.global_position
+	var origin: Vector3 = player.aim_origin()
 	var dir: Vector3 = player.get_aim_direction(float(stats.range))
 	# Hafif sapma
 	var spread := deg_to_rad(float(stats.spread_deg))
-	dir = dir.rotated(cam.global_transform.basis.x, randf_range(-spread, spread))
+	var right := dir.cross(Vector3.UP).normalized()
+	dir = dir.rotated(right, randf_range(-spread, spread))
 	dir = dir.rotated(Vector3.UP, randf_range(-spread, spread)).normalized()
 	var to := origin + dir * float(stats.range)
 
@@ -170,28 +247,50 @@ func _do_shot() -> void:
 	var res := space.intersect_ray(q)
 	var hit_pos := to
 	var hit_something := false
+	var hit_enemy: Node = null
+	var is_head := false
 	if not res.is_empty():
 		hit_pos = res.position
 		hit_something = true
 		var col = res.collider
 		if col != null and col.has_method("take_hit"):
-			var is_head: bool = int(res.get("shape", 0)) == 1
-			col.take_hit(float(stats.damage), hit_pos, dir, is_head)
-		else:
-			Effects.dust(world, hit_pos, res.normal)
+			hit_enemy = col
+			is_head = int(res.get("shape", 0)) == 1
 	elif dir.y < -0.001:
 		# Zemine isabet (y = 0 düzlemi)
 		var t := -origin.y / dir.y
 		if t < float(stats.range):
 			hit_pos = origin + dir * t
 			hit_something = true
-			Effects.dust(world, hit_pos, Vector3.UP)
 
-	var muzzle_pos := _muzzle.global_position
-	if stats.get("projectile", "") == "arrow":
-		_fly_arrow(world, muzzle_pos, hit_pos if hit_something else to)
+	var muzzle_pos := muzzle_position()
+	var proj := projectile()
+	var end := hit_pos if hit_something else to
+	if proj != "":
+		# Ok / cirit / balta: havada uçar, hedefe varınca isabet eder
+		var speed: float = {"arrow": 90.0, "bolt": 110.0, "javelin": 45.0, "axe": 38.0}.get(proj, 90.0)
+		var flight := muzzle_pos.distance_to(end) / speed
+		Projectiles.fly(world, proj, muzzle_pos, end, flight, true)
+		var dmg := float(stats.damage)
+		var ap := float(stats.get("armor_pierce", 0.0))
+		var en = hit_enemy
+		var hp := hit_pos
+		var ground := hit_something and hit_enemy == null
+		get_tree().create_timer(flight, false).timeout.connect(func():
+			if is_instance_valid(en):
+				en.take_hit(dmg, hp, dir, is_head, ap)
+			elif ground:
+				Effects.dust(world, hp, Vector3.UP))
+		_release_t = 0.0
+		_throw_t = 0.0
+		if third_person and player.body:
+			player.body.play_throw()
 	else:
-		Effects.tracer(world, muzzle_pos + dir * 0.6, hit_pos if hit_something else to)
+		if hit_enemy:
+			hit_enemy.take_hit(float(stats.damage), hit_pos, dir, is_head, float(stats.get("armor_pierce", 0.0)))
+		elif hit_something:
+			Effects.dust(world, hit_pos, res.normal if not res.is_empty() else Vector3.UP)
+		Effects.tracer(world, muzzle_pos + dir * 0.6, end)
 		Effects.muzzle_smoke(world, muzzle_pos + dir * 0.15, (dir + Vector3(0, 0.08, 0)).normalized(), stats.model != "pistol")
 		# Namlu alevi + ışık
 		_flash.visible = true
@@ -207,31 +306,6 @@ func _do_shot() -> void:
 	player.add_recoil(float(stats.recoil))
 	AudioManager.play(stats.sound, 0.0, 0.06)
 	shot_fired.emit()
-
-
-static var _arrow_mesh: ArrayMesh
-
-
-## Ok: kısa bir an havada uçarak hedefe gider (isabet hesabı anında yapılır).
-func _fly_arrow(world: Node, from: Vector3, to: Vector3) -> void:
-	if _arrow_mesh == null:
-		var g := MeshMerger.new()
-		g.add_part(MeshMerger.cyl(0.006, 0.006, 0.8, 5), Mats.wood(Color(0.6, 0.45, 0.25)), Vector3.ZERO, Vector3(-90, 0, 0))
-		g.add_part(MeshMerger.cyl(0.0, 0.012, 0.06, 4), Mats.metal(Color(0.5, 0.5, 0.52)), Vector3(0, 0, -0.43), Vector3(-90, 0, 0))
-		g.add_part(MeshMerger.box(Vector3(0.003, 0.03, 0.09)), Mats.cloth(Color(0.85, 0.82, 0.75)), Vector3(0, 0, 0.36))
-		_arrow_mesh = g.build()
-	var a := MeshInstance3D.new()
-	a.mesh = _arrow_mesh
-	a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(a)
-	a.global_position = from
-	if from.distance_to(to) > 0.5:
-		a.look_at(to, Vector3.UP)
-	var t := from.distance_to(to) / 90.0
-	var tw := a.create_tween()
-	tw.tween_property(a, "global_position", to, t)
-	tw.tween_interval(2.5)
-	tw.tween_callback(a.queue_free)
 
 
 func _process(delta: float) -> void:
@@ -253,19 +327,81 @@ func _process(delta: float) -> void:
 	if _glow:
 		_glow.scale = Vector3.ONE * (0.85 + 0.3 * randf())
 
-	# Dolum
+	# Dolum (gerçekçi ama biraz hızlı)
 	var reload_off := Vector3.ZERO
 	var reload_rot := Vector3.ZERO
 	if _reloading:
 		_reload_t += delta / float(stats.reload_time)
-		var r: float = sin(clamp(_reload_t, 0.0, 1.0) * PI)
-		reload_off = Vector3(-0.03 * r, -0.26 * r, 0.05 * r)
-		reload_rot = Vector3(-0.3 * r, 0.2 * r, 0.5 * r)
+		var rt: float = clamp(_reload_t, 0.0, 1.0)
+		var r: float = clamp(sin(rt * PI) * 1.5, 0.0, 1.0)
+		match str(stats.model):
+			"musket":
+				# Namlu yukarı kalkar, harbi iki kez sokulup çıkarılır, sonra nişana döner
+				reload_off = Vector3(-0.05 * r, -0.22 * r, 0.12 * r)
+				reload_rot = Vector3(0.95 * r, 0.15 * r, 0.35 * r)
+				if _ramrod:
+					_ramrod.visible = rt > 0.18 and rt < 0.82
+					var stroke := 0.5 + 0.5 * cos((rt - 0.18) / 0.64 * TAU * 2.0)
+					_ramrod.position = Vector3(0, 0.03, -0.92 - 0.38 + stroke * 0.34)
+				_reload_click(rt, [0.3, 0.55], "ramrod")
+			"crossbow":
+				# Uç aşağı, kiriş geri çekilir (kol çevirme), okluk yerleşir
+				reload_off = Vector3(0.02 * r, -0.08 * r, 0.04 * r)
+				reload_rot = Vector3(-0.42 * r, 0.12 * r, 0.3 * r + sin(rt * TAU * 3.0) * 0.05 * r)
+				if _ammo_node:
+					_ammo_node.visible = rt > 0.75
+			"bow", "longbow":
+				# Sadakten yeni oklar alınır
+				reload_off = Vector3(0.05 * r, -0.12 * r, 0.1 * r)
+				reload_rot = Vector3(-0.2 * r, 0.25 * r, -0.35 * r)
+			"javelin", "throwaxe":
+				reload_off = Vector3(0.0, -0.3 * r, 0.1 * r)
+				reload_rot = Vector3(0.3 * r, 0.0, 0.0)
+				if _ammo_node:
+					_ammo_node.visible = rt > 0.55
+			_:
+				reload_off = Vector3(-0.03 * r, -0.26 * r, 0.05 * r)
+				reload_rot = Vector3(-0.3 * r, 0.2 * r, 0.5 * r)
 		if _reload_t >= 1.0:
 			_reloading = false
 			ammo = magazine()
+			if _ramrod:
+				_ramrod.visible = false
+			if _ammo_node:
+				_ammo_node.visible = true
+			_release_t = 1.0
+			_throw_t = 1.0
 			ammo_changed.emit(ammo, magazine())
 			reload_changed.emit(false)
+	elif _ammo_node and not str(stats.model) in ["javelin", "throwaxe"]:
+		_ammo_node.visible = ammo > 0
+
+	# Yay: ok bırakılınca kiriş öne fırlar, sonra yeni ok takılıp yeniden gerilir
+	var bow_draw := 1.0
+	if not _bow.is_empty():
+		if _release_t < 1.0:
+			_release_t = min(1.0, _release_t + delta / max(0.12, float(stats.fire_interval) * 0.95))
+		if _reloading or ammo <= 0:
+			bow_draw = 0.0
+		elif _release_t < 1.0:
+			bow_draw = 0.0 if _release_t < 0.25 else ease((_release_t - 0.25) / 0.75, 0.6)
+		_update_bow(bow_draw)
+		_bow.arrow.visible = not _reloading and ammo > 0 and _release_t > 0.25
+
+	# Cirit / balta atış hareketi (kol öne savrulur, silah elden çıkar)
+	var throw_off := Vector3.ZERO
+	var throw_rot := Vector3.ZERO
+	if str(stats.model) in ["javelin", "throwaxe"] and not _reloading:
+		if _throw_t < 1.0:
+			_throw_t = min(1.0, _throw_t + delta / max(0.2, float(stats.fire_interval)))
+			var k := sin(clampf(_throw_t / 0.3, 0.0, 1.0) * PI * 0.5)
+			var back := clampf((_throw_t - 0.3) / 0.7, 0.0, 1.0)
+			throw_off = Vector3(-0.1, -0.1, -0.35) * k * (1.0 - back) + Vector3(0, -0.35, 0.1) * (1.0 - ease(back, 0.5)) * float(_throw_t > 0.3)
+			throw_rot = Vector3(-0.6, 0, 0) * k * (1.0 - back)
+			if _ammo_node:
+				_ammo_node.visible = _throw_t > 0.75 and ammo > 0
+		elif _ammo_node:
+			_ammo_node.visible = ammo > 0
 
 	# Kılıç savurma
 	var swing_off := Vector3.ZERO
@@ -281,10 +417,10 @@ func _process(delta: float) -> void:
 				_swing_hit_done = true
 				_melee_hit()
 		elif st < 0.25:
-			var k := st / 0.25
-			k = k * k
-			swing_off = Vector3(0.06, 0.08, 0.04) * k
-			swing_rot = Vector3(0.45, 0.0, -0.5 * _swing_dir) * k
+			var k1 := st / 0.25
+			k1 = k1 * k1
+			swing_off = Vector3(0.06, 0.08, 0.04) * k1
+			swing_rot = Vector3(0.45, 0.0, -0.5 * _swing_dir) * k1
 		elif st < 0.55:
 			var k2 := (st - 0.25) / 0.3
 			swing_off = Vector3(0.06 - 0.42 * k2, 0.08 - 0.14 * k2, 0.04 - 0.1 * k2)
@@ -311,16 +447,52 @@ func _process(delta: float) -> void:
 	var kick_off := Vector3(0, 0.01 * _kick, 0.11 * _kick)
 	var kick_rot := Vector3(0.22 * _kick, 0.03 * _kick * _kick_side, 0.05 * _kick * _kick_side)
 
-	position = _base_pos + reload_off + draw_off + kick_off + swing_off + Vector3(bob.x + sway.x, bob.y + sway.y, 0)
-	rotation = _base_rot + reload_rot + kick_rot + swing_rot + Vector3(sway.y * 1.5, -sway.x * 1.5, 0)
+	position = _base_pos + reload_off + draw_off + kick_off + swing_off + throw_off + Vector3(bob.x + sway.x, bob.y + sway.y, 0)
+	rotation = _base_rot + reload_rot + kick_rot + swing_rot + throw_rot + Vector3(sway.y * 1.5, -sway.x * 1.5, 0)
+
+	if third_person and player.body and visible:
+		_sync_body(bow_draw)
 
 
-## Kılıç isabeti: önündeki yay içinde menzildeki en yakın 2 düşmanı keser.
+func _reload_click(rt: float, at: Array, snd: String) -> void:
+	for a in at:
+		if rt >= a and not _reload_sfx_done.has(a):
+			_reload_sfx_done[a] = true
+			AudioManager.play(snd, -6.0, 0.08)
+
+
+## Yay modelinde kirişi, oku ve sağ eli çekiş miktarına göre yerleştirir.
+func _update_bow(draw_amt: float) -> void:
+	if _bow.is_empty():
+		return
+	var z: float = lerp(float(_bow.rest_z), float(_bow.draw_z), draw_amt)
+	var nock := Vector3(0.0, 0.0, z)
+	for i in 2:
+		var a: Vector3 = _bow.tips[i]
+		var dir: Vector3 = nock - a
+		var l: float = dir.length()
+		var y: Vector3 = dir / max(l, 0.001)
+		var x: Vector3 = y.cross(Vector3.RIGHT).normalized()
+		var zz: Vector3 = x.cross(y).normalized()
+		_bow.strings[i].transform = Transform3D(Basis(x, y * l, zz), (a + nock) * 0.5)
+	_bow.arrow.position = Vector3(0.012, 0.0, z)
+	_bow.hand.position = Vector3(0.012, 0.0, z)
+
+
+## Arkadan görünümde askerin vücut pozlarını silah durumuna göre ayarlar.
+func _sync_body(bow_draw: float) -> void:
+	var h: Humanoid = player.body
+	h.aim = move_toward(h.aim, 1.0 if _draw_t >= 0.6 else 0.0, get_process_delta_time() * 6.0)
+	h.reload_t = _reload_t if _reloading else -1.0
+	h.kick = max(h.kick, _kick * 0.8)
+	h.draw_amt = bow_draw
+	h.loaded = not _reloading and ammo > 0 and (_release_t > 0.25 or _bow.is_empty()) and _throw_t > 0.7
+
+
+## Kılıç isabeti: önündeki yay içinde menzildeki en yakın düşmanları keser.
 func _melee_hit() -> void:
 	var origin := player.global_position
-	var fwd := -player.camera.global_transform.basis.z
-	fwd.y = 0.0
-	fwd = fwd.normalized()
+	var fwd := Vector3.FORWARD
 	var reach := float(stats.range)
 	var arc := deg_to_rad(float(stats.get("arc_deg", 60.0)))
 	var targets: Array = []
@@ -330,7 +502,8 @@ func _melee_hit() -> void:
 		var to: Vector3 = e.global_position - origin
 		to.y = 0.0
 		var d := to.length()
-		if d > reach + 0.35:
+		var r := reach + 0.35 + (0.6 if e.mounted else 0.0) + (0.5 if player.mounted else 0.0)
+		if d > r:
 			continue
 		if d > 0.4 and fwd.angle_to(to) > arc:
 			continue

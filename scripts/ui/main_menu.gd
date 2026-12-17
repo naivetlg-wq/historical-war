@@ -1,5 +1,6 @@
 extends Control
-## Ana menü: dönem seçimi, silah geliştirme, ayarlar ve "Savaşa Başla".
+## Ana menü: medeniyet → çağ → bölüm seçimi, karakter (rütbe), silah dükkânı,
+## ayarlar, deneme modu ve "Savaşa Başla".
 
 const GAME_SCENE := "res://scenes/game/game.tscn"
 const GOLD := Color(0.95, 0.78, 0.4)
@@ -7,7 +8,12 @@ const CREAM := Color(0.95, 0.88, 0.76)
 
 var _coins_label: Label
 var _best_label: Label
-var _era_buttons: Dictionary = {}
+var _civ_buttons: Dictionary = {}
+var _age_buttons: Array = []
+var _chapter_box: VBoxContainer
+var _trial_btn: Button
+var _sel_civ := "turks"
+var _sel_chapter := ""
 var _info_title: Label
 var _info_body: Label
 var _start_btn: Button
@@ -35,7 +41,8 @@ func _ready() -> void:
 	_char_screen.changed.connect(_refresh)
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_apply_safe_area()
-	_select_era(GameState.selected_era if EraDatabase.get_era(GameState.selected_era).get("implemented", false) else "ottoman")
+	_sel_civ = EraDatabase.civ_of(GameState.selected_era)
+	_select_era(GameState.selected_era if not EraDatabase.get_era(GameState.selected_era).is_empty() else "ottoman", false)
 	_refresh()
 	GameState.coins_changed.connect(func(_c): _refresh())
 	AudioManager.play_music("war_drums", -10.0)
@@ -141,67 +148,90 @@ func _build_layout() -> void:
 	stats.add_child(_coins_label)
 	stats.add_child(_best_label)
 
-	# Orta: dönem listesi + bilgi kartı
+	# Orta: medeniyet listesi + çağ/bölüm/bilgi kartı
 	var mid := HBoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid.add_theme_constant_override("separation", 20)
 	root.add_child(mid)
 
-	var era_card := _card()
-	era_card.custom_minimum_size = Vector2(440, 0)
-	mid.add_child(era_card)
-	var era_scroll := ScrollContainer.new()
-	era_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	era_card.add_child(era_scroll)
-	var era_list := VBoxContainer.new()
-	era_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	era_list.add_theme_constant_override("separation", 8)
-	era_scroll.add_child(era_list)
-	era_list.add_child(_lbl("TARİHÎ DÖNEMLER", 22, GOLD))
-	for id in EraDatabase.ERA_ORDER:
-		var b := _btn("", 21, Vector2(0, 54))
+	var civ_card := _card()
+	civ_card.custom_minimum_size = Vector2(300, 0)
+	mid.add_child(civ_card)
+	var civ_scroll := ScrollContainer.new()
+	civ_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	civ_card.add_child(civ_scroll)
+	var civ_list := VBoxContainer.new()
+	civ_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	civ_list.add_theme_constant_override("separation", 8)
+	civ_scroll.add_child(civ_list)
+	civ_list.add_child(_lbl("MEDENİYETLER", 22, GOLD))
+	for id in EraDatabase.CIV_ORDER:
+		var b := _btn(EraDatabase.CIVS[id].name, 22, Vector2(0, 52))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_select_era.bind(id))
-		era_list.add_child(b)
-		_era_buttons[id] = b
+		b.pressed.connect(_select_civ.bind(id))
+		civ_list.add_child(b)
+		_civ_buttons[id] = b
 
 	var info := _card()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.add_child(info)
+	var iscroll := ScrollContainer.new()
+	iscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	iscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var ivb_outer := VBoxContainer.new()
+	ivb_outer.add_theme_constant_override("separation", 10)
+	info.add_child(ivb_outer)
+	var age_row := HBoxContainer.new()
+	age_row.add_theme_constant_override("separation", 8)
+	ivb_outer.add_child(age_row)
+	for i in 3:
+		var ab := _btn(EraDatabase.AGE_NAMES[i], 19, Vector2(0, 50))
+		ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ab.pressed.connect(_select_age.bind(i))
+		age_row.add_child(ab)
+		_age_buttons.append(ab)
+	ivb_outer.add_child(iscroll)
 	var ivb := VBoxContainer.new()
-	ivb.add_theme_constant_override("separation", 12)
-	info.add_child(ivb)
-	_info_title = _lbl("", 36, GOLD)
+	ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ivb.add_theme_constant_override("separation", 8)
+	iscroll.add_child(ivb)
+	_info_title = _lbl("", 25, GOLD)
 	ivb.add_child(_info_title)
-	_info_body = _lbl("", 21)
+	_chapter_box = VBoxContainer.new()
+	_chapter_box.add_theme_constant_override("separation", 6)
+	ivb.add_child(_chapter_box)
+	_info_body = _lbl("", 18)
 	_info_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_info_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ivb.add_child(_info_body)
-	_start_btn = _btn("SAVAŞA BAŞLA", 34, Vector2(0, 84))
+	_start_btn = _btn("SAVAŞA BAŞLA", 28, Vector2(0, 62))
 	_start_btn.pressed.connect(_start_game)
-	ivb.add_child(_start_btn)
+	ivb_outer.add_child(_start_btn)
 
 	# Alt düğmeler
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 14)
 	root.add_child(bottom)
-	var cb := _btn("KARAKTER", 24, Vector2(220, 58))
+	var cb := _btn("KARAKTER", 24, Vector2(200, 58))
 	cb.pressed.connect(func():
 		_click()
 		_char_screen.refresh()
 		_char_screen.visible = true)
 	bottom.add_child(cb)
-	var wb := _btn("SİLAHLAR", 24, Vector2(220, 58))
+	var wb := _btn("SİLAHLAR", 24, Vector2(200, 58))
 	wb.pressed.connect(func(): _click(); _weapons_panel.visible = true; _rebuild_weapons())
 	bottom.add_child(wb)
-	var sbtn := _btn("AYARLAR", 24, Vector2(220, 58))
+	var sbtn := _btn("AYARLAR", 24, Vector2(200, 58))
 	sbtn.pressed.connect(func(): _click(); _settings_panel.visible = true)
 	bottom.add_child(sbtn)
+	_trial_btn = _btn("DENEME MODU: KAPALI", 20, Vector2(270, 58))
+	_trial_btn.pressed.connect(_toggle_trial)
+	bottom.add_child(_trial_btn)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(spacer)
-	bottom.add_child(_lbl("Prototip sürüm 0.1", 16, Color(0.7, 0.62, 0.5)))
+	bottom.add_child(_lbl("Sürüm 0.2", 16, Color(0.7, 0.62, 0.5)))
 
 
 func _overlay_panel(title: String) -> Array:
@@ -246,10 +276,14 @@ func _build_weapons_panel() -> void:
 func _rebuild_weapons() -> void:
 	for c in _weapons_box.get_children():
 		c.queue_free()
-	_weapons_box.add_child(_lbl("Akçe: %d" % GameState.coins, 22, GOLD))
+	var era := EraDatabase.get_era(GameState.selected_era)
+	_weapons_box.add_child(_lbl("%s  •  Akçe: %d%s" % [era.get("name", ""), GameState.coins, "  •  DENEME MODU (hepsi açık)" if GameState.trial_mode else ""], 22, GOLD))
 	for cat in WeaponDatabase.CATEGORY_ORDER:
+		var ids := WeaponDatabase.ids_for_era(GameState.selected_era, cat)
+		if ids.is_empty():
+			continue
 		_weapons_box.add_child(_lbl("— %s —" % WeaponDatabase.CATEGORY_NAMES[cat], 22, GOLD))
-		for id in WeaponDatabase.ids_for_era("ottoman", cat):
+		for id in ids:
 			_weapons_box.add_child(_weapon_row(id))
 	_weapons_box.add_child(_lbl("Her gruptan kuşandığın silah oyuna girer; oyunda SİLAH düğmesiyle aralarında geçersin.", 16, Color(0.75, 0.68, 0.58)))
 	_resize_overlays()
@@ -266,7 +300,17 @@ func _weapon_row(id: String) -> Control:
 	if w.get("melee", false):
 		info += "Hasar %d  •  Menzil %.1f m  •  Aynı anda %d düşman" % [int(st.damage), float(st.range), int(w.get("cleave", 1))]
 	else:
-		info += "Hasar %d  •  %s %d  •  Dolum %.1f sn" % [int(st.damage), "Ok" if w.model == "bow" else "Fişek", int(st.magazine), float(st.reload_time)]
+		var ammo_name := "Fişek"
+		match str(w.model):
+			"bow", "longbow":
+				ammo_name = "Ok"
+			"crossbow":
+				ammo_name = "Okluk"
+			"javelin":
+				ammo_name = "Cirit"
+			"throwaxe":
+				ammo_name = "Balta"
+		info += "Hasar %d  •  %s %d  •  Dolum %.1f sn" % [int(st.damage), ammo_name, int(st.magazine), float(st.reload_time)]
 	var txt := _lbl(info, 17)
 	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -290,7 +334,7 @@ func _weapon_row(id: String) -> Control:
 		b = _btn("KUŞANILDI", 16, Vector2(170, 62))
 		b.disabled = true
 	row.add_child(b)
-	if owned:
+	if owned and not GameState.trial_mode:
 		var u: Button
 		if lvl >= int(w.max_level):
 			u = _btn("EN ÜST", 16, Vector2(150, 62))
@@ -352,6 +396,20 @@ func _build_settings_panel() -> void:
 	opt.item_selected.connect(func(i): GameState.set_setting("quality", i))
 	qrow.add_child(opt)
 
+	var crow := HBoxContainer.new()
+	box.add_child(crow)
+	var cl := _lbl("Kamera", 22)
+	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	crow.add_child(cl)
+	var copt := OptionButton.new()
+	copt.add_theme_font_size_override("font_size", 22)
+	copt.custom_minimum_size = Vector2(320, 52)
+	for t in ["Arkadan (3. şahıs)", "Birinci şahıs"]:
+		copt.add_item(t)
+	copt.selected = int(GameState.settings.get("camera_mode", 0))
+	copt.item_selected.connect(func(i): GameState.set_setting("camera_mode", i))
+	crow.add_child(copt)
+
 	var perf := CheckButton.new()
 	perf.text = "Performans modu (zayıf telefonlar için, 30 FPS)"
 	perf.add_theme_font_size_override("font_size", 20)
@@ -402,37 +460,104 @@ func _click() -> void:
 func _refresh() -> void:
 	_coins_label.text = "Akçe: %d" % GameState.coins
 	_best_label.text = "Rekor: %d m" % GameState.best_distance
-	for id in _era_buttons:
-		var era := EraDatabase.get_era(id)
-		var b: Button = _era_buttons[id]
-		var status := ""
-		if not era.get("implemented", false):
-			status = "   (Yakında)"
-		elif not EraDatabase.is_unlocked(id):
-			status = "   (Kilitli: %d m)" % int(era.unlock_distance)
-		b.text = era.name + status
-		b.modulate = Color(1, 1, 1) if era.get("implemented", false) else Color(0.7, 0.66, 0.62)
+	for id in _civ_buttons:
+		var b: Button = _civ_buttons[id]
+		b.add_theme_color_override("font_color", GOLD if id == _sel_civ else CREAM)
+	var eras: Array = EraDatabase.CIVS[_sel_civ].eras
+	for i in 3:
+		var ab: Button = _age_buttons[i]
+		var e := EraDatabase.get_era(eras[i])
+		var locked := not EraDatabase.is_unlocked(eras[i])
+		ab.text = "%s%s\n%s" % [EraDatabase.AGE_NAMES[i], "  (Kilitli)" if locked else "", e.name]
+		ab.add_theme_font_size_override("font_size", 15)
+		ab.add_theme_color_override("font_color", GOLD if eras[i] == GameState.selected_era else (Color(0.6, 0.55, 0.5) if locked else CREAM))
+	_trial_btn.text = "DENEME MODU: %s" % ("AÇIK" if GameState.trial_mode else "KAPALI")
+	_trial_btn.add_theme_color_override("font_color", GOLD if GameState.trial_mode else CREAM)
+	_update_info()
 
 
-func _select_era(id: String) -> void:
+func _select_civ(id: String) -> void:
 	_click()
-	var era := EraDatabase.get_era(id)
-	_info_title.text = era.name
-	var body: String = str(era.subtitle) + "\n\n"
-	if era.get("implemented", false):
-		body += "Rütben: %s\nKarşındaki ordu: %s\nÖzel saldırı: %s\n\n" % [GameState.current_rank().name, era.enemy_faction, era.special_name]
-		body += "Nasıl oynanır:\n• Ekranın sol yarısında parmağını sağa-sola kaydır.\n• ATEŞ düğmesine bas; nişan yakındaki düşmana kendiliğinden kayar.\n• Gösterge dolunca ŞAHİ TOP düğmesine bas.\n• Akçeyle KARAKTER bölümünden rütbe atla, SİLAHLAR'dan yeni silah al."
-		GameState.selected_era = id
-		_start_btn.disabled = not EraDatabase.is_unlocked(id)
-		_start_btn.text = "SAVAŞA BAŞLA"
+	_sel_civ = id
+	var eras: Array = EraDatabase.CIVS[id].eras
+	var pick: String = eras[0]
+	if EraDatabase.civ_of(GameState.selected_era) == id:
+		pick = GameState.selected_era
 	else:
-		body += "Bu dönem henüz geliştirilmedi. Osmanlı demosu tamamlandıktan sonra eklenecek.\nPlanlanan özel saldırı: %s" % era.special_name
-		_start_btn.disabled = true
-		_start_btn.text = "YAKINDA"
+		for e in eras:
+			if EraDatabase.is_unlocked(e):
+				pick = e
+	_select_era(pick, false)
+
+
+func _select_age(i: int) -> void:
+	_select_era(EraDatabase.CIVS[_sel_civ].eras[i])
+
+
+func _select_era(id: String, click: bool = true) -> void:
+	if click:
+		_click()
+	GameState.selected_era = id
+	_sel_civ = EraDatabase.civ_of(id)
+	_sel_chapter = GameState.chapter_id(id)
+	_rebuild_chapters()
+	_refresh()
+
+
+func _rebuild_chapters() -> void:
+	for c in _chapter_box.get_children():
+		c.queue_free()
+	var id := GameState.selected_era
+	var chs := EraDatabase.chapters(id)
+	for i in chs.size():
+		var ch: Dictionary = chs[i]
+		var open := EraDatabase.is_chapter_unlocked(id, i)
+		var done := GameState.is_chapter_done(id, ch.id)
+		var b := _btn("%s  (%s)%s" % [ch.name, ch.year, "  • KAZANILDI" if done else ("" if open else "  • Kilitli")], 17, Vector2(0, 40))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = not open
+		b.add_theme_color_override("font_color", GOLD if ch.id == _sel_chapter else CREAM)
+		b.pressed.connect(func():
+			_click()
+			_sel_chapter = ch.id
+			GameState.selected_chapter[id] = ch.id
+			_rebuild_chapters()
+			_update_info())
+		_chapter_box.add_child(b)
+
+
+func _update_info() -> void:
+	var id := GameState.selected_era
+	var era := EraDatabase.get_era(id)
+	_info_title.text = "%s – %s" % [EraDatabase.CIVS[_sel_civ].name, era.name]
+	var ch := EraDatabase.get_chapter(id, _sel_chapter)
+	var body := ""
+	if not ch.is_empty():
+		body += "%s\nKarşındaki ordu: %s\nHedef: %d m (zafer)  •  Harita: %s\n\n" % [ch.desc, EraDatabase.faction_name(ch.enemy), int(ch.goal), EraDatabase.get_biome(ch.biome).name]
+	var unit := GameState.current_rank()
+	body += "Birliğin: %s%s  •  Asker dili: %s\n" % [unit.name, "  (atlı)" if unit.get("mounted", false) else "", EraDatabase.CIVS[_sel_civ].lang]
+	var tnames: Array = []
+	var all_t: Array = era.get("tactics", [])
+	for i in all_t.size():
+		var tn: String = str(EraDatabase.get_tactic(all_t[i]).get("name", ""))
+		tnames.append(tn if EraDatabase.tactic_unlocked(id, i) else tn + " (rütbe ile açılır)")
+	body += "Taktikler: %s\n" % ", ".join(tnames)
+	if GameState.trial_mode:
+		body += "\nDENEME MODU: Bütün medeniyetler, çağlar, birlikler, silahlar ve taktikler açık. Akçe ve rekor kaydedilmez."
+	else:
+		body += "\nNasıl oynanır: Sol tarafta parmağını kaydırarak kaç, ATEŞ'e bas, gösterge dolunca taktiği kullan. TAKTİK ► ile taktik değiştir."
 	_info_body.text = body
-	for k in _era_buttons:
-		var b: Button = _era_buttons[k]
-		b.add_theme_color_override("font_color", GOLD if k == id else CREAM)
+	var unlocked := EraDatabase.is_unlocked(id)
+	_start_btn.disabled = not unlocked
+	_start_btn.text = "SAVAŞA BAŞLA" if unlocked else "KİLİTLİ: %s" % EraDatabase.unlock_hint(id)
+
+
+func _toggle_trial() -> void:
+	_click()
+	GameState.trial_mode = not GameState.trial_mode
+	_select_era(GameState.selected_era, false)
+	if _char_screen.visible:
+		_char_screen.refresh()
 
 
 func _start_game() -> void:

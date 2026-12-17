@@ -19,6 +19,10 @@ var fps_samples: Array = []
 var special2_done := false
 var max_frame := 0.0
 var max_frame_t := 0.0
+var tactic_mode := false
+var _tactic_next := 5.0
+var _tactics_used: Array = []
+var frame_times: Array = []
 
 
 func _ready() -> void:
@@ -29,6 +33,8 @@ func _ready() -> void:
 			duration = float(a.split("=")[1])
 		elif a.begins_with("--shots="):
 			shots_dir = a.split("=")[1]
+		elif a == "--tactics":
+			tactic_mode = true
 	game.player.damaged.connect(func(_a): damage_events += 1)
 	print("[TEST] başladı, süre=", duration)
 
@@ -40,6 +46,9 @@ func _process(delta: float) -> void:
 		max_frame_t = t
 	if t > 1.0:
 		fps_samples.append(Engine.get_frames_per_second())
+		frame_times.append(delta)
+	if tactic_mode:
+		_run_tactics()
 	var p: Player = game.player
 	# Sağa-sola kaçma
 	if p.get_weapon().is_melee():
@@ -59,7 +68,9 @@ func _process(delta: float) -> void:
 	if p.hp < 35.0 and p.alive:
 		p.heal(100.0)
 	# 9. saniyede özel saldırı
-	if t > 16.0 and not special_used:
+	if tactic_mode:
+		pass
+	elif t > 16.0 and not special_used:
 		game.meter = game.METER_MAX
 		special_used = game.try_special()
 		print("[TEST] özel saldırı tetiklendi: ", special_used, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size())
@@ -68,7 +79,7 @@ func _process(delta: float) -> void:
 		print("[TEST] kılıçla öldürme: ", game.kills)
 		sword_kills = game.kills
 		p.switch_weapon()
-	if t > 24.0 and not special2_done:
+	if not tactic_mode and t > 24.0 and not special2_done:
 		game.meter = game.METER_MAX
 		special2_done = game.try_special()
 		print("[TEST] 2. top atışı: ", special2_done, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size())
@@ -86,6 +97,29 @@ func _process(delta: float) -> void:
 		_finish()
 
 
+## Bütün taktikleri sırayla dener.
+func _run_tactics() -> void:
+	if t < _tactic_next or game.special == null or game.special.active:
+		return
+	if _tactics_used.size() >= game.tactics.size():
+		return
+	game.meter = game.METER_MAX
+	var tid: String = game.tactics[game.tactic_index]
+	var ok: bool = game.try_special()
+	print("[TEST] taktik ", tid, " -> ", ok, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size(), " öldürme: ", game.kills)
+	_tactics_used.append(tid)
+	if shots_dir != "":
+		for dt in [0.8, 1.9]:
+			var n := "%s/tactic_%s_%.1f.png" % [shots_dir, tid, dt]
+			get_tree().create_timer(dt).timeout.connect(func(): get_viewport().get_texture().get_image().save_png(n))
+	special_used = special_used or ok
+	_tactic_next = t + 1.0
+	var sp: SpecialAttack = game.special
+	sp.finished.connect(func():
+		game._next_tactic()
+		_tactic_next = t + 1.5, CONNECT_ONE_SHOT)
+
+
 func _finish() -> void:
 	Input.action_release("fire")
 	var p: Player = game.player
@@ -98,5 +132,10 @@ func _finish() -> void:
 		get_tree().get_nodes_in_group("enemies").size(), special_used, p.get_weapon().weapon_id, avg])
 	var ok: bool = game.kills > 0 and sword_kills > 0 and p.distance > 50.0 and special_used
 	print("[TEST] en uzun kare: %.3f sn (t=%.1f)" % [max_frame, max_frame_t])
+	frame_times.sort()
+	if frame_times.size() > 10:
+		print("[TEST] kare süresi p50=%.4f p99=%.4f" % [frame_times[frame_times.size() / 2], frame_times[int(frame_times.size() * 0.99)]])
+	if tactic_mode:
+		print("[TEST] denenen taktikler: ", _tactics_used, " / ", game.tactics)
 	print("[TEST] ", "BAŞARILI" if ok else "BAŞARISIZ")
 	get_tree().quit(0 if ok else 1)

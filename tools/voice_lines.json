@@ -1,0 +1,537 @@
+[
+ {
+  "file": "v_turk_old_start",
+  "lang": "Turkish",
+  "text": "Alplar! Atlar hazır, oklar gerili! Düşmanın üstüne, hücum!"
+ },
+ {
+  "file": "v_turk_old_run1",
+  "lang": "Turkish",
+  "text": "Ok da kılıç da bizde, zafer de bizim olacak!"
+ },
+ {
+  "file": "v_turk_old_run2",
+  "lang": "Turkish",
+  "text": "Yurdumuz için ileri!"
+ },
+ {
+  "file": "v_turk_old_run3",
+  "lang": "Turkish",
+  "text": "Geri durmak yok, alplar!"
+ },
+ {
+  "file": "v_turk_old_run4",
+  "lang": "Turkish",
+  "text": "Bozkırın kurtları gibi saldırın!"
+ },
+ {
+  "file": "v_turk_old_run5",
+  "lang": "Turkish",
+  "text": "Sancağı yüksek tutun!"
+ },
+ {
+  "file": "v_turk_old_run6",
+  "lang": "Turkish",
+  "text": "Ne kadar kalabalık olsalar da yeneceğiz!"
+ },
+ {
+  "file": "v_turk_old_run7",
+  "lang": "Turkish",
+  "text": "Düşman dağılıyor, bastırın!"
+ },
+ {
+  "file": "v_turk_old_kill",
+  "lang": "Turkish",
+  "text": "Bir düşman daha düştü!"
+ },
+ {
+  "file": "v_turk_old_kilic",
+  "lang": "Turkish",
+  "text": "Kılıçlar kınından!"
+ },
+ {
+  "file": "v_turk_old_hilal",
+  "lang": "Turkish",
+  "text": "Hilal düzenine geçin! Kanatlar, kuşatın!"
+ },
+ {
+  "file": "v_turk_old_atli",
+  "lang": "Turkish",
+  "text": "Bütün atlılar, hücuuum!"
+ },
+ {
+  "file": "v_turk_old_baskin",
+  "lang": "Turkish",
+  "text": "Yanlardan vurun, şimdi!"
+ },
+ {
+  "file": "v_turk_old_ricat",
+  "lang": "Turkish",
+  "text": "Geri çekilin! Geri... Şimdi dönün ve vurun!"
+ },
+ {
+  "file": "v_turk_old_ok",
+  "lang": "Turkish",
+  "text": "Okçular! Gerin... bırakın!"
+ },
+ {
+  "file": "v_ottoman_yeniceri",
+  "lang": "Turkish",
+  "text": "Yeniçeriler! Önce ateş, sonra kılıç! Hücuuum!"
+ },
+ {
+  "file": "v_ottoman_piyade",
+  "lang": "Turkish",
+  "text": "Azaplar, ileri! Hep birlikte saldırın!"
+ },
+ {
+  "file": "v_arab_start",
+  "lang": "Arabic",
+  "text": "يا رجال! إلى الأمام! لا تراجع اليوم!"
+ },
+ {
+  "file": "v_arab_run1",
+  "lang": "Arabic",
+  "text": "اثبتوا! النصر قريب!"
+ },
+ {
+  "file": "v_arab_run2",
+  "lang": "Arabic",
+  "text": "إلى الأمام يا فرسان!"
+ },
+ {
+  "file": "v_arab_run3",
+  "lang": "Arabic",
+  "text": "لا تتراجعوا!"
+ },
+ {
+  "file": "v_arab_run4",
+  "lang": "Arabic",
+  "text": "اضربوا بقوة!"
+ },
+ {
+  "file": "v_arab_run5",
+  "lang": "Arabic",
+  "text": "احموا الراية!"
+ },
+ {
+  "file": "v_arab_run6",
+  "lang": "Arabic",
+  "text": "العدو يتراجع، اهجموا!"
+ },
+ {
+  "file": "v_arab_run7",
+  "lang": "Arabic",
+  "text": "الله أكبر!"
+ },
+ {
+  "file": "v_arab_kill",
+  "lang": "Arabic",
+  "text": "سقط واحد آخر!"
+ },
+ {
+  "file": "v_arab_kilic",
+  "lang": "Arabic",
+  "text": "استلوا السيوف!"
+ },
+ {
+  "file": "v_arab_hilal",
+  "lang": "Arabic",
+  "text": "الجناحان! طوقوا العدو!"
+ },
+ {
+  "file": "v_arab_atli",
+  "lang": "Arabic",
+  "text": "يا فرسان، احملوا!"
+ },
+ {
+  "file": "v_arab_baskin",
+  "lang": "Arabic",
+  "text": "من الجانبين، الآن!"
+ },
+ {
+  "file": "v_arab_ricat",
+  "lang": "Arabic",
+  "text": "تراجعوا... الآن كروا عليهم!"
+ },
+ {
+  "file": "v_arab_ok",
+  "lang": "Arabic",
+  "text": "أيها الرماة، ارموا!"
+ },
+ {
+  "file": "v_arab_kalkan",
+  "lang": "Arabic",
+  "text": "أقفلوا الدروع! اثبتوا!"
+ },
+ {
+  "file": "v_arab_salvo",
+  "lang": "Arabic",
+  "text": "صف البنادق... أطلقوا!"
+ },
+ {
+  "file": "v_arab_topcu",
+  "lang": "Arabic",
+  "text": "المدافع... أطلقوا!"
+ },
+ {
+  "file": "v_french_start",
+  "lang": "French",
+  "text": "Soldats ! En avant ! Montrons-leur notre courage !"
+ },
+ {
+  "file": "v_french_run1",
+  "lang": "French",
+  "text": "Tenez la ligne !"
+ },
+ {
+  "file": "v_french_run2",
+  "lang": "French",
+  "text": "En avant, ne reculez pas !"
+ },
+ {
+  "file": "v_french_run3",
+  "lang": "French",
+  "text": "Courage, mes braves !"
+ },
+ {
+  "file": "v_french_run4",
+  "lang": "French",
+  "text": "Ils reculent, chargez !"
+ },
+ {
+  "file": "v_french_run5",
+  "lang": "French",
+  "text": "Protégez l'étendard !"
+ },
+ {
+  "file": "v_french_run6",
+  "lang": "French",
+  "text": "Pour la gloire !"
+ },
+ {
+  "file": "v_french_kill",
+  "lang": "French",
+  "text": "Encore un de moins !"
+ },
+ {
+  "file": "v_french_kilic",
+  "lang": "French",
+  "text": "Sabre au clair !"
+ },
+ {
+  "file": "v_french_atli",
+  "lang": "French",
+  "text": "Cavaliers, à la charge !"
+ },
+ {
+  "file": "v_french_ok",
+  "lang": "French",
+  "text": "Tireurs... tirez !"
+ },
+ {
+  "file": "v_french_ricat",
+  "lang": "French",
+  "text": "Repliez-vous... Maintenant, demi-tour et frappez !"
+ },
+ {
+  "file": "v_french_piyade",
+  "lang": "French",
+  "text": "Baïonnette au canon ! En avant !"
+ },
+ {
+  "file": "v_french_salvo",
+  "lang": "French",
+  "text": "En joue... Feu !"
+ },
+ {
+  "file": "v_french_topcu",
+  "lang": "French",
+  "text": "Artillerie... Feu !"
+ },
+ {
+  "file": "v_english_start",
+  "lang": "English",
+  "text": "Men! Forward! Stand together and show them no fear!"
+ },
+ {
+  "file": "v_english_run1",
+  "lang": "English",
+  "text": "Hold the line!"
+ },
+ {
+  "file": "v_english_run2",
+  "lang": "English",
+  "text": "Forward, lads!"
+ },
+ {
+  "file": "v_english_run3",
+  "lang": "English",
+  "text": "Don't give an inch!"
+ },
+ {
+  "file": "v_english_run4",
+  "lang": "English",
+  "text": "They're breaking! Charge!"
+ },
+ {
+  "file": "v_english_run5",
+  "lang": "English",
+  "text": "Protect the colours!"
+ },
+ {
+  "file": "v_english_run6",
+  "lang": "English",
+  "text": "Stand fast, men!"
+ },
+ {
+  "file": "v_english_kill",
+  "lang": "English",
+  "text": "Another one down!"
+ },
+ {
+  "file": "v_english_kilic",
+  "lang": "English",
+  "text": "Draw swords!"
+ },
+ {
+  "file": "v_english_atli",
+  "lang": "English",
+  "text": "Cavalry, charge!"
+ },
+ {
+  "file": "v_english_baskin",
+  "lang": "English",
+  "text": "Hit their flanks, now!"
+ },
+ {
+  "file": "v_english_ok",
+  "lang": "English",
+  "text": "Archers! Nock... draw... loose!"
+ },
+ {
+  "file": "v_english_kalkan",
+  "lang": "English",
+  "text": "Shields up! Lock them tight!"
+ },
+ {
+  "file": "v_english_salvo",
+  "lang": "English",
+  "text": "Make ready... present... fire!"
+ },
+ {
+  "file": "v_english_topcu",
+  "lang": "English",
+  "text": "Gunners... fire!"
+ },
+ {
+  "file": "v_english_piyade",
+  "lang": "English",
+  "text": "Charge!"
+ },
+ {
+  "file": "v_latin_start",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Milites! Ad arma! Pro Roma, procedite!"
+ },
+ {
+  "file": "v_latin_run1",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Tenete ordines!"
+ },
+ {
+  "file": "v_latin_run2",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Procedite!"
+ },
+ {
+  "file": "v_latin_run3",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Nolite cedere!"
+ },
+ {
+  "file": "v_latin_run4",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Fugiunt! Instate!"
+ },
+ {
+  "file": "v_latin_run5",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Signa defendite!"
+ },
+ {
+  "file": "v_latin_kill",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Alius cecidit!"
+ },
+ {
+  "file": "v_latin_kilic",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Gladios stringite!"
+ },
+ {
+  "file": "v_latin_ok",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Pila iacite!"
+ },
+ {
+  "file": "v_latin_kalkan",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Testudinem formate!"
+ },
+ {
+  "file": "v_latin_piyade",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Impetum facite!"
+ },
+ {
+  "file": "v_latin_topcu",
+  "lang": "Latin (Classical Latin pronunciation)",
+  "text": "Tormenta, mittite!"
+ },
+ {
+  "file": "v_italian_start",
+  "lang": "Italian",
+  "text": "Soldati! Avanti! Per la vittoria!"
+ },
+ {
+  "file": "v_italian_run1",
+  "lang": "Italian",
+  "text": "Tenete la linea!"
+ },
+ {
+  "file": "v_italian_run2",
+  "lang": "Italian",
+  "text": "Avanti, non arretrate!"
+ },
+ {
+  "file": "v_italian_run3",
+  "lang": "Italian",
+  "text": "Coraggio, compagni!"
+ },
+ {
+  "file": "v_italian_run4",
+  "lang": "Italian",
+  "text": "Fuggono! Alla carica!"
+ },
+ {
+  "file": "v_italian_run5",
+  "lang": "Italian",
+  "text": "Difendete lo stendardo!"
+ },
+ {
+  "file": "v_italian_kill",
+  "lang": "Italian",
+  "text": "Un altro è caduto!"
+ },
+ {
+  "file": "v_italian_kilic",
+  "lang": "Italian",
+  "text": "Sguainate le spade!"
+ },
+ {
+  "file": "v_italian_ok",
+  "lang": "Italian",
+  "text": "Balestrieri... tirate!"
+ },
+ {
+  "file": "v_italian_atli",
+  "lang": "Italian",
+  "text": "Cavalieri, alla carica!"
+ },
+ {
+  "file": "v_italian_topcu",
+  "lang": "Italian",
+  "text": "Artiglieria... fuoco!"
+ },
+ {
+  "file": "v_italian_salvo",
+  "lang": "Italian",
+  "text": "Puntate... fuoco!"
+ },
+ {
+  "file": "v_italian_kalkan",
+  "lang": "Italian",
+  "text": "Picche avanti! Tenete il muro!"
+ },
+ {
+  "file": "v_german_start",
+  "lang": "German",
+  "text": "Männer! Vorwärts! Haltet zusammen und kämpft!"
+ },
+ {
+  "file": "v_german_run1",
+  "lang": "German",
+  "text": "Haltet die Linie!"
+ },
+ {
+  "file": "v_german_run2",
+  "lang": "German",
+  "text": "Vorwärts, nicht zurückweichen!"
+ },
+ {
+  "file": "v_german_run3",
+  "lang": "German",
+  "text": "Mut, Kameraden!"
+ },
+ {
+  "file": "v_german_run4",
+  "lang": "German",
+  "text": "Sie fliehen! Angriff!"
+ },
+ {
+  "file": "v_german_run5",
+  "lang": "German",
+  "text": "Schützt das Banner!"
+ },
+ {
+  "file": "v_german_kill",
+  "lang": "German",
+  "text": "Noch einer gefallen!"
+ },
+ {
+  "file": "v_german_kilic",
+  "lang": "German",
+  "text": "Schwerter heraus!"
+ },
+ {
+  "file": "v_german_ricat",
+  "lang": "German",
+  "text": "Zurück! Jetzt umdrehen und zuschlagen!"
+ },
+ {
+  "file": "v_german_piyade",
+  "lang": "German",
+  "text": "Angriff!"
+ },
+ {
+  "file": "v_german_kalkan",
+  "lang": "German",
+  "text": "Schildwall! Haltet stand!"
+ },
+ {
+  "file": "v_german_ok",
+  "lang": "German",
+  "text": "Schützen... schießt!"
+ },
+ {
+  "file": "v_german_atli",
+  "lang": "German",
+  "text": "Reiter, Attacke!"
+ },
+ {
+  "file": "v_german_salvo",
+  "lang": "German",
+  "text": "Legt an... Feuer!"
+ },
+ {
+  "file": "v_german_topcu",
+  "lang": "German",
+  "text": "Kanonen... Feuer!"
+ },
+ {
+  "file": "v_german_baskin",
+  "lang": "German",
+  "text": "In die Flanke, jetzt!"
+ }
+]

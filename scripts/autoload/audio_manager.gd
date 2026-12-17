@@ -42,14 +42,31 @@ func _ready() -> void:
 func get_stream(sound_name: String) -> AudioStream:
 	if _cache.has(sound_name):
 		return _cache[sound_name]
-	var path := AUDIO_DIR + sound_name + ".wav"
 	var s: AudioStream = null
-	if ResourceLoader.exists(path):
-		s = load(path)
-	else:
-		push_warning("Ses bulunamadı: " + path)
+	for ext in [".wav", ".ogg"]:
+		var path: String = AUDIO_DIR + sound_name + ext
+		if ResourceLoader.exists(path):
+			s = load(path)
+			break
+	if s == null:
+		push_warning("Ses bulunamadı: " + sound_name)
 	_cache[sound_name] = s
 	return s
+
+
+## Ses dosyası var mı? (uyarı yazmadan)
+func has_sound(sound_name: String) -> bool:
+	if _cache.has(sound_name):
+		return _cache[sound_name] != null
+	return ResourceLoader.exists(AUDIO_DIR + sound_name + ".wav") or ResourceLoader.exists(AUDIO_DIR + sound_name + ".ogg")
+
+
+## Oyun başında sesleri önceden yükler: ilk atışta/ilk okta diskten okuma
+## yüzünden oluşan takılmayı önler.
+func preload_sounds(names: Array) -> void:
+	for n in names:
+		if has_sound(n):
+			get_stream(n)
 
 
 func _sfx_db(volume_db: float) -> float:
@@ -87,7 +104,9 @@ func play_at(sound_name: String, pos: Vector3, volume_db: float = 0.0, pitch_var
 
 
 func _make_loop(s: AudioStream) -> AudioStream:
-	if s is AudioStreamWAV:
+	if s is AudioStreamOggVorbis:
+		(s as AudioStreamOggVorbis).loop = true
+	elif s is AudioStreamWAV:
 		var w := s as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0

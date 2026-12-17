@@ -22,13 +22,21 @@ var _fire_lights: Array = []
 var _distant_timer := 3.0
 var _horizon: Node3D
 var _build_queue: Array = []     # [Callable] – her karede bir parça inşa edilir (takılmayı önler)
+var biome: Dictionary = {}
+var gunpowder := true
 
 
 func setup(p: Node3D, era_data: Dictionary) -> void:
 	player = p
 	era = era_data
 	quality = GameState.quality_profile()
-	PropLibrary.palette.tree = era.get("tree_color", Color(0.22, 0.27, 0.13))
+	biome = era.get("biome_data", EraDatabase.get_biome("meadow"))
+	gunpowder = bool(era.get("gunpowder", true))
+	var banner_c: Color = Color(0.6, 0.07, 0.05)
+	var unit_c = GameState.current_rank().get("sleeve", null)
+	if unit_c is Color and era.get("civ", "turks") != "turks":
+		banner_c = unit_c
+	PropLibrary.set_palette(era.get("tree_color", Color(0.22, 0.27, 0.13)), banner_c)
 	_noise.seed = 1337
 	_noise.frequency = 0.035
 	_noise.fractal_octaves = 3
@@ -111,7 +119,8 @@ func height_at(x: float, z: float) -> float:
 	var side := smoothstep(ROAD_FLAT, 24.0, ax)
 	var far := smoothstep(30.0, 90.0, ax)
 	var h := side * (_noise.get_noise_2d(x, z) * 2.0 + 0.9)
-	h += far * (_hill_noise.get_noise_2d(x, z) * 12.0 + 9.0)
+	var hills := float(biome.get("hills", 1.0)) if not biome.is_empty() else 1.0
+	h += far * (_hill_noise.get_noise_2d(x, z) * 12.0 + 9.0) * hills
 	return h
 
 
@@ -225,7 +234,7 @@ func _build_ground(chunk: Node3D, z0: float) -> void:
 
 
 func _build_grass(chunk: Node3D, z0: float, rng: RandomNumberGenerator) -> void:
-	var count := int(quality.grass)
+	var count := int(float(quality.grass) * float(biome.get("grass_scale", 1.0)))
 	if count <= 0:
 		return
 	var mm := MultiMesh.new()
@@ -265,15 +274,19 @@ func _place(chunk: Node3D, kind: String, x: float, z: float, rot_y: float, s: fl
 func _build_props(chunk: Node3D, z0: float, rng: RandomNumberGenerator) -> void:
 	var dens := float(quality.props)
 	var lights: Array = []
-	# Ağaçlar
-	var trees := ["oak_a", "oak_b", "cypress", "dead_tree_a", "dead_tree_b", "oak_a", "dead_tree_a"]
-	for n in int(14 * dens):
+	# Ağaçlar (haritaya göre)
+	var trees: Array = biome.get("trees", ["oak_a", "oak_b", "cypress", "dead_tree_a", "dead_tree_b", "oak_a", "dead_tree_a"])
+	if biome.get("name", "") == "Yeşil ova":
+		trees = ["oak_a", "oak_b", "cypress", "dead_tree_a", "dead_tree_b", "oak_a", "dead_tree_a"]
+	for n in int(int(biome.get("tree_count", 14)) * dens):
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
 		var x := side * rng.randf_range(15.0, 80.0)
 		var z := z0 - rng.randf() * CHUNK_LEN
 		_place(chunk, trees[rng.randi() % trees.size()], x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.35), abs(x) < 40.0)
 	# Yol kenarı enkazı
 	var road_items := ["rock_a", "rock_b", "barrel", "cart", "crates", "palisade", "logs", "barrel", "banner", "cannon"]
+	if not gunpowder:
+		road_items = ["rock_a", "rock_b", "cart", "crates", "palisade", "logs", "banner", "rock_a"]
 	for n in int(rng.randi_range(4, 7) * dens):
 		var side2 := -1.0 if rng.randf() < 0.5 else 1.0
 		var kind: String = road_items[rng.randi() % road_items.size()]
@@ -290,10 +303,13 @@ func _build_props(chunk: Node3D, z0: float, rng: RandomNumberGenerator) -> void:
 		var side3 := -1.0 if rng.randf() < 0.5 else 1.0
 		var cx := side3 * rng.randf_range(20.0, 34.0)
 		var cz := z0 - rng.randf_range(5.0, 35.0)
-		if rng.randf() < 0.35:
+		var camp: String = biome.get("camp", "tent")
+		if camp == "tent" and not (str(era.get("civ", "turks")) in ["turks", "arabs"]):
+			camp = "tent_ridge"
+		if rng.randf() < 0.35 and camp == "tent":
 			_place(chunk, "tent_big", cx, cz, rng.randf_range(-0.3, 0.3))
 		for n in rng.randi_range(2, 4):
-			_place(chunk, "tent", cx + rng.randf_range(-12, 12), cz + rng.randf_range(-10, 10), rng.randf() * TAU, rng.randf_range(0.85, 1.1))
+			_place(chunk, camp, cx + rng.randf_range(-12, 12), cz + rng.randf_range(-10, 10), rng.randf() * TAU, rng.randf_range(0.85, 1.1))
 		lights.append(_bonfire(chunk, cx - side3 * 7.0, cz + rng.randf_range(-4, 4)))
 	elif rng.randf() < 0.4:
 		var side4 := -1.0 if rng.randf() < 0.5 else 1.0
@@ -391,8 +407,9 @@ func _make_horizon() -> void:
 	var g := MeshMerger.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
-	var mat := Mats.plain(Color(0.24, 0.24, 0.25), 1.0)
-	var mat2 := Mats.plain(Color(0.2, 0.21, 0.2), 1.0)
+	var hc: Color = biome.get("horizon", Color(0.24, 0.24, 0.25))
+	var mat := Mats.plain(hc, 1.0)
+	var mat2 := Mats.plain(hc * 0.85, 1.0)
 	# Yumuşak, yuvarlak tepeler (sıra dağlar)
 	for i in 34:
 		var a := deg_to_rad(-175.0 + i * 10.5 + rng.randf_range(-4, 4))
@@ -416,5 +433,10 @@ func _distant_battle(delta: float) -> void:
 	_distant_timer = randf_range(3.5, 9.0)
 	var side := -1.0 if randf() < 0.5 else 1.0
 	var pos := player.global_position + Vector3(side * randf_range(45, 110), 3.0, -randf_range(20, 120))
-	Effects.flash_light(self, pos, Color(1.0, 0.6, 0.3), 9.0, 60.0, 0.35)
-	AudioManager.play_at("cannon_fire", pos, 6.0, 0.15)
+	if gunpowder:
+		Effects.flash_light(self, pos, Color(1.0, 0.6, 0.3), 9.0, 60.0, 0.35)
+		AudioManager.play_at("cannon_fire", pos, 6.0, 0.15)
+	else:
+		# Barutsuz çağlar: uzaktan savaş boruları ve davullar
+		_distant_timer = randf_range(7.0, 14.0)
+		AudioManager.play_at("war_horn" if randf() < 0.6 else "drum_roll", pos, 2.0, 0.1)

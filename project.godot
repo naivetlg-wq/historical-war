@@ -14,8 +14,8 @@ boot_splash/bg_color=Color(0.05, 0.04, 0.03, 1)
 
 [autoload]
 
-GameState="*res://scripts/autoload/game_state.gd"
 EraDatabase="*res://scripts/autoload/era_database.gd"
+GameState="*res://scripts/autoload/game_state.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 
 [display]

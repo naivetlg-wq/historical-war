@@ -1,7 +1,9 @@
 class_name Player
 extends Node3D
-## Oyuncu: sürekli ileri koşar, sağa-sola kayar, birinci şahıs kamera,
-## kafa sallanması, ayak sesleri, kamera sarsıntısı, can ve silahlar.
+## Oyuncu: sürekli ileri koşar, sağa-sola kayar, kafa sallanması, ayak sesleri,
+## kamera sarsıntısı, can ve silahlar.
+## Kamera: arkadan (üçüncü şahıs, varsayılan – askerin zırhı ve silahı görünür)
+## veya birinci şahıs (eski sürüm). Atlı birliklerde asker atın üstündedir.
 
 signal health_changed(hp: float, max_hp: float)
 signal died
@@ -12,7 +14,9 @@ signal weapon_changed(weapon_name: String)
 
 const LANE_HALF_WIDTH := 6.2
 const EYE_HEIGHT := 1.62
+const EYE_HEIGHT_MOUNTED := 2.4
 var MAX_HP := 100.0
+var eye_height := EYE_HEIGHT
 
 var base_speed := 6.4
 var max_speed := 10.5
@@ -25,6 +29,14 @@ var invulnerable_t := 0.0
 
 var camera: Camera3D
 var head: Node3D
+var body: Humanoid           # dışarıdan görünen asker (arkadan kamerada)
+var horse: Horse
+var mounted := false
+var third_person := true
+var _cam_rig: Node3D
+var _body_lean := 0.0
+var shield_wall_t := 0.0     # kalkan duvarı taktiği: hasar almaz
+var speed_mult := 1.0        # sahte geri çekilmede yavaşlama
 var weapons: Array[Weapon] = []
 var current_weapon := 0
 
@@ -41,12 +53,21 @@ var _start_z := 0.0
 
 
 func _ready() -> void:
-	MAX_HP = float(GameState.current_rank().get("hp", 100.0))
+	var unit := GameState.current_rank()
+	MAX_HP = float(unit.get("hp", 100.0))
 	hp = MAX_HP
+	mounted = bool(unit.get("mounted", false))
+	eye_height = EYE_HEIGHT_MOUNTED if mounted else EYE_HEIGHT
+	if mounted:
+		base_speed = 7.6
+		max_speed = 12.0
 	head = Node3D.new()
 	head.name = "Head"
-	head.position = Vector3(0, EYE_HEIGHT, 0)
+	head.position = Vector3(0, eye_height, 0)
 	add_child(head)
+	_cam_rig = Node3D.new()
+	_cam_rig.name = "CamRig"
+	add_child(_cam_rig)
 	camera = Camera3D.new()
 	camera.name = "Camera"
 	camera.fov = 74.0
@@ -54,9 +75,55 @@ func _ready() -> void:
 	camera.far = 420.0
 	head.add_child(camera)
 	camera.make_current()
+	_build_body(unit)
+	set_camera_mode(int(GameState.settings.get("camera_mode", 0)) == 0)
 	_shake_noise.frequency = 2.5
 	_start_z = global_position.z
 	_build_ambient_particles()
+
+
+## Dışarıdan görünen asker (ve atı). Birinci şahısta gizlidir.
+func _build_body(unit: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1071
+	body = Humanoid.new()
+	body.name = "Body"
+	add_child(body)
+	body.build(str(unit.get("outfit", "sipahi")), rng, "sword")
+	body.scale = Vector3.ONE
+	body.rotation.y = 0.0
+	if mounted:
+		horse = Horse.new()
+		horse.name = "Horse"
+		add_child(horse)
+		var hc: Array = body.style.get("horse", [Color(0.35, 0.22, 0.12)])
+		horse.build(hc[0], Color(unit.get("sleeve", Color(0.5, 0.1, 0.08))), int(body.style.get("tier", 0)) >= 2 and str(body.style.get("torso", "")) == "plate")
+		body.mounted = true
+		body.position = Vector3(0, 0.72, 0.05)
+
+
+## true = arkadan kamera, false = birinci şahıs
+func set_camera_mode(tp: bool) -> void:
+	third_person = tp
+	if tp:
+		camera.reparent(_cam_rig, false)
+		# Omuz üstünden: asker ekranda büyük görünür, yol ve düşmanlar açık kalır
+		camera.position = Vector3(0.55, 3.05, 4.1) if mounted else Vector3(0.5, 2.25, 3.0)
+		camera.rotation = Vector3(deg_to_rad(-12.0 if mounted else -10.0), deg_to_rad(4.0), 0)
+		camera.fov = 70.0
+	else:
+		camera.reparent(head, false)
+		camera.position = Vector3.ZERO
+		camera.rotation = Vector3.ZERO
+		camera.fov = 74.0
+	body.visible = tp
+	if horse:
+		horse.visible = tp
+	for w in weapons:
+		w.set_third_person(tp)
+	var cw := get_weapon()
+	if cw:
+		cw.draw()
 
 
 func setup_weapons(ids: Array) -> void:
@@ -65,6 +132,7 @@ func setup_weapons(ids: Array) -> void:
 		w.name = "Weapon_" + str(id)
 		camera.add_child(w)
 		w.setup(id, GameState.get_weapon_level(id), self)
+		w.set_third_person(third_person)
 		w.visible = false
 		w.ammo_changed.connect(func(c, m): ammo_changed.emit(c, m))
 		w.reload_changed.connect(func(r): reload_changed.emit(r))
@@ -101,7 +169,7 @@ func _process(delta: float) -> void:
 		return
 
 	# Hız: ilerledikçe artar
-	var target_speed: float = min(max_speed, base_speed + distance / 450.0)
+	var target_speed: float = min(max_speed, base_speed + distance / 450.0) * speed_mult
 	speed = move_toward(speed, target_speed, delta * 4.0)
 	global_position.z -= speed * delta
 	distance = _start_z - global_position.z
@@ -129,7 +197,23 @@ func _process(delta: float) -> void:
 		switch_weapon()
 
 	invulnerable_t = max(0.0, invulnerable_t - delta)
+	shield_wall_t = max(0.0, shield_wall_t - delta)
 	_update_camera(delta, lateral_v)
+	_update_body(delta, lateral_v)
+
+
+func _update_body(delta: float, lateral_v: float) -> void:
+	if body == null:
+		return
+	body.set_run_speed(speed * (0.0 if mounted else 0.62))
+	_body_lean = lerp(_body_lean, clamp(-lateral_v * 0.02, -0.25, 0.25), 1.0 - exp(-delta * 8.0))
+	if horse:
+		horse.set_run_speed(speed)
+		horse.rotation = Vector3(0, -_body_lean * 0.8, _body_lean * 0.3)
+		body.position = Vector3(0, 0.72, 0.05) + horse.saddle_offset()
+		body.rotation = Vector3(horse.saddle_pitch(), -_body_lean * 0.6, _body_lean * 0.5)
+	else:
+		body.rotation = Vector3(0, -_body_lean * 0.8, _body_lean * 0.4)
 
 
 func _update_camera(delta: float, lateral_v: float) -> void:
@@ -137,11 +221,17 @@ func _update_camera(delta: float, lateral_v: float) -> void:
 	_bob_phase += delta * speed * 1.12
 	var bob_y: float = -abs(sin(_bob_phase)) * 0.055 + 0.03
 	var bob_x := sin(_bob_phase * 0.5) * 0.035
-	# Ayak sesi her adımda
+	# Ayak sesi her adımda (atlıda nal sesi)
 	var step := int(floor(_bob_phase / PI))
 	if step != _last_step:
 		_last_step = step
-		AudioManager.play("footstep_%d" % (1 + randi() % 3), -9.0, 0.1)
+		if mounted:
+			AudioManager.play("hoof_%d" % (1 + randi() % 3), -7.0, 0.08)
+		else:
+			AudioManager.play("footstep_%d" % (1 + randi() % 3), -9.0, 0.1)
+	if third_person:
+		bob_y *= 0.35
+		bob_x *= 0.3
 
 	# Yana kayarken kamera yatması
 	_roll = lerp(_roll, clamp(-lateral_v * 0.006, -0.06, 0.06), 1.0 - exp(-delta * 10.0))
@@ -157,8 +247,12 @@ func _update_camera(delta: float, lateral_v: float) -> void:
 
 	_recoil_pitch = lerp(_recoil_pitch, 0.0, 1.0 - exp(-delta * 7.0))
 
-	head.position = Vector3(bob_x, EYE_HEIGHT + bob_y, 0)
+	head.position = Vector3(bob_x, eye_height + bob_y, 0)
 	head.rotation = Vector3(shake.x * 0.12 + _recoil_pitch, shake.y * 0.12 + lateral_v * -0.004, _roll + shake.z * 0.1)
+	if third_person:
+		# Kamera askeri yumuşakça takip eder; sarsıntı ve yana yatma daha hafif
+		_cam_rig.position = Vector3(bob_x, bob_y, 0)
+		_cam_rig.rotation = Vector3(shake.x * 0.08 + _recoil_pitch * 0.4, shake.y * 0.08 + lateral_v * -0.0025, _roll * 0.5 + shake.z * 0.06)
 
 	var w := get_weapon()
 	if w:
@@ -170,7 +264,12 @@ func _process_death(delta: float) -> void:
 	_death_t += delta
 	var t: float = clamp(_death_t / 1.1, 0.0, 1.0)
 	var e := ease(t, 0.4)
-	head.position.y = lerp(EYE_HEIGHT, 0.25, e)
+	if third_person:
+		# Kamera geri ve yukarı çekilir, asker düşer
+		_cam_rig.position = _cam_rig.position.lerp(Vector3(0, 1.6, 2.5), delta * 1.5)
+		_cam_rig.rotation.x = lerp(_cam_rig.rotation.x, -0.35, delta * 1.5)
+		return
+	head.position.y = lerp(eye_height, 0.25, e)
 	head.rotation.z = lerp(0.0, 1.25, e)
 	head.rotation.x = lerp(0.0, 0.35, e)
 	for w in weapons:
@@ -186,10 +285,19 @@ func add_recoil(amount: float) -> void:
 
 
 # ================================================================= Nişan yardımı
+## Atışın çıktığı nokta: birinci şahısta göz, arkadan kamerada askerin omzu.
+func aim_origin() -> Vector3:
+	if third_person:
+		return global_position + Vector3(0.15, eye_height - 0.15, -0.5)
+	return camera.global_position
+
+
 ## Into the Dead tarzı: ekranın ortasına yakın en yakın düşmana kilitlenir.
 func get_aim_direction(weapon_range: float) -> Vector3:
-	var origin := camera.global_position
+	var origin := aim_origin()
 	var forward := -camera.global_transform.basis.z
+	if third_person:
+		forward = Vector3(0, -0.02, -1).normalized()
 	var best: Node3D = null
 	var best_score := INF
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -216,6 +324,10 @@ func get_aim_direction(weapon_range: float) -> Vector3:
 func take_damage(amount: float, from_pos: Vector3) -> void:
 	if not alive or invulnerable_t > 0.0:
 		return
+	if shield_wall_t > 0.0:
+		AudioManager.play("hit_armor", -2.0, 0.1)
+		add_trauma(0.15)
+		return
 	hp = max(0.0, hp - amount)
 	invulnerable_t = 0.6
 	add_trauma(0.65)
@@ -227,6 +339,10 @@ func take_damage(amount: float, from_pos: Vector3) -> void:
 	if hp <= 0.0:
 		alive = false
 		_death_t = 0.0
+		if body:
+			body.die(true, side * 0.5)
+		if horse:
+			horse.die(side)
 		died.emit()
 
 

@@ -1,59 +1,82 @@
-# HISTORICAL WAR – TARİHÎ ASKERLER (Prototip 0.1)
+# HISTORICAL WAR – TARİHÎ ASKERLER (Sürüm 0.2)
 
-Godot Engine 4.7.2 · GDScript · Android hedefli · Osmanlı demosu
+Godot Engine 4.7.2 · GDScript · Android ve iPhone
 
-## Bilgisayarda açıp oynamak
-1. godotengine.org adresinden **Godot 4.7.2 (Standard)** sürümünü indir, zip'i aç.
-2. Bu klasörü (HistoricalWar) masaüstüne çıkar.
-3. Godot'u aç → **Import (İçe Aktar)** → bu klasördeki `project.godot` dosyasını seç → **Import & Edit**.
-4. İlk açılışta Godot sesleri ve dosyaları içe aktarır (birkaç saniye).
-5. Sağ üstteki **▶ (F5)** düğmesine bas. Ana menü açılır → **SAVAŞA BAŞLA**.
+## Sürüm 0.2'de neler var?
 
-## Kontroller
-| Telefon | Bilgisayar |
-|---|---|
-| Ekranın sol yarısında parmağı sağa-sola kaydır | A / D veya ok tuşları (fareyle sürüklemek de olur) |
-| ATEŞ düğmesi (basılı tutunca seri) | Boşluk / F |
-| DOLDUR | R |
-| SİLAH (tüfek ↔ kubur tabanca) | Tab / 1 |
-| TOP ATIŞI (gösterge dolunca) | Q / E |
-| II (duraklat) | Esc / P |
+### Medeniyetler ve çağlar (6 × 3 = 18 dönem)
+| Medeniyet | İlk Çağ | Orta Çağ | Yeni Çağ |
+|---|---|---|---|
+| Türkler | Orta Asya Türkleri | Selçuklular | Osmanlılar (eski demo, aynen korundu) |
+| Araplar | Eski Arap Kabileleri | Emevî ve Abbâsî Orduları | Sa'dî Fas Ordusu |
+| Fransızlar | Galyalılar | Fransa Krallığı | Fransız Ordusu |
+| İngilizler | Britonlar | İngiltere Krallığı | Britanya Ordusu |
+| İtalyanlar | Roma | İtalyan Şehir Devletleri | İtalyan Orduları |
+| Almanlar | Cermen Kabileleri | Kutsal Roma-Cermen İmp. | Alman Devletleri ve Prusya |
 
-## Bu prototipte ÇALIŞANLAR (test edildi)
-- Birinci şahıs kamera, sürekli ileri koşu, koşu sallanması, ayak sesleri, kamera sarsıntısı
-- Sağa-sola kaçma (dokunmatik kaydırma + klavye)
-- Yeniçeri tüfeği ve kubur tabanca: fişek sayısı, dolum animasyonu, geri tepme, namlu alevi, barut dumanı, mermi izi, silah değiştirme
-- Into the Dead tarzı nişan yardımı (ortaya yakın düşmana kayar), kafadan vuruş (miğfer fırlar, 2,6 kat hasar)
-- 5 düşman türü: Piyade, Hafif asker, Kıdemli asker, Ağır zırhlı (zırhtan kıvılcım sekmesi), Kumandan
-- Düşmanlar her seferinde farklı renk/kıyafet/miğfer/silah/boy ile üretilir
-- Vurulunca sarsılma ve yavaşlama, ölünce geriye/yana düşme
-- Osmanlı TOP ATIŞI: arkadaki batarya ateş eder, gülleler ıslıkla düşer, patlar, öndeki bütün düşmanları temizler
-- Sonsuz savaş alanı: toprak yol, çimen, ağaçlar, ordugâh çadırları, toplar, kırık arabalar, kazıklar, sancaklar, kamp ateşleri, duman sütunları, uzak top atışları
-- Gün batımı ışığı, sis, gölgeler, közler ve kül
-- Zorluk ilerledikçe artar (daha sık ve daha güçlü düşmanlar)
-- Akçe kazanma, silah geliştirme, rekor, kayıt (user://save.json)
-- Ayarlar: grafik kalitesi (Düşük/Orta/Yüksek), performans modu, ses, kaydırma hassasiyeti
+- Her dönemin 4 kademeli birliği var (ör. Çeri → Alp → Tarkan → Bey; Türkmen Atlısı → Uç Akıncısı → Gulam → Emir; Osmanlı: Sipahi → Yeniçeri → Çorbacı → Ağa). Bazı birlikler atlıdır.
+- Her dönemin kendi kıyafetleri, miğferleri, kalkanları ve silahları var (toplam 116 silah).
+- Normal oyunda Türklerin üç çağı açık. Diğer medeniyetlerde İlk Çağ açık; bir sonraki çağ, önceki çağın ilk bölümü kazanılınca açılır.
+
+### Tarihsel savaş bölümleri (44 bölüm)
+Her bölümün kendi haritası (bozkır, çöl, kızıl kayalık, orman, dağ geçidi, karlı ova…), kendi düşman ordusu ve zafer hedefi (metre) var. Örnekler: Baideng, Herat, Talas, Dandanakan, Malazgirt, Miryokefalon, Mohaç, Niğbolu, Çaldıran, Yermük, Kadisiye, Hıttîn, Gergovia, Alesia, Hastings, Crécy, Agincourt, Zama, Teutoburg, Lechfeld, Grunwald, Austerlitz, Waterloo, Leuthen…
+Hedef geçilince "ZAFER!" yazar, bonus akçe verilir, sonraki bölüm açılır; oyun sonsuz koşu olarak devam eder.
+
+### Düşmanlar
+26 farklı ordu. Yeni düşman türleri: okçu / arbaletçi / tüfekçi / ciritçi (uzaktan durup atar, yana kaçarak kurtulabilirsin) ve atlı düşmanlar. Düşmanlar konuşmaz.
+
+### Özel savaş taktikleri (60 taktik)
+Gösterge dolunca kullanılır, TAKTİK ► düğmesiyle değiştirilir. Normal oyunda rütbe yükseldikçe yeni taktik açılır.
+- Hilal taktiği, toplu atlı hücumu, ani süvari saldırısı, sahte geri çekilme, ok yağmuru (Türkler)
+- ŞAHİ TOP (artık toplar ve topçular görünür), Yeniçeri hücumu, Piyade hücumu (Osmanlı)
+- Kerr ve ferr, çifte kuşatma, fâris hücumu, kalkan duvarı, tüfek salvosu… (Araplar)
+- Testudo, pilum yağmuru, lejyon hücumu, onager; uzun yay yağmuru; şövalye hücumu; arbalet salvosu; mancınık; kolon hücumu; kare düzeni; eğik düzen…
+
+### Kamera
+Varsayılan: **arkadan (üçüncü şahıs)** – askerin zırhı, kıyafeti ve elindeki silah görünür. Oyunda KAMERA düğmesiyle veya Ayarlar'dan birinci şahsa geçilebilir.
+
+### Animasyonlar ve sesler
+- Tüfek: namlu kalkar, harbi (şiş) sokulup çıkarılır. Arbalet: kol çevrilir, okluk yerleşir. Yay: kiriş gerilir, ok bırakılır, yeni ok takılır. Cirit/balta: fırlatma hareketi. Top: topçu doldurur, top ateşlenip geri teper. Mancınık kolu savrulur.
+- Yeni sesler: at nalı, süvari hücumu, arbalet, cirit, yay germe, harbi, ok yağmuru, tüfek salvosu, savaş borusu, hücum borazanı, trampet, ordu narası, kalkan duvarı, mancınık (hepsi koddan üretildi, telifsiz – `tools/sfx_synth.py`).
+- Her dönemin kendi savaş müziği (17 parça, telifsiz, `tools/music_synth.py` ile bestelendi).
+- Asker seslendirmesi: Osmanlı nidaları aynen. Diğer medeniyetlerin askerleri kendi dillerinde (Türkçe, Arapça, Fransızca, İngilizce, Latince/İtalyanca, Almanca) konuşur – sesler **Gemini TTS** ile üretilir (aşağıya bakın).
+
+### Deneme modu
+Ana menüde DENEME MODU düğmesi: bütün medeniyetler, çağlar, birlikler (KARAKTER ekranında ◄ ► ile seçilir), silahlar ve taktikler açık; gösterge hızlı dolar. Deneme modunda akçe ve rekor kaydedilmez.
+
+### Performans düzeltmeleri
+- Asker modelleri önbelleğe alınır (yeni düşman doğarken model yeniden kurulmaz).
+- Düşmanlar her karede en fazla bir tane doğar (grup gelirken takılma olmaz).
+- Sesler oyun başında yüklenir (ilk atışta/ilk okta diskten okuma takılması olmaz).
+- Efektler, oklar ve dost asker modelleri oyun başında bir kez hazırlanır.
+- Toplu ok yağmuru tek bir MultiMesh ile çizilir.
+
+### Kayıt
+Eski kayıt (sürüm 1) aynen okunur: akçe, rekor, Osmanlı rütbesi, silahlar ve ayarlar korunur.
+
+## Asker seslerini üretmek (bir kez)
+1. aistudio.google.com/apikey adresinden Gemini API anahtarı al.
+2. GitHub → bu depo → Settings → Secrets and variables → Actions → New repository secret → İsim: `GEMINI_API_KEY`.
+3. "Asker sesleri (Gemini)" iş akışı saatte bir kontrol eder; eksik sesleri üretir, depoya ekler ve iPhone/Android derlemelerini yeniden başlatır.
+Satırlar `tools/voice_lines.json` içindedir. Ses dosyası olmayan satırlar oyunda sessizce atlanır.
 
 ## HENÜZ OLMAYANLAR (dürüst liste)
-- Asker ve silah modelleri koddan oluşturulmuş **yer tutucu** modellerdir; gerçekçi taranmış/çizilmiş 3D modeller değildir. Gerçekçi model gelince sadece `scripts/characters/humanoid.gd` ve `weapon_model_builder.gd` değişecek, oyunun geri kalanı aynen çalışır.
-- Sesler bilgisayarla sentezlendi (tüfek, top, patlama, mehter davulu, savaş ortamı). Asker naraları/insan sesleri yok.
-- Roma, Mısır, Orta Asya Türkleri, Arap orduları ve Dünya Savaşları menüde "Yakında" görünür, oynanamaz.
-- APK henüz derlenmedi (Aşama 10).
+- Asker, at ve silah modelleri koddan oluşturulmuş parçalı modellerdir; taranmış/çizilmiş gerçekçi 3D modeller değildir.
+- Efekt sesleri ve müzikler bilgisayarla sentezlendi; stüdyo kaydı değildir.
+- Telefonda gerçek FPS ölçümü yapılamadı (geliştirme bilgisayarında grafik kartı yok); performans iyileştirmeleri kod tarafında yapıldı.
 
 ## Klasör yapısı
 ```
-scripts/autoload/   GameState (kayıt, ayarlar), EraDatabase (dönemler, düşman türleri), AudioManager (sesler)
-scripts/data/       WeaponDatabase (silah değerleri)
-scripts/player/     Player (koşu, kamera, can, nişan yardımı)
-scripts/weapons/    Weapon (ateş, dolum, efektler), WeaponModelBuilder (silah + eller)
-scripts/enemies/    Enemy (yapay zekâ, hasar, ölüm), EnemySpawner (zorluk, düşman üretimi)
-scripts/characters/ Humanoid (asker modeli + animasyonlar)
-scripts/world/      WorldGenerator (sonsuz harita), PropLibrary (nesneler), EnvironmentBuilder (ışık/sis), Mats, MeshMerger
-scripts/effects/    Effects (duman, kan, patlama, toz, kıvılcım)
-scripts/specials/   SpecialAttack (temel), OttomanCannon (top atışı)
-scripts/ui/         HUD (oyun arayüzü, dokunmatik düğmeler), main_menu
-scripts/game/       game.gd (her şeyi bir araya getiren yönetici)
-shaders/            zemin ve çimen shader'ları
-assets/audio/       ses dosyaları (aynı isimli .wav koyarak değiştirilebilir)
+scripts/autoload/   EraDatabase (medeniyet, çağ, bölüm, ordu, harita, taktik), GameState (kayıt, ayarlar, deneme modu), AudioManager
+scripts/data/       WeaponDatabase (silahlar), RankDatabase (Osmanlı rütbeleri), StyleDatabase (kıyafet kitleri)
+scripts/characters/ Humanoid (asker modeli + animasyonlar), Horse (at)
+scripts/player/     Player (koşu, kamera, atlı, nişan yardımı)
+scripts/weapons/    Weapon (ateş, dolum animasyonları), WeaponModelBuilder (birinci şahıs silah + eller)
+scripts/enemies/    Enemy (yakın/uzak/atlı yapay zekâ), EnemySpawner
+scripts/specials/   SpecialAttack + OttomanCannon, BarrageTactic, VolleyTactic, ChargeTactic, AmbushTactic, ShieldWallTactic, AllyFactory
+scripts/world/      WorldGenerator (biyomlu sonsuz harita), PropLibrary, EnvironmentBuilder
+scripts/effects/    Effects, Projectiles
+scripts/ui/         HUD, main_menu, character_screen
+tools/              ses/müzik üreticileri, Gemini ses üretici (oyuna dahil değil)
 tests/              otomatik test ve önizleme (oyunda kullanılmaz)
 ```

@@ -6,7 +6,7 @@ signal coins_changed(value: int)
 signal settings_changed
 
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 # Kalıcı veriler
 var coins: int = 0
@@ -20,6 +20,17 @@ var selected_era: String = "ottoman"
 var selected_weapon: String = "yeniceri_tufegi"
 var owned_weapons: Array = ["yeniceri_kilici", "yeniceri_tufegi", "yeniceri_tabancasi"]
 var equipped: Dictionary = {"melee": "yeniceri_kilici", "gun": "yeniceri_tufegi", "pistol": "yeniceri_tabancasi"}
+# Sürüm 2: medeniyet / çağ / bölüm sistemi
+var selected_civ: String = "turks"
+var selected_chapter: Dictionary = {}       # "era_id": "chapter_id"
+var era_ranks: Dictionary = {}              # "era_id": rütbe sırası (Osmanlı için yukarıdaki rank kullanılır)
+var era_equipped: Dictionary = {}           # "era_id": {"melee": id, "gun": id, "pistol": id}
+var completed_chapters: Array = []          # "era_id/chapter_id"
+var selected_tactic: Dictionary = {}        # "era_id": taktik sırası
+# Deneme modu (kaydedilmez): her şey açık, ilerleme ve akçe kaydedilmez
+var trial_mode := false
+var trial_unit: Dictionary = {}             # "era_id": deneme modunda seçilen birlik sırası
+var trial_equipped: Dictionary = {}
 
 # Ayarlar
 var settings: Dictionary = {
@@ -28,6 +39,7 @@ var settings: Dictionary = {
 	"sfx_volume": 1.0,
 	"music_volume": 0.8,
 	"steer_sensitivity": 1.0,
+	"camera_mode": 0,        # 0 = arkadan (üçüncü şahıs), 1 = birinci şahıs
 }
 
 # Son oyun sonucu (oyun bitti ekranı için)
@@ -95,24 +107,47 @@ func upgrade_weapon(weapon_id: String) -> bool:
 
 
 # ---------------------------------------------------------------- Rütbe
+## Seçili dönemin rütbe sırası. Osmanlı için eski "rank" değeri kullanılır.
+func era_rank(era_id: String = "") -> int:
+	if era_id == "":
+		era_id = selected_era
+	if trial_mode and trial_unit.has(era_id):
+		return int(trial_unit[era_id])
+	if era_id == "ottoman":
+		return rank
+	return int(era_ranks.get(era_id, 0))
+
+
 func current_rank() -> Dictionary:
-	return RankDatabase.get_rank(rank)
+	var u: Array = EraDatabase.units(selected_era)
+	return u[clampi(era_rank(selected_era), 0, u.size() - 1)]
 
 
 func upgrade_rank() -> bool:
-	if rank >= RankDatabase.RANKS.size() - 1:
+	var u: Array = EraDatabase.units(selected_era)
+	var r := era_rank(selected_era)
+	if r >= u.size() - 1:
 		return false
-	var next: Dictionary = RankDatabase.RANKS[rank + 1]
+	var next: Dictionary = u[r + 1]
 	if not spend_coins(int(next.price)):
 		return false
-	rank += 1
+	if selected_era == "ottoman":
+		rank += 1
+	else:
+		era_ranks[selected_era] = r + 1
 	save_game()
 	return true
 
 
 # ---------------------------------------------------------------- Silah dükkânı
+## Bedava (fiyatı 0) silahlar her zaman sahiplenilmiş sayılır.
 func owns(weapon_id: String) -> bool:
-	return weapon_id in owned_weapons
+	if trial_mode:
+		return WeaponDatabase.has(weapon_id)
+	if weapon_id in owned_weapons:
+		return true
+	var w := WeaponDatabase.get_weapon(weapon_id)
+	return not w.is_empty() and int(w.get("price", 1)) == 0
 
 
 func buy_weapon(weapon_id: String) -> bool:
@@ -126,30 +161,100 @@ func buy_weapon(weapon_id: String) -> bool:
 	return true
 
 
+## Dönemin kuşanılmış silahları sözlüğü (Osmanlı: eski "equipped").
+func _equip_dict(era_id: String) -> Dictionary:
+	if trial_mode:
+		if not trial_equipped.has(era_id):
+			trial_equipped[era_id] = {}
+		return trial_equipped[era_id]
+	if era_id == "ottoman":
+		return equipped
+	if not era_equipped.has(era_id):
+		era_equipped[era_id] = {}
+	return era_equipped[era_id]
+
+
 func equip(weapon_id: String) -> void:
 	var w := WeaponDatabase.get_weapon(weapon_id)
 	if w.is_empty() or not owns(weapon_id):
 		return
-	equipped[w.category] = weapon_id
-	save_game()
+	_equip_dict(str(w.era))[w.category] = weapon_id
+	if not trial_mode:
+		save_game()
 
 
 func is_equipped(weapon_id: String) -> bool:
-	return weapon_id in equipped.values()
+	var w := WeaponDatabase.get_weapon(weapon_id)
+	if w.is_empty():
+		return false
+	return _equipped_id(str(w.era), str(w.category)) == weapon_id
 
 
-## Oyuna girerken kuşanılan silahlar: kılıç, tüfek, tabanca sırasıyla.
-func equipped_list() -> Array:
+## Kategoride kuşanılan silah; yoksa dönemin bedava silahı.
+func _equipped_id(era_id: String, cat: String) -> String:
+	var id: String = str(_equip_dict(era_id).get(cat, ""))
+	if id != "" and owns(id) and WeaponDatabase.get_weapon(id).get("era", "") == era_id:
+		return id
+	for wid in WeaponDatabase.ids_for_era(era_id, cat):
+		if owns(wid):
+			return wid
+	return ""
+
+
+## Oyuna girerken kuşanılan silahlar: yakın dövüş, uzak menzil, yardımcı sırasıyla.
+func equipped_list(era_id: String = "") -> Array:
+	if era_id == "":
+		era_id = selected_era
 	var out: Array = []
 	for c in WeaponDatabase.CATEGORY_ORDER:
-		var id: String = equipped.get(c, "")
-		if id != "" and owns(id):
+		var id := _equipped_id(era_id, c)
+		if id != "":
 			out.append(id)
 	return out
 
 
+# ---------------------------------------------------------------- Bölümler
+func chapter_id(era_id: String = "") -> String:
+	if era_id == "":
+		era_id = selected_era
+	var ch: Array = EraDatabase.chapters(era_id)
+	var id: String = str(selected_chapter.get(era_id, ""))
+	for c in ch:
+		if c.id == id:
+			return id
+	return ch[0].id if ch.size() > 0 else ""
+
+
+func is_chapter_done(era_id: String, ch_id: String) -> bool:
+	return ("%s/%s" % [era_id, ch_id]) in completed_chapters
+
+
+func chapters_done(era_id: String) -> int:
+	var n := 0
+	for c in EraDatabase.chapters(era_id):
+		if is_chapter_done(era_id, c.id):
+			n += 1
+	return n
+
+
+## Bölüm hedefi geçildi. Dönüş: ilk kez mi kazanıldı?
+func complete_chapter(era_id: String, ch_id: String) -> bool:
+	if trial_mode:
+		return false
+	var key := "%s/%s" % [era_id, ch_id]
+	if key in completed_chapters:
+		return false
+	completed_chapters.append(key)
+	save_game()
+	return true
+
+
 # ---------------------------------------------------------------- Oyun sonu
 func register_run(distance: int, kills: int, earned: int, era_id: String) -> void:
+	if trial_mode:
+		# Deneme modunda kazanç ve rekor kaydedilmez
+		last_run = {"distance": distance, "kills": kills, "coins": 0, "era": era_id, "new_record": false, "trial": true}
+		return
 	var new_record := distance > best_distance
 	best_distance = max(best_distance, distance)
 	total_kills += kills
@@ -180,6 +285,12 @@ func save_game() -> void:
 		"rank": rank,
 		"equipped": equipped,
 		"settings": settings,
+		"selected_civ": selected_civ,
+		"selected_chapter": selected_chapter,
+		"era_ranks": era_ranks,
+		"era_equipped": era_equipped,
+		"completed_chapters": completed_chapters,
+		"selected_tactic": selected_tactic,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -212,13 +323,25 @@ func load_game() -> void:
 	var ow = parsed.get("owned_weapons", null)
 	if typeof(ow) == TYPE_ARRAY:
 		for id in ow:
-			if not (id in owned_weapons) and WeaponDatabase.WEAPONS.has(id):
+			if not (id in owned_weapons) and WeaponDatabase.has(id):
 				owned_weapons.append(id)
 	var eq = parsed.get("equipped", null)
 	if typeof(eq) == TYPE_DICTIONARY:
 		for k in eq.keys():
-			if WeaponDatabase.WEAPONS.has(eq[k]):
+			if WeaponDatabase.has(str(eq[k])):
 				equipped[k] = eq[k]
+	selected_civ = str(parsed.get("selected_civ", "turks"))
+	if not EraDatabase.CIVS.has(selected_civ):
+		selected_civ = "turks"
+	if EraDatabase.get_era(selected_era).is_empty():
+		selected_era = "ottoman"
+	for key in ["selected_chapter", "era_ranks", "era_equipped", "selected_tactic"]:
+		var v = parsed.get(key, {})
+		if typeof(v) == TYPE_DICTIONARY:
+			set(key, v)
+	var cc = parsed.get("completed_chapters", [])
+	if typeof(cc) == TYPE_ARRAY:
+		completed_chapters = cc
 	var s = parsed.get("settings", {})
 	if typeof(s) == TYPE_DICTIONARY:
 		for k in s.keys():
@@ -235,6 +358,11 @@ func reset_save() -> void:
 	owned_weapons = ["yeniceri_kilici", "yeniceri_tufegi", "yeniceri_tabancasi"]
 	equipped = {"melee": "yeniceri_kilici", "gun": "yeniceri_tufegi", "pistol": "yeniceri_tabancasi"}
 	rank = 0
+	era_ranks = {}
+	era_equipped = {}
+	completed_chapters = []
+	selected_chapter = {}
+	selected_tactic = {}
 	save_game()
 
 

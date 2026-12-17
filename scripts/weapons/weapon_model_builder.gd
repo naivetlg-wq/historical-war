@@ -25,8 +25,20 @@ static func build(model: String, variant: int = 0) -> Dictionary:
 		"kargi", "teber", "gurz", "sesper":
 			return _build_pole(model)
 		"bow":
-			return _build_bow()
-	return _build_musket(variant)
+			return _build_bow_anim(false)
+		"longbow":
+			return _build_bow_anim(true)
+		"longsword", "greatsword", "gladius":
+			return _build_straight_sword(model)
+		"axe":
+			return _build_axe()
+		"crossbow":
+			return _build_crossbow()
+		"javelin", "throwaxe":
+			return _build_thrown(model)
+	var d := _build_musket(variant)
+	_add_ramrod(d)
+	return d
 
 
 static func _mats() -> Dictionary:
@@ -319,6 +331,222 @@ static func _build_bow() -> Dictionary:
 	tip.position = Vector3(0.012, 0.0, -0.66)
 	root.add_child(tip)
 	return {"root": root, "muzzle": tip, "match_glow": null}
+
+
+# ================================================================= YENİ SİLAHLAR
+## Yakın dövüş silahını kavrayan sağ el + kol (kılıç, balta vb. için ortak).
+static func _grip_hand(g: MeshMerger, m: Dictionary) -> void:
+	g.add_part(MeshMerger.sphere(0.042, 10, 6), m.skin, Vector3(0.026, -0.015, 0.0), Vector3.ZERO, Vector3(0.7, 1.15, 1.0))
+	for i in 4:
+		var fy := 0.035 - i * 0.022
+		_seg(g, MeshMerger.capsule(0.011, 0.05, 6), m.skin, Vector3(0.03, fy, -0.016), Vector3(-0.02, fy, -0.022))
+	_seg(g, MeshMerger.capsule(0.011, 0.06, 6), m.skin, Vector3(0.03, 0.02, 0.02), Vector3(-0.01, 0.04, 0.012))
+	_seg(g, MeshMerger.cyl(0.042, 0.04, 0.07, 12), m.cuff, Vector3(0.035, -0.06, 0.02), Vector3(0.05, -0.12, 0.05))
+	_seg(g, MeshMerger.capsule(0.05, 0.8, 10), m.sleeve, Vector3(0.045, -0.1, 0.04), Vector3(0.16, -0.5, 0.35))
+
+
+static func _finish(g: MeshMerger, root_name: String, tip_pos: Vector3) -> Dictionary:
+	var root := Node3D.new()
+	root.name = root_name
+	var mi := MeshInstance3D.new()
+	mi.mesh = g.build()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	var tip := Marker3D.new()
+	tip.name = "Muzzle"
+	tip.position = tip_pos
+	root.add_child(tip)
+	return {"root": root, "muzzle": tip, "match_glow": null, "body": mi}
+
+
+## Düz kılıçlar: şövalye kılıcı, iki elli kılıç, gladius.
+static func _build_straight_sword(kind: String) -> Dictionary:
+	var m := _mats()
+	var blade := Mats.metal(Color(0.74, 0.75, 0.78), 0.2)
+	var g := MeshMerger.new()
+	var blen := 0.78
+	var bw := 0.045
+	var guard := 0.2
+	var grip_len := 0.13
+	if kind == "greatsword":
+		blen = 1.1
+		bw = 0.055
+		guard = 0.34
+		grip_len = 0.26
+	elif kind == "gladius":
+		blen = 0.5
+		bw = 0.055
+		guard = 0.08
+	var grip_m := Mats.leather(Color(0.18, 0.11, 0.06)) if kind != "gladius" else Mats.wood(Color(0.72, 0.62, 0.46))
+	g.add_part(MeshMerger.cyl(0.017, 0.016, grip_len, 10), grip_m, Vector3(0, -0.02 - (grip_len - 0.13) * 0.5, 0))
+	if kind == "gladius":
+		g.add_part(MeshMerger.sphere(0.034, 10, 6), grip_m, Vector3(0, -0.095, 0))
+		g.add_part(MeshMerger.box(Vector3(0.09, 0.035, 0.045)), m.brass, Vector3(0, 0.065, 0))
+	else:
+		g.add_part(MeshMerger.sphere(0.026, 8, 5), m.steel, Vector3(0, -0.09 - (grip_len - 0.13), 0))
+		g.add_part(MeshMerger.box(Vector3(guard, 0.022, 0.026)), m.steel, Vector3(0, 0.065, 0))
+	# Bıçak + oluk
+	g.add_part(MeshMerger.box(Vector3(bw, blen, 0.007)), blade, Vector3(0, 0.075 + blen * 0.5, 0))
+	g.add_part(MeshMerger.box(Vector3(bw * 0.25, blen * 0.8, 0.009)), m.barrel, Vector3(0, 0.075 + blen * 0.45, 0))
+	g.add_part(MeshMerger.cyl(0.0, bw * 0.5, 0.08, 4), blade, Vector3(0, 0.075 + blen + 0.04, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.18))
+	_grip_hand(g, m)
+	return _finish(g, "Sword", Vector3(0, 0.075 + blen + 0.08, 0))
+
+
+static func _build_axe() -> Dictionary:
+	var m := _mats()
+	var g := MeshMerger.new()
+	var iron := Mats.metal(Color(0.5, 0.5, 0.53), 0.3)
+	g.add_part(MeshMerger.cyl(0.016, 0.019, 0.78, 8), Mats.wood(Color(0.36, 0.22, 0.11)), Vector3(0, 0.25, 0))
+	g.add_part(MeshMerger.box(Vector3(0.05, 0.09, 0.03)), iron, Vector3(0.0, 0.6, 0))
+	g.add_part(MeshMerger.box(Vector3(0.15, 0.1, 0.012)), iron, Vector3(0.09, 0.6, 0))
+	g.add_part(MeshMerger.cyl(0.09, 0.09, 0.012, 14), iron, Vector3(0.16, 0.6, 0), Vector3(90, 0, 0), Vector3(0.8, 1.0, 1.25))
+	_grip_hand(g, m)
+	return _finish(g, "Axe", Vector3(0.2, 0.6, 0))
+
+
+## Fırlatılan silahlar (cirit / fırlatma baltası): sağ el omuz üstünde tutar.
+static func _build_thrown(kind: String) -> Dictionary:
+	var m := _mats()
+	var g := MeshMerger.new()
+	var wood := Mats.wood(Color(0.42, 0.28, 0.14))
+	var iron := Mats.metal(Color(0.5, 0.5, 0.53), 0.3)
+	var tipz := -0.9
+	var jg := MeshMerger.new()
+	if kind == "javelin":
+		jg.add_part(MeshMerger.cyl(0.012, 0.014, 1.5, 8), wood, Vector3(0, 0, -0.1), Vector3(-90, 0, 0))
+		jg.add_part(MeshMerger.cyl(0.0, 0.022, 0.24, 4), iron, Vector3(0, 0, -0.96), Vector3(-90, 0, 0), Vector3(1.0, 1.0, 0.4))
+		jg.add_part(MeshMerger.cyl(0.016, 0.016, 0.1, 8), Mats.leather(Color(0.3, 0.18, 0.1)), Vector3(0, 0, 0.0), Vector3(-90, 0, 0))
+		tipz = -1.08
+	else:
+		jg.add_part(MeshMerger.cyl(0.014, 0.016, 0.42, 8), wood, Vector3(0, 0, -0.12), Vector3(-90, 0, 0))
+		jg.add_part(MeshMerger.box(Vector3(0.012, 0.13, 0.1)), iron, Vector3(0, 0.06, -0.3))
+		tipz = -0.35
+	# Sağ el sapı kavrar
+	g.add_part(MeshMerger.sphere(0.042, 10, 6), m.skin, Vector3(0.0, -0.025, 0.0), Vector3.ZERO, Vector3(1.0, 0.9, 1.2))
+	for i in 4:
+		var fz := -0.035 + i * 0.022
+		_seg(g, MeshMerger.capsule(0.011, 0.05, 6), m.skin, Vector3(0.03, -0.02, fz), Vector3(0.0, 0.02, fz))
+	_seg(g, MeshMerger.cyl(0.042, 0.04, 0.07, 12), m.cuff, Vector3(0.02, -0.06, 0.05), Vector3(0.04, -0.11, 0.1))
+	_seg(g, MeshMerger.capsule(0.05, 0.8, 10), m.sleeve, Vector3(0.04, -0.1, 0.08), Vector3(0.2, -0.45, 0.45))
+	var d := _finish(g, "Thrown", Vector3(0, 0, tipz))
+	var jm := MeshInstance3D.new()
+	jm.mesh = jg.build()
+	jm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.root.add_child(jm)
+	d["ammo"] = jm
+	return d
+
+
+## Arbalet: göğüs hizasında, okluk (bolt) ayrı düğümdür (dolumda görünür olur).
+static func _build_crossbow() -> Dictionary:
+	var m := _mats()
+	var g := MeshMerger.new()
+	var wood := Mats.wood(Color(0.38, 0.24, 0.12))
+	var steel := Mats.metal(Color(0.5, 0.5, 0.53), 0.3)
+	g.add_part(MeshMerger.box(Vector3(0.05, 0.055, 0.78)), wood, Vector3(0, -0.01, -0.2))
+	g.add_part(MeshMerger.box(Vector3(0.045, 0.11, 0.16)), wood, Vector3(0, -0.06, 0.2), Vector3(12, 0, 0))
+	g.add_part(MeshMerger.box(Vector3(0.012, 0.006, 0.5)), steel, Vector3(0, 0.02, -0.28))
+	# Yay kolu (prod) + kiriş
+	for sx in [1.0, -1.0]:
+		_seg(g, MeshMerger.cyl(0.012, 0.016, 0.34, 6), steel, Vector3(0, 0.01, -0.56), Vector3(0.33 * sx, 0.01, -0.5), Vector2(1.0, 0.7))
+	g.add_part(MeshMerger.box(Vector3(0.06, 0.07, 0.05)), steel, Vector3(0, 0.0, -0.57))
+	g.add_part(MeshMerger.cyl(0.0025, 0.0025, 0.62, 4), m.cord, Vector3(0, 0.03, -0.18), Vector3(0, 0, 90))
+	g.add_part(MeshMerger.box(Vector3(0.012, 0.04, 0.08)), steel, Vector3(0, -0.05, 0.06), Vector3(20, 0, 0))
+	# Üzengi
+	g.add_part(MeshMerger.torus(0.035, 0.05, 10), steel, Vector3(0, -0.01, -0.64), Vector3(90, 0, 0))
+	# Eller
+	g.add_part(MeshMerger.sphere(0.04, 10, 6), m.skin, Vector3(0.03, -0.07, 0.17), Vector3(10, 0, 0), Vector3(0.6, 1.05, 1.25))
+	_seg(g, MeshMerger.cyl(0.042, 0.04, 0.07, 12), m.cuff, Vector3(0.045, -0.09, 0.2), Vector3(0.075, -0.13, 0.26))
+	_seg(g, MeshMerger.capsule(0.052, 0.8, 10), m.sleeve, Vector3(0.07, -0.12, 0.25), Vector3(0.2, -0.52, 0.62))
+	g.add_part(MeshMerger.sphere(0.042, 10, 6), m.skin, Vector3(0.0, -0.05, -0.32), Vector3.ZERO, Vector3(1.0, 0.55, 1.3))
+	_seg(g, MeshMerger.cyl(0.04, 0.038, 0.07, 12), m.cuff, Vector3(-0.01, -0.075, -0.29), Vector3(-0.05, -0.11, -0.26))
+	_seg(g, MeshMerger.capsule(0.05, 1.0, 10), m.sleeve, Vector3(-0.025, -0.1, -0.27), Vector3(-0.42, -0.5, 0.08))
+	var d := _finish(g, "Crossbow", Vector3(0, 0.035, -0.6))
+	# Okluk (bolt)
+	var bg := MeshMerger.new()
+	bg.add_part(MeshMerger.cyl(0.007, 0.007, 0.36, 6), Mats.wood(Color(0.6, 0.45, 0.25)), Vector3(0, 0, -0.18), Vector3(-90, 0, 0))
+	bg.add_part(MeshMerger.cyl(0.0, 0.013, 0.05, 4), steel, Vector3(0, 0, -0.38), Vector3(-90, 0, 0))
+	bg.add_part(MeshMerger.box(Vector3(0.002, 0.022, 0.05)), Mats.cloth(Color(0.85, 0.82, 0.75)), Vector3(0, 0.0, -0.02))
+	var bolt := MeshInstance3D.new()
+	bolt.mesh = bg.build()
+	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bolt.position = Vector3(0, 0.032, -0.18)
+	d.root.add_child(bolt)
+	d["ammo"] = bolt
+	return d
+
+
+## Yay (Türk yayı / uzun yay): kiriş, ok ve sağ el ayrı düğümler; Weapon
+## scripti bunları hareket ettirerek "yay germe ve ok bırakma" animasyonu yapar.
+static func _build_bow_anim(long_bow: bool) -> Dictionary:
+	var m := _mats()
+	var horn := Mats.leather(Color(0.25, 0.14, 0.07))
+	var lacquer := Mats.leather(Color(0.55, 0.12, 0.08))
+	var yew := Mats.wood(Color(0.55, 0.38, 0.2))
+	var g := MeshMerger.new()
+	var tips: Array = []
+	var segs := 7
+	var seg_len := 0.07 if not long_bow else 0.115
+	for sgn in [1.0, -1.0]:
+		var p := Vector3.ZERO
+		var a := 0.0
+		for i in segs:
+			if long_bow:
+				a += 3.0
+			else:
+				a += (8.0 if i < 5 else -26.0)
+			var d := Vector3(0, sgn * cos(deg_to_rad(a)), sin(deg_to_rad(a)))
+			var mat: Material = yew if long_bow else (lacquer if i % 2 == 0 else horn)
+			_seg(g, MeshMerger.cyl(0.012 - i * 0.0012, 0.014 - i * 0.0012, seg_len + 0.005, 6), mat, p, p + d * seg_len, Vector2(1.3, 0.8))
+			p += d * seg_len
+		tips.append(p)
+	# Sol el tutamakta
+	g.add_part(MeshMerger.sphere(0.04, 10, 6), m.skin, Vector3(-0.012, 0.0, 0.0), Vector3.ZERO, Vector3(0.8, 1.2, 0.9))
+	_seg(g, MeshMerger.cyl(0.04, 0.038, 0.07, 12), m.cuff, Vector3(-0.03, -0.03, 0.03), Vector3(-0.07, -0.08, 0.08))
+	_seg(g, MeshMerger.capsule(0.045, 0.45, 10), m.sleeve, Vector3(-0.05, -0.06, 0.06), Vector3(-0.2, -0.26, 0.26))
+	var d := _finish(g, "Bow", Vector3(0.012, 0.0, -0.66))
+	# Kiriş (iki parça) + ok + sağ el
+	var string_mat := Mats.plain(Color(0.85, 0.8, 0.7))
+	var strings: Array = []
+	for i in 2:
+		var s := MeshInstance3D.new()
+		s.mesh = MeshMerger.cyl(0.0018, 0.0018, 1.0, 4)
+		s.material_override = string_mat
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		d.root.add_child(s)
+		strings.append(s)
+	var ag := MeshMerger.new()
+	var alen := 0.78 if not long_bow else 0.9
+	ag.add_part(MeshMerger.cyl(0.004, 0.004, alen, 5), Mats.wood(Color(0.6, 0.45, 0.25)), Vector3(0, 0, -alen * 0.5), Vector3(-90, 0, 0))
+	ag.add_part(MeshMerger.cyl(0.0, 0.009, 0.05, 4), Mats.metal(Color(0.5, 0.5, 0.52)), Vector3(0, 0, -alen - 0.02), Vector3(-90, 0, 0))
+	for k in 3:
+		ag.add_part(MeshMerger.box(Vector3(0.002, 0.02, 0.07)), Mats.cloth(Color(0.8, 0.78, 0.7) if k else Color(0.6, 0.1, 0.08)), Vector3(0, 0.0, -0.05), Vector3(0, 0, k * 120.0))
+	var arrow := MeshInstance3D.new()
+	arrow.mesh = ag.build()
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.root.add_child(arrow)
+	var hg := MeshMerger.new()
+	hg.add_part(MeshMerger.sphere(0.038, 10, 6), m.skin, Vector3(0.008, -0.01, 0.0), Vector3.ZERO, Vector3(0.8, 1.0, 1.1))
+	_seg(hg, MeshMerger.capsule(0.045, 0.4, 10), m.sleeve, Vector3(0.02, -0.04, 0.03), Vector3(0.13, -0.21, 0.23))
+	var hand := MeshInstance3D.new()
+	hand.mesh = hg.build()
+	hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.root.add_child(hand)
+	d["bow"] = {"strings": strings, "arrow": arrow, "hand": hand, "tips": tips, "rest_z": max(tips[0].z, tips[1].z) + 0.01, "draw_z": 0.17 if not long_bow else 0.24}
+	return d
+
+
+## Tüfeğin harbisi (şişi): dolum sırasında namluya sokulup çıkarılır.
+static func _add_ramrod(d: Dictionary) -> void:
+	var r := MeshInstance3D.new()
+	r.mesh = MeshMerger.cyl(0.0045, 0.0045, 0.75, 6)
+	r.material_override = Mats.metal(Color(0.55, 0.55, 0.58), 0.35)
+	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	r.rotation = Vector3(-PI * 0.5, 0, 0)
+	r.visible = false
+	d.root.add_child(r)
+	d["ramrod"] = r
 
 
 ## Namlu alevi dokusu (yıldız biçimli parlama).

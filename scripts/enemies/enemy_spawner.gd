@@ -18,6 +18,7 @@ var max_alive := 12
 var enabled := true
 var _timer := 2.0
 var _rng := RandomNumberGenerator.new()
+var _queue: Array = []        # telefonda takılma olmasın diye her karede en fazla bir asker doğar
 
 
 func setup(p: Player, era_data: Dictionary) -> void:
@@ -36,13 +37,19 @@ func _process(delta: float) -> void:
 		return
 	_despawn_behind()
 	if not enabled or not player.alive:
+		_queue.clear()
 		return
+	if not _queue.is_empty():
+		var q: Array = _queue.pop_front()
+		var p: Vector3 = q[1]
+		p.z = min(p.z, player.global_position.z - SPAWN_MIN_AHEAD + 8.0)
+		spawn(q[0], p, q[2])
 	_timer -= delta
 	if _timer > 0.0:
 		return
 	var lvl := difficulty()
 	_timer = max(0.4, 2.1 - lvl * 0.17) * _rng.randf_range(0.7, 1.3)
-	var alive := get_tree().get_nodes_in_group("enemies").size()
+	var alive := get_tree().get_nodes_in_group("enemies").size() + _queue.size()
 	var cap: int = max_alive + mini(6, int(lvl))
 	if alive >= cap:
 		return
@@ -57,7 +64,7 @@ func _process(delta: float) -> void:
 	var z := player.global_position.z - _rng.randf_range(SPAWN_MIN_AHEAD, SPAWN_MAX_AHEAD)
 	for n in group_size:
 		var pos := Vector3(clamp(center_x + _rng.randf_range(-3.0, 3.0), -8.0, 8.0), 0.0, z - _rng.randf_range(0.0, 6.0))
-		spawn(_pick_type(lvl), pos, lvl)
+		_queue.append([_pick_type(lvl), pos, lvl])
 
 
 func _pick_type(lvl: float) -> String:

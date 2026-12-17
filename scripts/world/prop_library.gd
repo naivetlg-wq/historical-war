@@ -7,7 +7,19 @@ extends RefCounted
 static var _cache: Dictionary = {}
 static var palette: Dictionary = {
 	"tree": Color(0.22, 0.27, 0.13),
+	"banner": Color(0.6, 0.07, 0.05),
 }
+static var _palette_key := ""
+
+
+## Harita değişince (farklı yaprak/sancak rengi) önbellek yenilenir.
+static func set_palette(tree: Color, banner: Color) -> void:
+	var key := "%s|%s" % [tree, banner]
+	if key != _palette_key:
+		_palette_key = key
+		_cache.clear()
+	palette.tree = tree
+	palette.banner = banner
 
 
 static func get_mesh(kind: String) -> ArrayMesh:
@@ -28,7 +40,19 @@ static func get_mesh(kind: String) -> ArrayMesh:
 		"cannon": m = _cannon()
 		"rock_a": m = _rock(3)
 		"rock_b": m = _rock(9)
-		"banner": m = _banner(Color(0.6, 0.07, 0.05))
+		"banner": m = _banner(palette.banner)
+		"pine_a": m = _pine(31, 1.0, false)
+		"pine_b": m = _pine(47, 1.3, false)
+		"pine_snow": m = _pine(53, 1.15, true)
+		"poplar": m = _poplar()
+		"bush": m = _bush(7)
+		"balbal": m = _balbal()
+		"rock_big": m = _rock_big(19)
+		"palm": m = _palm(5)
+		"haystack": m = _haystack()
+		"yurt": m = _yurt()
+		"tent_ottoman": m = _tent(Color(0.88, 0.85, 0.75), Color(0.15, 0.35, 0.25))
+		"tent_ridge": m = _tent_ridge()
 		"logs": m = _logs()
 		"crates": m = _crates()
 		_:
@@ -221,4 +245,118 @@ static func _crates() -> ArrayMesh:
 	g.add_part(MeshMerger.box(Vector3(0.8, 0.6, 0.6)), w, Vector3(0.9, 0.3, 0.2), Vector3(0, 25, 0))
 	g.add_part(MeshMerger.box(Vector3(0.7, 0.55, 0.55)), w, Vector3(0.3, 0.98, 0.1), Vector3(0, -15, 0))
 	g.add_part(MeshMerger.cyl(0.28, 0.32, 0.4, 10), Mats.cloth(Color(0.6, 0.52, 0.38)), Vector3(-0.8, 0.2, 0.2), Vector3(0, 0, 85))
+	return g.build()
+
+
+# ---------------------------------------------------------------- Yeni haritaların nesneleri
+static func _pine(seed_v: int, s: float, snow: bool) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var g := MeshMerger.new()
+	g.add_part(MeshMerger.cyl(0.1 * s, 0.24 * s, 3.0 * s, 8), _bark(), Vector3(0, 1.5 * s, 0))
+	var c: Color = palette.tree.lerp(Color(0.1, 0.18, 0.12), 0.5)
+	for i in 5:
+		var y := (1.6 + i * 1.05) * s
+		var r := (1.9 - i * 0.33) * s
+		g.add_part(MeshMerger.cyl(0.05, r, 1.5 * s, 9), Mats.cloth(c * rng.randf_range(0.85, 1.1)), Vector3(0, y, 0), Vector3(0, rng.randf() * 60, 0))
+		if snow:
+			g.add_part(MeshMerger.cyl(0.05, r * 0.82, 0.5 * s, 9), Mats.cloth(Color(0.9, 0.92, 0.95)), Vector3(0, y + 0.5 * s, 0))
+	return g.build()
+
+
+static func _poplar() -> ArrayMesh:
+	var g := MeshMerger.new()
+	g.add_part(MeshMerger.cyl(0.1, 0.18, 2.0, 7), _bark(), Vector3(0, 1.0, 0))
+	var c: Color = palette.tree.lerp(Color(0.3, 0.4, 0.15), 0.3)
+	g.add_part(MeshMerger.sphere(1.0, 10, 8), Mats.cloth(c), Vector3(0, 5.0, 0), Vector3.ZERO, Vector3(1.1, 4.0, 1.1))
+	return g.build()
+
+
+static func _bush(seed_v: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var g := MeshMerger.new()
+	var c: Color = palette.tree.lerp(Color(0.45, 0.42, 0.25), 0.4)
+	for i in 5:
+		g.add_part(MeshMerger.sphere(rng.randf_range(0.35, 0.6), 7, 5), Mats.cloth(c * rng.randf_range(0.8, 1.1)),
+			Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.2, 0.5), rng.randf_range(-0.6, 0.6)), Vector3.ZERO, Vector3(1.0, 0.7, 1.0))
+	return g.build()
+
+
+## Balbal: bozkırdaki eski Türk taş heykeli.
+static func _balbal() -> ArrayMesh:
+	var g := MeshMerger.new()
+	var st := Mats.plain(Color(0.5, 0.48, 0.44), 1.0)
+	g.add_part(MeshMerger.box(Vector3(0.5, 1.4, 0.35)), st, Vector3(0, 0.7, 0))
+	g.add_part(MeshMerger.sphere(0.26, 8, 6), st, Vector3(0, 1.55, 0), Vector3.ZERO, Vector3(0.9, 1.1, 0.8))
+	g.add_part(MeshMerger.box(Vector3(0.3, 0.05, 0.05)), Mats.plain(Color(0.35, 0.33, 0.3)), Vector3(0, 1.0, -0.18))
+	for p in [Vector3(1.2, 0.15, 0.4), Vector3(-1.0, 0.12, -0.6), Vector3(0.4, 0.1, 1.1)]:
+		g.add_part(MeshMerger.sphere(0.3, 6, 4), st, p, Vector3(20, 40, 0), Vector3(1.2, 0.6, 1.0))
+	return g.build()
+
+
+static func _rock_big(seed_v: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var g := MeshMerger.new()
+	var base: Color = palette.tree.lerp(Color(0.48, 0.42, 0.36), 0.85)
+	for i in 4:
+		g.add_part(MeshMerger.sphere(rng.randf_range(1.0, 1.8), 7, 5), Mats.plain(base * rng.randf_range(0.8, 1.1), 0.95),
+			Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(0.2, 1.4), rng.randf_range(-1.2, 1.2)),
+			Vector3(rng.randf() * 50, rng.randf() * 180, rng.randf() * 50),
+			Vector3(rng.randf_range(1.0, 1.5), rng.randf_range(0.7, 1.3), rng.randf_range(0.9, 1.3)))
+	return g.build()
+
+
+static func _palm(seed_v: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var g := MeshMerger.new()
+	var bark := Mats.wood(Color(0.4, 0.3, 0.2))
+	var p := Vector3.ZERO
+	var lean := Vector3(0.12, 1.0, 0.0).normalized()
+	for i in 8:
+		var q := p + lean * 0.7
+		g.add_part(MeshMerger.cyl(0.16 - i * 0.008, 0.19 - i * 0.008, 0.72, 8), bark, (p + q) * 0.5, Vector3(0, 0, -7.0 - i * 0.6))
+		p = q
+	var leaf := Mats.cloth(Color(0.25, 0.38, 0.14))
+	for i in 9:
+		var a := i * TAU / 9.0 + rng.randf() * 0.3
+		var dir := Vector3(cos(a), -0.25, sin(a))
+		g.add_part(MeshMerger.box(Vector3(0.45, 0.03, 2.4)), leaf, p + dir * 1.1, Vector3(rad_to_deg(0.35), -rad_to_deg(a) + 90, 0))
+	return g.build()
+
+
+static func _haystack() -> ArrayMesh:
+	var g := MeshMerger.new()
+	var hay := Mats.cloth(Color(0.72, 0.6, 0.3))
+	g.add_part(MeshMerger.cyl(0.5, 1.3, 1.8, 12), hay, Vector3(0, 0.9, 0))
+	g.add_part(MeshMerger.sphere(0.55, 10, 6, true), hay, Vector3(0, 1.75, 0))
+	return g.build()
+
+
+## Yurt (otağ): bozkır Türklerinin keçe çadırı.
+static func _yurt() -> ArrayMesh:
+	var g := MeshMerger.new()
+	var felt := Mats.cloth(Color(0.82, 0.78, 0.68))
+	var trim := Mats.cloth(Color(0.55, 0.12, 0.08))
+	g.add_part(MeshMerger.cyl(3.0, 3.0, 1.8, 18), felt, Vector3(0, 0.9, 0))
+	g.add_part(MeshMerger.cyl(0.5, 3.1, 1.3, 18), felt, Vector3(0, 2.45, 0))
+	g.add_part(MeshMerger.cyl(3.02, 3.02, 0.22, 18), trim, Vector3(0, 1.55, 0))
+	g.add_part(MeshMerger.cyl(0.5, 0.5, 0.15, 12), Mats.wood(Color(0.35, 0.22, 0.12)), Vector3(0, 3.15, 0))
+	g.add_part(MeshMerger.box(Vector3(1.0, 1.4, 0.08)), Mats.wood(Color(0.5, 0.2, 0.1)), Vector3(0, 0.7, -3.0))
+	return g.build()
+
+
+## Avrupa ordugâh çadırı (çatılı, iki direkli).
+static func _tent_ridge() -> ArrayMesh:
+	var g := MeshMerger.new()
+	var cm := Mats.cloth(Color(0.85, 0.82, 0.74))
+	for sx in [1.0, -1.0]:
+		g.add_part(MeshMerger.box(Vector3(0.04, 2.9, 4.2)), cm, Vector3(sx * 1.0, 1.15, 0), Vector3(0, 0, sx * 35.0))
+	g.add_part(MeshMerger.cyl(0.0, 1.7, 2.35, 3), cm, Vector3(0, 1.17, 2.1), Vector3(90, 0, 0), Vector3(1.0, 0.04, 1.0))
+	g.add_part(MeshMerger.box(Vector3(0.7, 1.6, 0.04)), Mats.plain(Color(0.08, 0.07, 0.06)), Vector3(0, 0.8, -2.08))
+	for z in [-2.15, 2.15]:
+		g.add_part(MeshMerger.cyl(0.04, 0.04, 2.8, 5), _wood(), Vector3(0, 1.4, z))
+	g.add_part(MeshMerger.box(Vector3(0.02, 0.35, 0.5)), Mats.cloth(palette.banner), Vector3(0, 2.95, -2.15))
 	return g.build()

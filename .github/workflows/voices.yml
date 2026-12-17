@@ -1,0 +1,48 @@
+# Asker seslerini Gemini TTS ile üretir (GEMINI_API_KEY gizli anahtarı gerekir).
+# Saatte bir kontrol eder: eksik ses yoksa veya anahtar yoksa hiçbir şey yapmadan biter.
+# Yeni sesler üretilince depoya eklenir ve iPhone + Android derlemeleri başlatılır.
+name: Asker sesleri (Gemini)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 * * * *"
+  push:
+    branches: [main]
+    paths: ["tools/voice_lines.json", "tools/gen_voices.py"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: voices
+  cancel-in-progress: false
+
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Eksik sesleri üret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          pip install numpy >/dev/null
+          python3 tools/gen_voices.py assets/audio
+      - name: Değişiklik varsa kaydet ve derlemeleri başlat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(git status --porcelain assets/audio)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add assets/audio
+            git commit -m "Gemini TTS asker sesleri eklendi"
+            git push
+            gh workflow run ios.yml --ref main || true
+            gh workflow run android.yml --ref main || true
+          else
+            echo "Yeni ses yok."
+          fi

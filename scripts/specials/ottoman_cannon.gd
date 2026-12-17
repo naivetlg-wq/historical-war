@@ -1,7 +1,8 @@
 class_name OttomanCannon
 extends SpecialAttack
 ## OSMANLI ÖZEL SALDIRISI: TOP ATIŞI
-## Arkadaki Osmanlı topçu bataryası art arda ateş eder, gülleler havada
+## Yolun iki yanına kurulan Osmanlı topçu bataryası art arda ateş eder:
+## topçular topu tokmakla doldurur, top ateşlenip geri teper, gülleler havada
 ## ıslık çalarak düşmanların üzerine düşer ve patlar. Sonunda ekranda
 ## (önde) hayatta kalan düşman bırakılmaz.
 
@@ -13,6 +14,8 @@ var _shells: Array = []
 var _t := 0.0
 var _salvo_times: Array = []
 var _sweep_done := false
+var _battery: Array = []        # görünen toplar: {node, barrel, crew}
+var _next_gun := 0
 
 
 func activate() -> void:
@@ -47,12 +50,38 @@ func activate() -> void:
 			"whistled": false,
 		})
 	AudioManager.play("special_ready", -4.0, 0.0)
+	_build_battery()
+
+
+## Yolun iki yanında, biraz ileride iki şahi top ve topçuları.
+func _build_battery() -> void:
+	_battery.clear()
+	var world := get_tree().current_scene
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for side in [-1.0, 1.0]:
+		var root := Node3D.new()
+		world.add_child(root)
+		root.global_position = Vector3(side * 8.0, 0, player.global_position.z - 24.0 - rng.randf_range(0.0, 4.0))
+		root.rotation.y = side * -0.12
+		var mi := MeshInstance3D.new()
+		mi.mesh = PropLibrary.get_mesh("cannon")
+		root.add_child(mi)
+		var crew := AllyFactory.make(root, "ottoman", 0, "spear", false, rng)
+		crew.root.position = Vector3(-side * 1.1, 0, -1.6)
+		crew.root.rotation.y = side * PI * 0.5
+		_battery.append({"node": root, "barrel": mi, "crew": crew})
 
 
 func _process(delta: float) -> void:
 	if not active:
 		return
 	_t += delta
+	for g in _battery:
+		if is_instance_valid(g.node):
+			g.barrel.position.z = move_toward(g.barrel.position.z, 0.0, delta * 1.2)
+			if fmod(_t, 0.66) < delta and is_instance_valid(g.crew.body):
+				g.crew.body.play_attack()
 	var all_done := true
 	for s in _shells:
 		if s.done:
@@ -78,6 +107,10 @@ func _process(delta: float) -> void:
 	if all_done and not _sweep_done:
 		_sweep_done = true
 		_final_sweep()
+		for g in _battery:
+			var n: Node3D = g.node
+			get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(n): n.queue_free())
+		_battery.clear()
 		_finish()
 
 
@@ -95,9 +128,17 @@ func _target_pos(s: Dictionary) -> Vector3:
 
 func _launch(s: Dictionary) -> void:
 	var world := get_tree().current_scene
-	# Batarya oyuncunun arkasında, sol ve sağ tepelerde
-	var side := -1.0 if randf() < 0.5 else 1.0
-	var start := player.global_position + Vector3(side * randf_range(10, 22), 6.0, randf_range(25, 40))
+	# Batarya: görünen topların namlusundan (yoksa oyuncunun arkasındaki tepelerden)
+	var start: Vector3
+	var g = _battery[_next_gun % _battery.size()] if _battery.size() > 0 else null
+	_next_gun += 1
+	if g != null and is_instance_valid(g.node) and g.node.global_position.z < player.global_position.z + 6.0:
+		start = g.node.global_transform * Vector3(0, 1.1, -1.75)
+		g.barrel.position.z = 0.7
+		Effects.muzzle_smoke(world, start, Vector3(0, 0.15, -1), true)
+	else:
+		var side := -1.0 if randf() < 0.5 else 1.0
+		start = player.global_position + Vector3(side * randf_range(10, 22), 6.0, randf_range(25, 40))
 	s.start = start
 	AudioManager.play("cannon_fire", -2.0, 0.12)
 	player.add_trauma(0.18)

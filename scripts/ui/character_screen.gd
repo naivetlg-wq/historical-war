@@ -12,6 +12,10 @@ const CREAM := Color(0.95, 0.88, 0.76)
 var _vp: SubViewport
 var _pivot: Node3D
 var _model: Humanoid
+var _horse: Horse
+var _prev_btn: Button
+var _next_btn: Button
+var _view_index := -1
 var _yaw := 0.0
 var _dragging := false
 var _idle_spin := true
@@ -61,12 +65,24 @@ func setup(make_button: Callable) -> void:
 	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(_info)
 	right.add_child(_lbl("◄ Sürükleyerek askerini çevir ►", 16, Color(0.7, 0.62, 0.5)))
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 8)
+	right.add_child(nav)
+	_prev_btn = _make_btn.call("◄ ÖNCEKİ", 18, Vector2(0, 50))
+	_prev_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_prev_btn.pressed.connect(func(): _browse(-1))
+	nav.add_child(_prev_btn)
+	_next_btn = _make_btn.call("SONRAKİ ►", 18, Vector2(0, 50))
+	_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_next_btn.pressed.connect(func(): _browse(1))
+	nav.add_child(_next_btn)
 	_btn = _make_btn.call("YÜKSEL", 24, Vector2(0, 70))
 	_btn.pressed.connect(_on_upgrade)
 	right.add_child(_btn)
 	var close: Button = _make_btn.call("KAPAT", 22, Vector2(0, 56))
 	close.pressed.connect(func():
 		visible = false
+		_view_index = -1
 		closed.emit())
 	right.add_child(close)
 	refresh()
@@ -128,21 +144,34 @@ func _build_stage() -> void:
 
 
 func _weapon_kind() -> String:
-	var id: String = GameState.equipped.get("melee", "yeniceri_kilici")
-	match WeaponDatabase.get_weapon(id).get("model", "sword"):
-		"kargi":
-			return "spear"
-		"teber":
-			return "halberd"
-		"gurz", "sesper":
-			return "mace"
-	return "sword"
+	var ids := GameState.equipped_list(GameState.selected_era)
+	if ids.is_empty():
+		return "sword"
+	return Humanoid.kind_for_model(str(WeaponDatabase.get_weapon(ids[0]).get("model", "sword")))
+
+
+## Rütbeler arasında gezinme (önizleme). Deneme modunda seçilen birlik oyuna girer.
+func _browse(d: int) -> void:
+	var units := EraDatabase.units(GameState.selected_era)
+	if _view_index < 0:
+		_view_index = GameState.era_rank()
+	_view_index = clampi(_view_index + d, 0, units.size() - 1)
+	if GameState.trial_mode:
+		GameState.trial_unit[GameState.selected_era] = _view_index
+		_view_index = -1
+		changed.emit()
+	refresh()
 
 
 func refresh() -> void:
 	if is_instance_valid(_model):
 		_model.queue_free()
-	var r := GameState.current_rank()
+	if is_instance_valid(_horse):
+		_horse.queue_free()
+	var units := EraDatabase.units(GameState.selected_era)
+	var cur := GameState.era_rank()
+	var idx := cur if _view_index < 0 else _view_index
+	var r: Dictionary = units[clampi(idx, 0, units.size() - 1)]
 	_model = Humanoid.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1453
@@ -151,13 +180,39 @@ func refresh() -> void:
 	_model.scale = Vector3.ONE
 	_model.rotation.y = PI
 	_model.set_run_speed(0.0)
+	if r.get("mounted", false):
+		_horse = Horse.new()
+		_pivot.add_child(_horse)
+		var hc: Array = _model.style.get("horse", [Color(0.35, 0.22, 0.12)])
+		_horse.build(hc[0], r.get("sleeve", Color(0.5, 0.1, 0.08)), str(_model.style.get("torso", "")) == "plate")
+		_horse.rotation.y = PI
+		_model.mounted = true
+		_model.position = Vector3(0, 0.72, -0.05)
+		_pivot.scale = Vector3.ONE * 0.72
+	else:
+		_pivot.scale = Vector3.ONE
 
+	var era := EraDatabase.get_era(GameState.selected_era)
 	_title.text = r.name
-	var txt := "%s\n\nCan: %d\nHasar gücü: x%.2f\n" % [r.desc, int(r.hp), float(r.dmg)]
-	txt += "Silahın: %s\n" % WeaponDatabase.get_weapon(GameState.equipped.get("melee", "")).get("name", "")
-	if GameState.rank < RankDatabase.RANKS.size() - 1:
-		var nx: Dictionary = RankDatabase.RANKS[GameState.rank + 1]
-		txt += "\nSonraki rütbe: %s\nCan %d, hasar x%.2f" % [nx.name, int(nx.hp), float(nx.dmg)]
+	var txt := "%s\n%s\n\nCan: %d\nHasar gücü: x%.2f%s\n" % [era.name, r.desc, int(r.hp), float(r.dmg), "\nAtlı birlik" if r.get("mounted", false) else ""]
+	var ids := GameState.equipped_list(GameState.selected_era)
+	var names: Array = []
+	for wid in ids:
+		names.append(WeaponDatabase.get_weapon(wid).get("name", ""))
+	txt += "Silahların: %s\n" % ", ".join(names)
+	_prev_btn.disabled = idx <= 0
+	_next_btn.disabled = idx >= units.size() - 1
+	if GameState.trial_mode:
+		txt += "\nDENEME MODU: ◄ ► ile istediğin birliği seç; oyuna o birlikle girersin."
+		_btn.text = "SEÇİLİ BİRLİK" if idx == cur else "BU BİRLİĞİ SEÇ"
+		_btn.disabled = idx == cur
+	elif idx != cur:
+		txt += "\n(Önizleme) Bu rütbe sırayla yükselerek açılır."
+		_btn.text = "ÖNİZLEME"
+		_btn.disabled = true
+	elif cur < units.size() - 1:
+		var nx: Dictionary = units[cur + 1]
+		txt += "\nSonraki rütbe: %s\nCan %d, hasar x%.2f%s" % [nx.name, int(nx.hp), float(nx.dmg), " (yeni taktik açılır)" if cur + 1 < era.get("tactics", []).size() else ""]
 		_btn.text = "%s OL  (%d akçe)" % [nx.name.to_upper(), int(nx.price)]
 		_btn.disabled = GameState.coins < int(nx.price)
 	else:
@@ -169,8 +224,16 @@ func refresh() -> void:
 
 
 func _on_upgrade() -> void:
+	if GameState.trial_mode:
+		if _view_index >= 0:
+			GameState.trial_unit[GameState.selected_era] = _view_index
+		_view_index = -1
+		refresh()
+		changed.emit()
+		return
 	if GameState.upgrade_rank():
-		AudioManager.play("crowd_allah_allah", -6.0, 0.0)
+		AudioManager.play("crowd_allah_allah" if GameState.selected_era == "ottoman" else "crowd_charge", -6.0, 0.0)
+		_view_index = -1
 		refresh()
 		changed.emit()
 
