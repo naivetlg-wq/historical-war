@@ -1,6 +1,13 @@
-# HISTORICAL WAR – TARİHÎ ASKERLER (Sürüm 0.3)
+# HISTORICAL WAR – TARİHÎ ASKERLER (Sürüm 0.4)
 
 Godot Engine 4.7.2 · GDScript · Android ve iPhone
+
+## Sürüm 0.4'te neler değişti?
+- Atlı ve piyade hücumları (Yeniçeri hücumu, piyade hücumu, toplu atlı hücumu, hilal, ani baskın) belirgin şekilde yavaşlatıldı.
+- Şahi top / topçu / mancınık küçük ekranı artık sağ altta, ATEŞ düğmesinin hemen solunda; açıkken taktik göstergesi gizlenir.
+- Dil seçimi yalnızca Ayarlar'da. Varsayılan dil Türkçe; Türkçe seçilince oyun tamamen Türkçe olur (0.3'teki hata düzeltildi).
+- Silah sesleri gerçek kayıtlardan yapıldı: ABD Milli Park Servisi'nin tarihî tüfek ve top gösterisi kayıtları (kamu malı) ve OpenGameArt "Gunshots" kara barut kayıtları (CC0). Fitil/çakmak ateşleme tıkırtısı ve açık arazi yankısı eklendi. Üretici: tools/real_guns.py
+- Asker sesleri yeniden üretildi: sertleştirme kaldırıldı, her dilde birkaç farklı ses kullanılıyor.
 
 ## Sürüm 0.3'te neler değişti?
 - Kamera yeniden **birinci şahıs** (varsayılan). Arkadan görünüm Ayarlar'da hâlâ seçilebilir.

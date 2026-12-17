@@ -111,7 +111,7 @@ func _run_tactics() -> void:
 	print("[TEST] taktik ", tid, " -> ", ok, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size(), " öldürme: ", game.kills)
 	_tactics_used.append(tid)
 	if shots_dir != "":
-		for dt in [0.8, 1.9]:
+		for dt in [0.8, 1.9, 4.0, 6.5]:
 			var n := "%s/tactic_%s_%.1f.png" % [shots_dir, tid, dt]
 			get_tree().create_timer(dt).timeout.connect(func(): get_viewport().get_texture().get_image().save_png(n))
 	special_used = special_used or ok

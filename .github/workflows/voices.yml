@@ -9,6 +9,9 @@ on:
       derle:
         description: "Sesler eklenince iPhone/Android derlemesini başlat"
         default: "evet"
+      yenile:
+        description: "Bütün sesleri baştan üret (evet/hayir)"
+        default: "hayir"
   schedule:
     - cron: "23 * * * *"
   push:
@@ -32,9 +35,10 @@ jobs:
       - name: Eksik sesleri üret
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FORCE_ALL: ${{ github.event.inputs.yenile == 'evet' && '1' || '' }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
-          pip install numpy edge-tts >/dev/null
+          pip install numpy scipy edge-tts >/dev/null
           python3 tools/gen_voices.py assets/audio
       - name: Değişiklik varsa kaydet ve derlemeleri başlat
         env:
