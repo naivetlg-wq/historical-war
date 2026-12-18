@@ -36,7 +36,6 @@ func activate() -> void:
 		var tgt = targets[i] if i < targets.size() else null
 		var pt := p0 + Vector3(_rng.randf_range(-7, 7), 0, -_rng.randf_range(35.0, 80.0))
 		_shots.append({"t_fire": 0.9 + i * 0.42, "gun": _guns[i % 2], "target": tgt, "point": pt, "node": null, "flight": _rng.randf_range(1.5, 1.8), "done": false})
-	AudioManager.play("special_ready", -4.0, 0.0)
 
 
 func _make_gun(world: Node, pos: Vector3, side: float) -> Dictionary:

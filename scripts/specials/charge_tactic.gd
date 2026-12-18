@@ -38,7 +38,7 @@ func activate() -> void:
 	var start_delay := 0.0 if _volley_done else 1.3
 	if not _volley_done:
 		_volley(p0)
-	AudioManager.play("war_horn" if not era_gunpowder() else "trumpet_charge", 0.0, 0.0)
+	AudioManager.play("war_horn" if not era_gunpowder() else "drum_roll", 0.0 if not era_gunpowder() else 2.0, 0.0)
 	AudioManager.play("crowd_charge", -2.0, 0.05)
 	if mounted:
 		AudioManager.play("cavalry_charge", 0.0, 0.0)

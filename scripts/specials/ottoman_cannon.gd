@@ -49,7 +49,6 @@ func activate() -> void:
 			"done": false,
 			"whistled": false,
 		})
-	AudioManager.play("special_ready", -4.0, 0.0)
 	_build_battery()
 
 
