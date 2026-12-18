@@ -24,6 +24,10 @@ var _title: Label
 var _btn: Button
 var _make_btn: Callable
 var _margin: MarginContainer
+## Karakter ekranında seçilebilen milletler (ana menü ayarlar).
+var civs: Array = ["turks", "french"]
+var _civ_btns: Dictionary = {}
+var _era_btns: Array = []
 
 
 ## iPhone çentiği için sol/sağ boşluk.
@@ -45,9 +49,32 @@ func setup(make_button: Callable) -> void:
 		margin.add_theme_constant_override("margin_" + side, 18)
 	add_child(margin)
 	_margin = margin
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 10)
+	margin.add_child(outer)
+	# Üst şerit: millet ve dönem burada seçilir, asker anında değişir
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	outer.add_child(bar)
+	for cid in civs:
+		var cb: Button = _make_btn.call(tr(EraDatabase.CIVS[cid].name).to_upper(), 19, Vector2(150, 50))
+		cb.pressed.connect(_pick_civ.bind(cid))
+		bar.add_child(cb)
+		_civ_btns[cid] = cb
+	var sep := VSeparator.new()
+	sep.custom_minimum_size = Vector2(14, 0)
+	bar.add_child(sep)
+	for i in 3:
+		var eb: Button = _make_btn.call("", 15, Vector2(0, 50))
+		eb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		eb.clip_text = true
+		eb.pressed.connect(_pick_age.bind(i))
+		bar.add_child(eb)
+		_era_btns.append(eb)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 18)
-	margin.add_child(hb)
+	hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(hb)
 
 	# 3D sahne
 	var svc := SubViewportContainer.new()
@@ -165,6 +192,45 @@ func _weapon_kind() -> String:
 	return Humanoid.kind_for_model(str(WeaponDatabase.get_weapon(ids[0]).get("model", "sword")))
 
 
+func _pick_civ(cid: String) -> void:
+	AudioManager.play("ui_click")
+	var eras: Array = EraDatabase.CIVS[cid].eras
+	if EraDatabase.civ_of(GameState.selected_era) == cid:
+		return
+	var pick: String = eras[0]
+	for e in eras:
+		if EraDatabase.is_unlocked(e):
+			pick = e
+	_set_era(pick)
+
+
+func _pick_age(i: int) -> void:
+	AudioManager.play("ui_click")
+	_set_era(EraDatabase.CIVS[EraDatabase.civ_of(GameState.selected_era)].eras[i])
+
+
+func _set_era(id: String) -> void:
+	if id == GameState.selected_era:
+		return
+	GameState.selected_era = id
+	_view_index = -1
+	refresh()
+	changed.emit()
+
+
+func _refresh_bar() -> void:
+	var cur_civ := EraDatabase.civ_of(GameState.selected_era)
+	for cid in _civ_btns:
+		(_civ_btns[cid] as Button).add_theme_color_override("font_color", GOLD if cid == cur_civ else Color(0.7, 0.64, 0.56))
+	var eras: Array = EraDatabase.CIVS[cur_civ].eras
+	for i in _era_btns.size():
+		var b: Button = _era_btns[i]
+		var e := EraDatabase.get_era(eras[i])
+		var locked := not EraDatabase.is_unlocked(eras[i])
+		b.text = "%s%s\n%s" % [tr(EraDatabase.AGE_NAMES[i]), ("  🔒" if locked else ""), tr(e.name)]
+		b.add_theme_color_override("font_color", GOLD if eras[i] == GameState.selected_era else (Color(0.6, 0.55, 0.5) if locked else CREAM))
+
+
 ## Rütbeler arasında gezinme (önizleme). Deneme modunda seçilen birlik oyuna girer.
 func _browse(d: int) -> void:
 	var units := EraDatabase.units(GameState.selected_era)
@@ -179,10 +245,13 @@ func _browse(d: int) -> void:
 
 
 func refresh() -> void:
+	if _civ_btns.size() > 0:
+		_refresh_bar()
 	if is_instance_valid(_model):
 		_model.queue_free()
 	if is_instance_valid(_horse):
 		_horse.queue_free()
+	var txt_lock := ""
 	var units := EraDatabase.units(GameState.selected_era)
 	var cur := GameState.era_rank()
 	var idx := cur if _view_index < 0 else _view_index
@@ -208,8 +277,10 @@ func refresh() -> void:
 		_pivot.scale = Vector3.ONE
 
 	var era := EraDatabase.get_era(GameState.selected_era)
+	if not EraDatabase.is_unlocked(GameState.selected_era):
+		txt_lock = tr("\n🔒 Bu dönem henüz kilitli: %s\n") % tr(EraDatabase.unlock_hint(GameState.selected_era))
 	_title.text = tr(r.name)
-	var txt := tr("%s\n%s\n\nCan: %d\nHasar gücü: x%.2f%s\n") % [tr(era.name), tr(r.desc), int(r.hp), float(r.dmg), tr("\nAtlı birlik") if r.get("mounted", false) else ""]
+	var txt := txt_lock + tr("%s\n%s\n\nCan: %d\nHasar gücü: x%.2f%s\n") % [tr(era.name), tr(r.desc), int(r.hp), float(r.dmg), tr("\nAtlı birlik") if r.get("mounted", false) else ""]
 	var ids := GameState.equipped_list(GameState.selected_era)
 	var names: Array = []
 	for wid in ids:

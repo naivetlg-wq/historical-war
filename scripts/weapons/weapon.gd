@@ -103,6 +103,10 @@ func setup(id: String, level: int, owner_player: Player) -> void:
 			_:
 				_base_pos = Vector3(0.22, -0.16, -0.5)
 				_base_rot = Vector3(deg_to_rad(15.0), deg_to_rad(25.0), deg_to_rad(45.0))
+				if _model.name in ["Real_gaul_sword", "Real_knight_sword"]:
+					# uzun Galya kılıcı: sağ alta, daha dik tutulur; yol görünür kalır
+					_base_pos = Vector3(0.26, -0.26, -0.52)
+					_base_rot = Vector3(deg_to_rad(38.0), deg_to_rad(18.0), deg_to_rad(20.0))
 		var tune := OS.get_environment("HW_VM")
 		if tune != "":
 			var v := tune.split(",")
@@ -325,7 +329,9 @@ func _do_shot() -> void:
 	_kick_side = randf_range(-1.0, 1.0)
 	player.add_trauma(0.22 * float(stats.recoil))
 	player.add_recoil(float(stats.recoil))
-	AudioManager.play(stats.sound, 0.0, 0.06)
+	# Her silahın kendine özgü gerçek kaydı varsa onu çal (w_<silah_id>)
+	var own := "w_" + weapon_id
+	AudioManager.play(own if AudioManager.has_sound(own) else str(stats.sound), 0.0, 0.03)
 	shot_fired.emit()
 
 

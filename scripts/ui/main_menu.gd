@@ -33,6 +33,7 @@ var _reset_confirm := false
 var _reset_btn: Button
 var _char_screen: CharacterScreen
 var _margin: MarginContainer
+var _last_era := ""
 
 
 func _ready() -> void:
@@ -46,8 +47,13 @@ func _ready() -> void:
 	_char_screen = CharacterScreen.new()
 	_char_screen.visible = false
 	add_child(_char_screen)
+	_char_screen.civs = ACTIVE_CIVS
 	_char_screen.setup(_btn)
-	_char_screen.changed.connect(_refresh)
+	_char_screen.changed.connect(func():
+		if GameState.selected_era != _last_era:
+			_select_era(GameState.selected_era, false)
+		else:
+			_refresh())
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_apply_safe_area()
 	_sel_civ = EraDatabase.civ_of(GameState.selected_era)
@@ -652,6 +658,7 @@ func _select_era(id: String, click: bool = true) -> void:
 	if click:
 		_click()
 	GameState.selected_era = id
+	_last_era = id
 	_sel_civ = EraDatabase.civ_of(id)
 	_sel_chapter = GameState.chapter_id(id)
 	_rebuild_chapters()

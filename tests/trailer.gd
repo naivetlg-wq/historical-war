@@ -5,7 +5,7 @@ extends Node3D
 const FPS := 30.0
 const TITLE := 3.5
 const SEG := 4.5
-const ITEMS := [
+var ITEMS := [
 	["sword", false], ["pala", false], ["musket0", true], ["musket1", true], ["musket2", true], ["pistol", true],
 ]
 var frame := 0
@@ -18,6 +18,11 @@ var muzzle: Vector3
 
 
 func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--items="):
+			ITEMS = []
+			for it in a.split("=")[1].split(","):
+				ITEMS.append([it.trim_suffix("!"), it.ends_with("!")])
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.035, 0.022, 0.015)
