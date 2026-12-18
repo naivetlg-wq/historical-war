@@ -97,6 +97,9 @@ func setup(id: String, level: int, owner_player: Player) -> void:
 			"musket":
 				_base_pos = Vector3(0.13, -0.12, -0.38)
 				_base_rot = Vector3(deg_to_rad(-3.0), deg_to_rad(2.0), deg_to_rad(-6.0))
+			"crossbow":
+				_base_pos = Vector3(0.1, -0.15, -0.2)
+				_base_rot = Vector3(deg_to_rad(-2.0), deg_to_rad(2.0), deg_to_rad(-4.0))
 			"pistol":
 				_base_pos = Vector3(0.16, -0.1, -0.42)
 				_base_rot = Vector3(deg_to_rad(-4.0), deg_to_rad(2.0), deg_to_rad(-5.0))

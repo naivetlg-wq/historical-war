@@ -63,9 +63,11 @@ def apply_target(v, path, w):
             v[int(p[0])] += w * np.array([float(p[1]), float(p[2]), float(p[3])])
 
 
-def build(muscle=0.65, weight=0.5):
+def build(muscle=0.65, weight=0.5, eth=None):
     v, vt, faces = load_obj()
-    apply_target(v, "macrodetails/caucasian-male-young.target", 1.0)
+    eth = eth or {"caucasian": 1.0}
+    for k, w_ in eth.items():
+        apply_target(v, "macrodetails/%s-male-young.target" % k, w_)
     apply_target(v, "macrodetails/universal-male-young-maxmuscle-averageweight.target", muscle)
     apply_target(v, "macrodetails/universal-male-young-averagemuscle-averageweight.target", 1.0 - muscle)
     if weight > 0.5:

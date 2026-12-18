@@ -52,6 +52,7 @@ const REAL_VIEWMODELS := {
 	"musket2": ["musket2", Vector3(0, 0.03, -0.94)], "pistol": ["pistol", Vector3(0, 0.028, -0.34)],
 	"gaul_sword": ["gaul_sword", Vector3.ZERO], "knight_sword": ["knight_sword", Vector3.ZERO],
 	"musket_fr": ["musket_fr", Vector3(0, 0.03, -0.94)],
+	"crossbow": ["crossbow", Vector3.ZERO],
 }
 static var _sleeve_mats := {}
 static var _vm_cache := {}

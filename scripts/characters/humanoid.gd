@@ -66,11 +66,12 @@ static var _body_cache: Dictionary = {}
 const REAL_ALIAS := {
 	"corbaci": "yeniceri", "aga": "sipahi",
 	"light": "landsknecht", "veteran": "landsknecht", "armored": "landsknecht", "officer": "landsknecht",
-	"tercio": "landsknecht", "de_medieval": "fr_knight", "crusader": "fr_knight",
+	"de_medieval": "fr_knight", "crusader": "fr_knight",
 	"en_medieval": "fr_knight", "norman": "fr_knight", "austrian": "fr_line", "polish": "landsknecht", "en_modern": "fr_line",
 	"portuguese": "landsknecht", "renaissance_fr": "landsknecht", "swedish": "landsknecht",
-	"sasanian": "turk_medieval", "ghaznavid": "turk_medieval", "safavid": "turk_medieval", "umayyad": "turk_medieval",
-	"magyar": "turk_ancient", "chinese": "turk_ancient", "chinese_tang": "turk_ancient", "byzantine": "turk_ancient",
+	"magyar": "turk_ancient",
+	# Rakip ordular: her biri kendi tarihî kıyafetiyle
+	"chinese": "han", "chinese_tang": "tang", "tercio": "tercio",
 	# Fransızlar ve rakipleri
 	"fr_ancient": "gaul", "fr_medieval": "fr_knight", "fr_modern": "fr_line",
 	"french_med": "fr_knight", "french_line": "fr_line",
@@ -80,9 +81,9 @@ const REAL_ALIAS := {
 const REAL_SWAP := {
 	"en_modern": {"kaftan_blue_body": "kaftan_body", "kaftan_blue": "kaftan"},
 	"austrian": {"kaftan_blue_body": "felt_white", "kaftan_blue": "felt_white"},
-	"en_medieval": {"surcoat_fr": "kaftan_body"},
-	"de_medieval": {"surcoat_fr": "sash"},
-	"crusader": {"surcoat_fr": "felt_white"},
+	"en_medieval": {"surcoat_fr": "surcoat_en"},
+	"de_medieval": {"surcoat_fr": "surcoat_hre"},
+	"crusader": {"surcoat_fr": "surcoat_cru"},
 	"norman": {"surcoat_fr": "kaftan_green_body"},
 }
 const REAL_MODELS := {
@@ -95,6 +96,14 @@ const REAL_MODELS := {
 	"fr_knight": "res://assets/models/soldiers/fr_knight.gltf",
 	"fr_line": "res://assets/models/soldiers/fr_line.gltf",
 	"roman": "res://assets/models/soldiers/roman.gltf",
+	"han": "res://assets/models/soldiers/han.gltf",
+	"tang": "res://assets/models/soldiers/tang.gltf",
+	"byzantine": "res://assets/models/soldiers/byzantine.gltf",
+	"sasanian": "res://assets/models/soldiers/sasanian.gltf",
+	"umayyad": "res://assets/models/soldiers/umayyad.gltf",
+	"ghaznavid": "res://assets/models/soldiers/ghaznavid.gltf",
+	"safavid": "res://assets/models/soldiers/safavid.gltf",
+	"tercio": "res://assets/models/soldiers/tercio.gltf",
 }
 static var _real_cache: Dictionary = {}
 var _real_root: Node3D
