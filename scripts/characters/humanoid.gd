@@ -59,6 +59,15 @@ var _rec: Array = []
 var _recording := false
 
 static var _body_cache: Dictionary = {}
+## Gerçekçi (iskeletli) modeller: outfit adı -> GLB yolu. Yoksa eski prosedürel gövde kullanılır.
+const REAL_MODELS := {
+	"sipahi": "res://assets/models/soldiers/sipahi.glb",
+}
+static var _real_cache: Dictionary = {}
+var _real_root: Node3D
+var _real_skel: Skeleton3D
+var _real_map: Array = []        # [kemik_idx, düğüm, H_parent^-1 (Basis), H_bone (Basis), kök mü]
+var _real_frame: Transform3D
 static var _weapon_cache: Dictionary = {}
 
 
@@ -67,6 +76,8 @@ func build(outfit: String, rng: RandomNumberGenerator, weapon_override: String =
 	outfit_name = outfit
 	_phase = rng.randf() * TAU
 	_make_bones()
+	if _try_build_real(outfit, rng, weapon_override):
+		return
 	var variant := rng.randi() % VARIANTS
 	var key := "%s|%d" % [outfit, variant]
 	var entry: Dictionary
@@ -124,6 +135,88 @@ func _make_bones() -> void:
 	_mount = Node3D.new()
 	_mount.name = "GunMount"
 	chest.add_child(_mount)
+
+
+# ================================================================= GERÇEKÇİ MODEL
+func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override: String) -> bool:
+	if not REAL_MODELS.has(outfit) or not bool(GameState.settings.get("real_models", true)):
+		return false
+	var path: String = REAL_MODELS[outfit]
+	if not _real_cache.has(path):
+		_real_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps: PackedScene = _real_cache[path]
+	if ps == null:
+		return false
+	_real_root = ps.instantiate()
+	add_child(_real_root)
+	_real_skel = _find_skeleton(_real_root)
+	if _real_skel == null:
+		_real_root.queue_free()
+		return false
+	# Kemik pivotlarını modelin dinlenme pozuna eşitle (silah/kalkan elde dursun)
+	_real_frame = global_transform.affine_inverse() * _real_skel.global_transform if is_inside_tree() else _rel_xform(_real_skel)
+	var gpos := {}
+	for n in bones.keys():
+		var i := _real_skel.find_bone(n)
+		if i >= 0:
+			gpos[n] = _real_frame * _real_skel.get_bone_global_rest(i).origin
+	for n in gpos.keys():
+		var node: Node3D = bones[n]
+		var par := node.get_parent() as Node3D
+		var ppos: Vector3 = gpos.get(String(par.name), Vector3.ZERO) if par != self else Vector3.ZERO
+		node.position = gpos[n] - ppos
+	for n in bones.keys():
+		var i := _real_skel.find_bone(n)
+		if i < 0:
+			continue
+		var pi := _real_skel.get_bone_parent(i)
+		var hb: Basis = (_real_frame.basis * _real_skel.get_bone_global_rest(i).basis).orthonormalized()
+		var hp: Basis = (_real_frame.basis * (_real_skel.get_bone_global_rest(pi).basis if pi >= 0 else Basis())).orthonormalized()
+		_real_map.append([i, bones[n], hp.inverse(), hb, pi < 0])
+	_real_skel.reset_bone_poses()
+	for mi in _real_root.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	style = StyleDatabase.style(outfit) if StyleDatabase.has(outfit) else {}
+	_rng = rng
+	weapon_kind = "sword"
+	set_weapon(weapon_override if weapon_override != "" else weapon_kind)
+	var s := rng.randf_range(0.97, 1.03)
+	scale = Vector3(s, s, s)
+	return true
+
+
+func _rel_xform(n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var c: Node = n
+	while c != null and c != self:
+		if c is Node3D:
+			t = (c as Node3D).transform * t
+		c = c.get_parent()
+	return t
+
+
+func _find_skeleton(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for c in n.get_children():
+		var r := _find_skeleton(c)
+		if r:
+			return r
+	return null
+
+
+## Prosedürel kemik düğümlerinin dönüşünü iskelete aktarır (koşu, saldırı, ölüm vb. aynen çalışır).
+func _sync_real() -> void:
+	if _real_skel == null:
+		return
+	for e in _real_map:
+		var node: Node3D = e[1]
+		var q: Basis = e[2] * node.transform.basis * e[3]
+		_real_skel.set_bone_pose_rotation(e[0], q.get_rotation_quaternion())
+		if e[4]:
+			_real_skel.set_bone_pose_position(e[0], _real_frame.affine_inverse() * node.position)
+		else:
+			_real_skel.set_bone_pose_position(e[0], e[2] * node.position)
 
 
 func _bone(bone_name: String, parent: Node3D, pos: Vector3) -> Node3D:
@@ -1102,6 +1195,11 @@ func pop_helmet(push_dir: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	_process_anim(delta)
+	_sync_real()
+
+
+func _process_anim(delta: float) -> void:
 	if _dead:
 		_animate_death(delta)
 		return

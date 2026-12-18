@@ -1,0 +1,399 @@
+"""Gerçekçi Osmanlı Sipahisi: MakeHuman CC0 gövde + prosedürel kıyafet/zırh -> GLB (Godot)."""
+import sys, math, os
+sys.path.insert(0, "/home/claude/hwart")
+import numpy as np
+import bpy, bmesh
+from mathutils import Vector, Matrix
+import mh_body
+
+TEX = "/home/claude/hwart/tex"
+OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/home/claude/hwart/out/sipahi.glb"
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
+B = mh_body.straighten(mh_body.build(muscle=0.7, weight=0.55))
+V, VT, FACES, PIV, W = B["v"], B["vt"], B["faces"], B["piv"], B["W"]
+BONES = mh_body.OUR_BONES
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+# ------------------------------------------------------------------ malzemeler
+_mats = {}
+def mat(name, alpha_clip=False, double=False):
+    if name in _mats:
+        return _mats[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    def img(fn, non_color=False):
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(os.path.join(TEX, fn))
+        if non_color:
+            n.image.colorspace_settings.name = "Non-Color"
+        return n
+    a = img(name + "_albedo.png")
+    nt.links.new(a.outputs["Color"], bsdf.inputs["Base Color"])
+    o = img(name + "_orm.png", True)
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(o.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+    nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+    nm = img(name + "_normal.png", True)
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(nm.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    m.use_backface_culling = not double
+    _mats[name] = m
+    return m
+
+
+def plain(name, color, rough=0.6, metal=0.0):
+    if name in _mats:
+        return _mats[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*color, 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    _mats[name] = m
+    return m
+
+# ------------------------------------------------------------------ iskelet
+arm_data = bpy.data.armatures.new("Rig")
+rig = bpy.data.objects.new("SipahiRig", arm_data)
+scene.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="EDIT")
+L = {"hips": 0.02, "spine": 0.45, "chest": 0.1, "head": 0.2}
+def g2b(p):   # Godot (x, y-yukarı, z) -> Blender (x, -z, y)
+    return Vector((p[0], -p[2], p[1]))
+eb = {}
+for n in BONES:
+    b = arm_data.edit_bones.new(n)
+    h = PIV[n]
+    if n in ("hips", "spine", "chest", "head"):
+        t = h + np.array([0, L[n], 0])
+    else:
+        t = h + np.array([0, -0.2, 0])
+    b.head, b.tail = g2b(h), g2b(t)
+    b.roll = 0
+    eb[n] = b
+for n in BONES:
+    p = mh_body.PARENT[n]
+    if p:
+        eb[n].parent = eb[p]
+bpy.ops.object.mode_set(mode="OBJECT")
+
+# ------------------------------------------------------------------ yardımcılar
+def vertex_normals(v, faces):
+    n = np.zeros_like(v)
+    for f in faces:
+        idx = f[0]
+        p = v[idx]
+        fn = np.cross(p[1] - p[0], p[-1] - p[0])
+        n[idx] += fn
+    l = np.linalg.norm(n, axis=1, keepdims=True)
+    return n / np.maximum(l, 1e-9)
+
+body_faces = [f for f in FACES if f[2] == "body"]
+NRM = vertex_normals(V, body_faces)
+dom = W.argmax(1)
+BI = {n: i for i, n in enumerate(BONES)}
+
+
+def make_obj(name, verts, faces, uvs, weights, mats, face_mat=None, smooth=True):
+    """verts: Godot koordinatı (N,3); faces: index listeleri; uvs: face-corner listeleri."""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(g2b(p)) for p in verts], [], faces)
+    me.update()
+    uvl = me.uv_layers.new(name="UV")
+    k = 0
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            uvl.data[li].uv = uvs[k]; k += 1
+    for m in mats:
+        me.materials.append(m)
+    if face_mat is not None:
+        for i, poly in enumerate(me.polygons):
+            poly.material_index = face_mat[i]
+    for poly in me.polygons:
+        poly.use_smooth = smooth
+    ob = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(ob)
+    for bn in BONES:
+        ob.vertex_groups.new(name=bn)
+    for vi in range(len(verts)):
+        for bi in np.nonzero(weights[vi] > 0.001)[0]:
+            ob.vertex_groups[BONES[bi]].add([vi], float(weights[vi, bi]), "REPLACE")
+    ob.parent = rig
+    mod = ob.modifiers.new("Armature", "ARMATURE")
+    mod.object = rig
+    return ob
+
+
+def laplace(nv, faces, spec):
+    """spec = (iterasyon, maske_fonksiyonu(p) -> 0..1)"""
+    from collections import defaultdict
+    it, maskf = spec
+    nb = defaultdict(set)
+    for f in faces:
+        for k in range(len(f)):
+            a, b = f[k], f[(k + 1) % len(f)]
+            nb[a].add(b); nb[b].add(a)
+    m = np.array([maskf(p) for p in nv])
+    nv = nv.copy()
+    for _ in range(it):
+        avg = np.array([np.mean(nv[list(nb[i])], 0) if nb[i] else nv[i] for i in range(len(nv))])
+        nv = nv + (avg - nv) * (0.6 * m)[:, None]
+    return nv
+
+
+def smooth_border(nv, faces, it=25):
+    from collections import defaultdict
+    ec = defaultdict(int)
+    for f in faces:
+        for k in range(len(f)):
+            e = tuple(sorted((f[k], f[(k + 1) % len(f)])))
+            ec[e] += 1
+    nb = defaultdict(set)
+    for (a, b), c in ec.items():
+        if c == 1:
+            nb[a].add(b); nb[b].add(a)
+    nv = nv.copy()
+    for _ in range(it):
+        new = nv.copy()
+        for v, ns in nb.items():
+            if len(ns) == 2:
+                new[v] = nv[v] * 0.5 + np.mean([nv[n] for n in ns], 0) * 0.5
+        nv = new
+    return nv
+
+
+def cyl_uv(p, bone, su=3.0, sv=3.0):
+    c = PIV[bone]
+    ang = math.atan2(p[0] - c[0], p[2] - c[2])
+    return ((ang / (2 * math.pi) + 0.5) * su, p[1] * sv)
+
+
+def shell(name, pred, offset, material, su=3.0, sv=3.0, extra=None, smooth=None):
+    sel = [f for f in body_faces if pred(f)]
+    used = sorted({i for f in sel for i in f[0]})
+    remap = {o: n for n, o in enumerate(used)}
+    off = offset if extra is None else None
+    nv = np.array([V[i] + NRM[i] * (offset if extra is None else extra(V[i], offset)) for i in used])
+    faces, uvs = [], []
+    for f in sel:
+        faces.append([remap[i] for i in f[0]])
+    nv = smooth_border(nv, faces)
+    if smooth:
+        nv = laplace(nv, faces, smooth)
+    for f in sel:
+        b = BONES[dom[f[0][0]]]
+        for i in f[0]:
+            uvs.append(cyl_uv(V[i], b if b not in ("hips", "spine", "chest") else "hips", su, sv))
+    return make_obj(name, nv, faces, uvs, W[used], [material])
+
+
+def fverts(f):
+    return V[f[0]]
+
+def fbones(f):
+    return {BONES[dom[i]] for i in f[0]}
+
+WRIST_Y = PIV["wrist_r"][1]
+NECK_Y = PIV["head"][1]
+KNEE_Y = PIV["shin_r"][1]
+
+# ------------------------------------------------------------------ gövde (deri + eldiven)
+import skin_bake
+skin_bake.bake(V, VT, body_faces, TEX + "/skin_albedo.png", TEX + "/skin_normal.png")
+eye_faces = [f for f in FACES if f[2] in ("helper-l-eye", "helper-r-eye")]
+def _visible_body(f):
+    y = fverts(f)[:, 1]
+    if y.min() > NECK_Y - 0.06:
+        return True                                  # baş ve boyun
+    if fbones(f) & {"forearm_r", "forearm_l"} and y.max() < WRIST_Y + 0.03:
+        return True                                  # eller (eldiven)
+    return False
+allf = [f for f in body_faces if _visible_body(f)] + eye_faces
+used = sorted({i for f in allf for i in f[0]})
+remap = {o: n for n, o in enumerate(used)}
+faces, uvs, fm = [], [], []
+for f in allf:
+    faces.append([remap[i] for i in f[0]])
+    uvs += [tuple(VT[t]) for t in f[1]]
+    if f[2] != "body":
+        fm.append(2)
+    elif fverts(f)[:, 1].max() < WRIST_Y + 0.01 and fbones(f) & {"forearm_r", "forearm_l"}:
+        fm.append(1)        # eldiven
+    else:
+        fm.append(0)
+eye_m = bpy.data.materials.new("eye"); eye_m.use_nodes = True
+_et = eye_m.node_tree.nodes.new("ShaderNodeTexImage")
+_et.image = bpy.data.images.load("/home/claude/makehumancommunity/makehuman/makehuman/data/eyes/materials/brown_eye.png")
+eye_m.node_tree.links.new(_et.outputs["Color"], eye_m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+eye_m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.08
+body = make_obj("Body", V[used], faces, uvs, W[used], [mat("skin"), mat("leather_dark"), eye_m], fm)
+
+# ------------------------------------------------------------------ kıyafet katmanları
+def is_torso(f):
+    y = fverts(f)[:, 1]
+    return y.min() > 0.90 and y.max() < NECK_Y - 0.02 and fbones(f) <= {"hips", "spine", "chest", "arm_r", "arm_l", "forearm_r", "forearm_l", "head"} and y.min() > 0.9
+
+def is_arm_kaftan(f):
+    y = fverts(f)[:, 1]
+    return fbones(f) & {"arm_r", "arm_l", "forearm_r", "forearm_l"} and y.min() > WRIST_Y + 0.015
+
+shell("Kaftan", lambda f: (is_torso(f) or is_arm_kaftan(f)) and fverts(f)[:, 1].max() < NECK_Y - 0.01, 0.008, mat("kaftan"))
+shell("Salvar", lambda f: fbones(f) <= {"leg_r", "leg_l", "shin_r", "shin_l", "hips"} and 0.45 < fverts(f)[:, 1].mean() < 1.0, 0.012, mat("salvar"))
+shell("Mail", lambda f: fverts(f)[:, 1].min() > 0.92 and fverts(f)[:, 1].max() < NECK_Y - 0.015
+      and fbones(f) <= {"hips", "spine", "chest", "arm_r", "arm_l", "head"} and fverts(f)[:, 1].min() > PIV["forearm_r"][1] - 0.02, 0.03, mat("mail"), su=2, sv=2, smooth=(30, lambda p: 1.0))
+shell("Plates", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.40 and fverts(f)[:, 2].mean() < -0.06
+      and abs(fverts(f)[:, 0].mean()) < 0.15 and fbones(f) <= {"hips", "spine", "chest"}, 0.045, mat("plates"), su=2, sv=2.5, smooth=(40, lambda p: 1.0))
+shell("Plates_back", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.36 and fverts(f)[:, 2].mean() > 0.06
+      and abs(fverts(f)[:, 0].mean()) < 0.13 and fbones(f) <= {"hips", "spine", "chest"}, 0.045, mat("plates"), su=2, sv=2.5, smooth=(40, lambda p: 1.0))
+shell("Vambrace", lambda f: fbones(f) <= {"forearm_r", "forearm_l"} and fverts(f)[:, 1].min() > WRIST_Y + 0.025
+      and fverts(f)[:, 1].max() < PIV["forearm_r"][1] - 0.035, 0.017, mat("steel"), su=2, sv=4)
+shell("Boots", lambda f: fbones(f) <= {"shin_r", "shin_l"} and fverts(f)[:, 1].max() < KNEE_Y + 0.02, 0.018, mat("leather"),
+      su=2, sv=3, extra=lambda p, o: o + 0.012 * float(np.clip((0.16 - p[1]) / 0.08, 0, 1)), smooth=(90, lambda p: float(np.clip((0.22 - p[1]) / 0.1, 0, 1))))
+shell("Sash", lambda f: 0.93 < fverts(f)[:, 1].mean() < 1.03 and fbones(f) <= {"hips", "spine", "leg_r", "leg_l", "chest"}
+      and fverts(f)[:, 1].min() > 0.92, 0.042, mat("sash"), su=4, sv=6)
+
+# ------------------------------------------------------------------ etek (kaftan eteği, önü açık)
+def section_radius(y):
+    sel = V[[i for f in body_faces for i in f[0]]]
+    band = sel[np.abs(sel[:, 1] - y) < 0.01]
+    return np.abs(band[:, 0]).max(), np.abs(band[:, 2]).max(), band[:, 2].mean()
+
+rx0, rz0, cz = section_radius(0.96)
+SEG, RINGS = 96, 14
+ytop, ybot = 0.99, 0.30
+sv, sf, suv, sw = [], [], [], []
+for r in range(RINGS + 1):
+    t = r / RINGS
+    y = ytop + (ybot - ytop) * t
+    flare = 1.0 + 0.42 * t ** 1.4
+    for s in range(SEG + 1):
+        a = s / SEG * 2 * math.pi           # a=0 -> ön (-z)
+        fold = 1.0 + 0.07 * t ** 1.2 * math.sin(a * 13 + math.sin(a * 5) * 1.7) + 0.03 * t * math.sin(a * 29)
+        x = math.sin(a) * (rx0 + 0.03) * flare * fold
+        z = cz - math.cos(a) * (rz0 + 0.035) * flare * 1.05 * fold
+        sv.append([x, y, z])
+        suv.append((s / SEG * 4.0, 1.0 - t * 0.97))
+        w = np.zeros(len(BONES))
+        side = "leg_r" if x > 0 else "leg_l"
+        lw = min(1.0, t * 1.5) * min(1.0, abs(x) / (rx0 * 0.6))
+        w[BI[side]] = lw * 0.85
+        w[BI["hips"]] = 1 - lw * 0.85
+        sw.append(w)
+opening = 0.20                               # önde açıklık (radyan, iki yana)
+for r in range(RINGS):
+    t = (r + 0.5) / RINGS
+    for s in range(SEG):
+        a = (s + 0.5) / SEG * 2 * math.pi
+        da = min(a, 2 * math.pi - a)
+        if da < opening and t > 0.18:
+            continue
+        i0 = r * (SEG + 1) + s
+        sf.append([i0, i0 + 1, i0 + SEG + 2, i0 + SEG + 1])
+uv_corners = [suv[i] for f in sf for i in f]
+make_obj("Skirt", np.array(sv), sf, uv_corners, np.array(sw), [mat("kaftan", double=True)])
+
+# ------------------------------------------------------------------ miğfer (çiçak) + zincir peçe
+head_verts = V[[i for f in body_faces for i in f[0] if V[i][1] > NECK_Y + 0.03]]
+top_y = head_verts[:, 1].max()
+HCZ = -0.062                                 # baş merkezinin z'si (ölçüldü)
+rim = top_y - 0.082
+RX, RZ = 0.112, 0.124
+
+
+def lathe(name, profile, seg, material, keep=None, flute=0.0, uv_scale=(2, 1), weights=None):
+    verts, faces, uvs = [], [], []
+    for i, (r, y) in enumerate(profile):
+        for s_ in range(seg + 1):
+            a = s_ / seg * 2 * math.pi
+            rr = r * (1 + flute * math.cos(a * 18) * (i / max(1, len(profile) - 1)))
+            verts.append([math.sin(a) * rr * RX, y, HCZ - math.cos(a) * rr * RZ])
+    for i in range(len(profile) - 1):
+        for s_ in range(seg):
+            a = (s_ + 0.5) / seg * 2 * math.pi
+            if keep and not keep(i, a):
+                continue
+            i0 = i * (seg + 1) + s_
+            faces.append([i0, i0 + seg + 1, i0 + seg + 2, i0 + 1])
+            for (ii, ss) in ((i, s_), (i + 1, s_), (i + 1, s_ + 1), (i, s_ + 1)):
+                uvs.append((ss / seg * uv_scale[0], ii / (len(profile) - 1) * uv_scale[1]))
+    w = np.zeros((len(verts), len(BONES)))
+    if weights is None:
+        w[:, BI["head"]] = 1
+    else:
+        for k, p in enumerate(verts):
+            w[k] = weights(p)
+    return make_obj(name, np.array(verts), faces, uvs, w, [material])
+
+# kâse: yivli, sivri tepeli
+bowl = [(1.0, rim - 0.006), (1.04, rim), (1.02, rim + 0.012)]
+for k in range(1, 11):
+    t = k / 10
+    bowl.append((1.0 * math.cos(t * math.pi / 2) ** 0.75 * (1 - 0.1 * t), rim + 0.012 + 0.10 * math.sin(t * math.pi / 2) ** 1.1))
+bowl += [(0.09, rim + 0.118), (0.05, rim + 0.13), (0.02, rim + 0.20), (0.0, rim + 0.21)]
+lathe("Helmet", bowl, 64, mat("steel"), flute=0.035)
+# yanak siperleri
+cheek = [(1.03, rim), (1.02, rim - 0.04), (0.98, rim - 0.08), (0.92, rim - 0.105)]
+lathe("Cheeks", cheek, 64, mat("steel", double=True),
+      keep=lambda i, a: 0.55 < min(a, 2 * math.pi - a) < 1.35)
+# zincir peçe (ense ve yanlar)
+def avw(p):
+    w = np.zeros(len(BONES)); t = np.clip((rim - p[1]) / 0.22, 0, 1)
+    w[BI["head"]] = 1 - 0.6 * t; w[BI["chest"]] = 0.6 * t; return w
+aventail = [(1.01, rim - 0.004)]
+for k in range(1, 10):
+    t = k / 9
+    aventail.append((1.01 + 0.62 * t ** 1.6, rim - 0.004 - 0.215 * t))
+lathe("Aventail", aventail, 64, mat("mail", double=True), keep=lambda i, a: min(a, 2 * math.pi - a) > (1.25 if i < 6 else 0.95),
+      uv_scale=(7, 2.2), weights=avw)
+# burun siperi
+nv = []
+for (x, y) in ((-0.008, rim + 0.01), (0.008, rim + 0.01), (0.006, rim - 0.07), (-0.006, rim - 0.07)):
+    nv.append([x, y, HCZ - RZ * 1.05 - 0.004])
+w = np.zeros((4, len(BONES))); w[:, BI["head"]] = 1
+make_obj("Nasal", np.array(nv), [[0, 1, 2, 3]], [(0, 0), (1, 0), (1, 1), (0, 1)], w, [mat("steel", double=True)])
+
+# bıyık: ince tüp tellerden
+hair_m = plain("hair", (0.04, 0.028, 0.02), 0.65)
+mouth_y = 1.609
+mf = head_verts[np.abs(head_verts[:, 1] - 1.618) < 0.006][:, 2].min()
+mv, mfaces, muv = [], [], []
+rs = np.random.default_rng(3)
+for side in (-1, 1):
+    for strand in range(9):
+        jy, jz = rs.normal(0, 0.003), rs.normal(0, 0.002)
+        pts = []
+        for k in range(7):
+            t = k / 6
+            x = side * (0.003 + 0.052 * t)
+            y = mouth_y + 0.011 - 0.034 * t ** 1.8 + jy
+            z = mf + 0.002 + 0.03 * t ** 1.5 + jz
+            pts.append(np.array([x, y, z]))
+        for k, p in enumerate(pts):
+            r = 0.0045 * (1 - k / 7) + 0.0006
+            base = len(mv)
+            for q in range(5):
+                ang = q / 5 * 2 * math.pi
+                mv.append(p + np.array([0, math.cos(ang) * r, math.sin(ang) * r]))
+            if k > 0:
+                for q in range(5):
+                    a0 = base - 5 + q; a1 = base - 5 + (q + 1) % 5
+                    mfaces.append([a0, a1, a1 + 5, a0 + 5]); muv += [(0, 0), (1, 0), (1, 1), (0, 1)]
+w = np.zeros((len(mv), len(BONES))); w[:, BI["head"]] = 1
+make_obj("Moustache", np.array(mv), mfaces, muv, w, [hair_m])
+
+# ------------------------------------------------------------------ dışa aktar
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_skins=True,
+                          export_animations=False, export_apply=False, export_image_format="JPEG",
+                          export_jpeg_quality=88)
+bpy.ops.wm.save_as_mainfile(filepath=OUT.replace(".glb", ".blend"))
+tri = sum(len(o.data.polygons) * 2 for o in scene.objects if o.type == "MESH")
+print("OK", OUT, "~tris", tri, "pivots", {k: np.round(v, 3).tolist() for k, v in PIV.items() if k in BONES})
