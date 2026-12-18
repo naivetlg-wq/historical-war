@@ -4,6 +4,7 @@ extends RefCounted
 
 const EN := {
 	"CAN": "HP",
+	"(Yakında)": "(Coming soon)",
 	"Öldürme: 0": "Kills: 0",
 	"Akçe: 0": "Coins: 0",
 	"◄  Sol tarafta parmağını kaydırarak sağa-sola kaç  ►": "◄  Swipe on the left side to dodge left and right  ►",

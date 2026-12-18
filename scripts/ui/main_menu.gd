@@ -13,6 +13,8 @@ var _age_buttons: Array = []
 var _chapter_box: VBoxContainer
 var _trial_btn: Button
 var _sel_civ := "turks"
+## Şimdilik yalnızca Türkler oynanabilir; diğer milletler grafik yenilemesi bitince açılacak.
+const ACTIVE_CIVS := ["turks"]
 var _sel_chapter := ""
 var _info_title: Label
 var _info_body: Label
@@ -42,6 +44,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_apply_safe_area()
 	_sel_civ = EraDatabase.civ_of(GameState.selected_era)
+	if not (_sel_civ in ACTIVE_CIVS):
+		GameState.selected_era = "ottoman"
+		_sel_civ = "turks"
 	_select_era(GameState.selected_era if not EraDatabase.get_era(GameState.selected_era).is_empty() else "ottoman", false)
 	_refresh()
 	GameState.coins_changed.connect(func(_c): _refresh())
@@ -168,10 +173,13 @@ func _build_layout() -> void:
 	civ_scroll.add_child(civ_list)
 	civ_list.add_child(_lbl(tr("MEDENİYETLER"), 22, GOLD))
 	for id in EraDatabase.CIV_ORDER:
-		var b := _btn(tr(EraDatabase.CIVS[id].name), 20, Vector2(0, 46))
+		var open_civ: bool = id in ACTIVE_CIVS
+		var b := _btn(tr(EraDatabase.CIVS[id].name) + ("" if open_civ else "  " + tr("(Yakında)")), 20, Vector2(0, 46))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_select_civ.bind(id))
+		b.disabled = not open_civ
+		if open_civ:
+			b.pressed.connect(_select_civ.bind(id))
 		civ_list.add_child(b)
 		_civ_buttons[id] = b
 
@@ -497,7 +505,7 @@ func _refresh() -> void:
 	_best_label.text = tr("Rekor: %d m") % GameState.best_distance
 	for id in _civ_buttons:
 		var b: Button = _civ_buttons[id]
-		b.add_theme_color_override("font_color", GOLD if id == _sel_civ else CREAM)
+		b.add_theme_color_override("font_color", GOLD if id == _sel_civ else (CREAM if id in ACTIVE_CIVS else Color(0.5, 0.47, 0.42)))
 	var eras: Array = EraDatabase.CIVS[_sel_civ].eras
 	for i in 3:
 		var ab: Button = _age_buttons[i]

@@ -152,6 +152,7 @@ if __name__ == "__main__":
     steel("plates", lames=10)
     steel("lamellar", lames=28)
     leather("leather", (0.62, 0.42, 0.12))
+    leather("leather_brown", (0.34, 0.2, 0.1))
     leather("leather_dark", (0.18, 0.11, 0.07))
     skin("skin")
     print(sorted(os.listdir(OUT)))

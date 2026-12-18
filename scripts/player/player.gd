@@ -33,6 +33,7 @@ var body: Humanoid           # dışarıdan görünen asker (arkadan kamerada)
 var horse: Horse
 var mounted := false
 var third_person := false
+var _cam_lag := 0.0
 var _cam_rig: Node3D
 var _body_lean := 0.0
 var shield_wall_t := 0.0     # kalkan duvarı taktiği: hasar almaz
@@ -109,7 +110,7 @@ func set_camera_mode(tp: bool) -> void:
 	if tp:
 		camera.reparent(_cam_rig, false)
 		# Arkadan ve biraz yukarıdan: askerin tamamı (bacaklar, silah, zırh) ve önündeki savaş alanı görünür
-		camera.position = Vector3(0.25, 3.35, 4.9) if mounted else Vector3(0.2, 2.35, 3.7)
+		camera.position = Vector3(0.25, 3.15, 4.4) if mounted else Vector3(0.2, 2.2, 3.25)
 		camera.rotation = Vector3(deg_to_rad(-15.0 if mounted else -14.0), deg_to_rad(2.0), 0)
 		camera.fov = 62.0
 	else:
@@ -207,6 +208,9 @@ func _update_body(delta: float, lateral_v: float) -> void:
 	if body == null:
 		return
 	body.set_run_speed(speed * (0.0 if mounted else 0.62))
+	if not mounted:
+		# Adımlar ayak sesiyle aynı anda yere bassın (koşu döngüsü kamera sallanmasına bağlı)
+		body.external_phase = _bob_phase + PI * 0.5
 	_body_lean = lerp(_body_lean, clamp(-lateral_v * 0.02, -0.25, 0.25), 1.0 - exp(-delta * 8.0))
 	if horse:
 		horse.set_run_speed(speed)
@@ -252,7 +256,9 @@ func _update_camera(delta: float, lateral_v: float) -> void:
 	head.rotation = Vector3(shake.x * 0.12 + _recoil_pitch, shake.y * 0.12 + lateral_v * -0.004, _roll + shake.z * 0.1)
 	if third_person:
 		# Kamera askeri yumuşakça takip eder; sarsıntı ve yana yatma daha hafif
-		_cam_rig.position = Vector3(bob_x, bob_y, 0)
+		# Kamera yana kaçışı biraz geriden, yumuşak takip eder (sinematik his)
+		_cam_lag = lerp(_cam_lag, clamp(-lateral_v * 0.035, -0.45, 0.45), 1.0 - exp(-delta * 5.0))
+		_cam_rig.position = Vector3(bob_x + _cam_lag, bob_y, 0)
 		_cam_rig.rotation = Vector3(shake.x * 0.08 + _recoil_pitch * 0.4, shake.y * 0.08 + lateral_v * -0.0025, _roll * 0.5 + shake.z * 0.06)
 
 	var w := get_weapon()

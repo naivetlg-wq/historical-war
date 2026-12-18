@@ -27,6 +27,7 @@ var style: Dictionary = {}
 
 var run_speed := 0.0
 var _phase := 0.0
+var external_phase := -1.0     # >= 0 ise koşu döngüsü dışarıdan (oyuncunun adımlarından) gelir
 var _attack_t := -1.0
 var _attack_dir := 1.0
 var _flinch := 0.0
@@ -71,6 +72,7 @@ var _real_root: Node3D
 var _real_skel: Skeleton3D
 var _real_map: Array = []        # [kemik_idx, düğüm, H_parent^-1 (Basis), H_bone (Basis), kök mü]
 var _real_frame: Transform3D
+var _grip := Vector3.ZERO      # gerçekçi modelde silah yumruğun içinden ileri çıkar
 static var _weapon_cache: Dictionary = {}
 
 
@@ -192,6 +194,9 @@ func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override
 			var sc: Color = style.get("shield_color", acc_c.lerp(main_c, 0.4))
 			var sm := _shield_mesh(shield_kind, sc, style.get("armor", Color(0.5, 0.5, 0.52)))
 			_attach(sm, "forearm_l")
+	if outfit == "sipahi":
+		# Sipahi: sol kolda yuvarlak Osmanlı kalkanı (kalkan)
+		_attach(_shield_mesh("round", Color(0.55, 0.12, 0.08), Color(0.78, 0.62, 0.3)), "forearm_l")
 	set_weapon(weapon_override if weapon_override != "" else weapon_kind)
 	var s := rng.randf_range(0.97, 1.03)
 	scale = Vector3(s, s, s)
@@ -939,6 +944,11 @@ func set_weapon(kind: String) -> void:
 		upper_mode = ""
 		bones["forearm_r"].add_child(weapon_node)
 		weapon_node.position = Vector3(0, -0.3, -0.01)
+		if _real_skel != null:
+			# Gerçek el: kabza yumruğun ortasından geçer, namlu parmak eklemleri yönünde (ileri) uzanır
+			weapon_node.position = Vector3(0.0, -0.335, 0.0)
+			_grip = Vector3(-PI * 0.5 + 0.15, 0, 0)
+			weapon_node.rotation = _carry_pose()[2] + _grip
 
 
 ## Oyuncu silah modelinden (WeaponDatabase "model") dışarıdan görünen silah türü.
@@ -1218,7 +1228,10 @@ func _process_anim(delta: float) -> void:
 		return
 	var b := bones
 	var spd := run_speed
-	_phase += delta * (spd * 1.55 + 1.5)
+	if external_phase >= 0.0:
+		_phase = external_phase
+	else:
+		_phase += delta * (spd * 1.55 + 1.5)
 	var run_amt: float = clamp(spd / 4.0, 0.0, 1.0)
 	var p := _phase
 
@@ -1229,13 +1242,20 @@ func _process_anim(delta: float) -> void:
 		b.shin_l.rotation.x = -1.6
 		b.shin_r.rotation.x = -1.6
 		b.hips.position.y = 0.95
+		b.hips.rotation = Vector3.ZERO
 		run_amt *= 0.35
 	else:
-		b.leg_l.rotation.x = sin(p) * 0.8 * run_amt
-		b.leg_r.rotation.x = sin(p + PI) * 0.8 * run_amt
-		b.shin_l.rotation.x = -(max(0.0, sin(p - 1.3)) * 1.3 + 0.08) * run_amt
-		b.shin_r.rotation.x = -(max(0.0, sin(p + PI - 1.3)) * 1.3 + 0.08) * run_amt
-		b.hips.position.y = 0.95 - 0.05 * run_amt + abs(cos(p)) * 0.06 * run_amt
+		# Koşu döngüsü: öne giden bacakta diz kalkar, arkadaki bacak itiş yapar
+		var sl := sin(p)
+		var sr := sin(p + PI)
+		b.leg_l.rotation.x = (sl * 0.72 + max(0.0, sl) * 0.18) * run_amt
+		b.leg_r.rotation.x = (sr * 0.72 + max(0.0, sr) * 0.18) * run_amt
+		b.shin_l.rotation.x = -(max(0.0, sin(p - 1.1)) * 1.45 + 0.1) * run_amt
+		b.shin_r.rotation.x = -(max(0.0, sin(p + PI - 1.1)) * 1.45 + 0.1) * run_amt
+		b.leg_l.rotation.z = -0.04 * run_amt
+		b.leg_r.rotation.z = 0.04 * run_amt
+		b.hips.position.y = 0.95 - 0.06 * run_amt + abs(cos(p)) * 0.07 * run_amt
+		b.hips.rotation = Vector3(0, sin(p) * 0.12 * run_amt, sin(p * 2.0) * 0.025 * run_amt)
 
 	# Gövde
 	_idle_t += delta
@@ -1256,7 +1276,7 @@ func _process_anim(delta: float) -> void:
 		var carry := _carry_pose()
 		b.arm_r.rotation = carry[0] + Vector3(sin(p + PI) * 0.12 * run_amt, 0, 0)
 		b.forearm_r.rotation = carry[1]
-		weapon_node.rotation = carry[2]
+		weapon_node.rotation = carry[2] + _grip
 
 		# Saldırı
 		if _attack_t >= 0.0:

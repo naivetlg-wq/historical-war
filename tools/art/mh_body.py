@@ -71,6 +71,7 @@ def build(muscle=0.65, weight=0.5):
     if weight > 0.5:
         apply_target(v, "macrodetails/universal-male-young-averagemuscle-maxweight.target", (weight - 0.5) * 0.6)
 
+    v = curl_fingers(v)
     skel = json.load(open(os.path.join(MH, "rigs/default.mhskel")))
     J = {k: v[idx].mean(axis=0) for k, idx in skel["joints"].items()}
     def head(b):
@@ -165,3 +166,52 @@ def straighten(b):
     for k in piv:
         piv[k] = piv[k] - np.array([0, fl, 0])
     return b
+
+
+def curl_fingers(v, amount=1.25):
+    """Parmakları avuca doğru büker (yumruk). MakeHuman koordinatlarında, kemik ağırlıklarıyla."""
+    skel = json.load(open(os.path.join(MH, "rigs/default.mhskel")))
+    wd = json.load(open(os.path.join(MH, "rigs/default_weights.mhw")))["weights"]
+    J = {k: v[idx].mean(axis=0) for k, idx in skel["joints"].items()}
+    head = lambda b: J[skel["bones"][b]["head"]]
+    tail = lambda b: J[skel["bones"][b]["tail"]]
+    out = v.copy()
+    for side in ("L", "R"):
+        across = head("finger5-1.%s" % side) - head("finger2-1.%s" % side)
+        across /= np.linalg.norm(across)
+        thumb_base = head("finger1-1.%s" % side)
+        for f in (2, 3, 4, 5):
+            chain = ["finger%d-%d.%s" % (f, k, side) for k in (1, 2, 3)]
+            tip = tail(chain[-1])
+            # avuca doğru bükülen yön: parmak ucu başparmak köküne yaklaşmalı
+            sign = 1.0
+            best = None
+            for sg in (1.0, -1.0):
+                R = _axis_rot(across, sg * amount)
+                p = head(chain[0]); t2 = R @ (tip - p) + p
+                d = np.linalg.norm(t2 - thumb_base)
+                if best is None or d < best:
+                    best, sign = d, sg
+            # her eklem kendi alt zincirini döndürür (sonraki eklem noktaları da döner)
+            pivs = [head(b).copy() for b in chain]
+            for k, b in enumerate(chain):
+                piv = pivs[k]
+                R = _axis_rot(across, sign * amount * (0.9 if k == 0 else 1.0))
+                for bb in chain[k:]:
+                    for vi, w in wd.get(bb, []):
+                        out[vi] = out[vi] + w * ((R @ (out[vi] - piv) + piv) - out[vi])
+                for m in range(k + 1, len(chain)):
+                    pivs[m] = R @ (pivs[m] - piv) + piv
+        # başparmak hafifçe içeri
+        for b in ("finger1-2.%s" % side, "finger1-3.%s" % side):
+            piv = head(b)
+            R = _axis_rot(across, 0.5)
+            for vi, w in wd.get(b, []):
+                out[vi] = out[vi] + w * ((R @ (out[vi] - piv) + piv) - out[vi])
+    return out
+
+
+def _axis_rot(axis, ang):
+    a = axis / np.linalg.norm(axis)
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
