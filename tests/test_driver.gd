@@ -20,6 +20,7 @@ var special2_done := false
 var max_frame := 0.0
 var max_frame_t := 0.0
 var tactic_mode := false
+var _first_tactic := -1
 var _tactic_next := 5.0
 var _tactics_used: Array = []
 var frame_times: Array = []
@@ -37,6 +38,8 @@ func _ready() -> void:
 			shots_dir = a.split("=")[1]
 		elif a == "--tactics":
 			tactic_mode = true
+		elif a.begins_with("--first-tactic="):
+			_first_tactic = int(a.split("=")[1])
 	game.player.damaged.connect(func(_a): damage_events += 1)
 	print("[TEST] başladı, süre=", duration)
 
@@ -101,6 +104,12 @@ func _process(delta: float) -> void:
 
 ## Bütün taktikleri sırayla dener.
 func _run_tactics() -> void:
+	if _first_tactic >= 0:
+		var all_t: Array = EraDatabase.get_era(game.era_id).get("tactics", [])
+		game.tactics = [all_t[_first_tactic]]
+		game.tactic_index = 0
+		game._make_special()
+		_first_tactic = -1
 	if t < _tactic_next or game.special == null or game.special.active:
 		return
 	if _tactics_used.size() >= game.tactics.size():
@@ -111,7 +120,7 @@ func _run_tactics() -> void:
 	print("[TEST] taktik ", tid, " -> ", ok, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size(), " öldürme: ", game.kills)
 	_tactics_used.append(tid)
 	if shots_dir != "":
-		for dt in [0.8, 1.9, 4.0, 6.5]:
+		for dt in [0.8, 2.08, 4.48, 6.88]:
 			var n := "%s/tactic_%s_%.1f.png" % [shots_dir, tid, dt]
 			get_tree().create_timer(dt).timeout.connect(func(): get_viewport().get_texture().get_image().save_png(n))
 	special_used = special_used or ok

@@ -599,8 +599,8 @@ const TACTICS := {
 		"desc": "Sultanın ağır zırhlı muhafız süvarisi hücum eder."},
 	"sahi_top": {"name": "ŞAHİ TOP", "kind": "ottoman_cannon", "voice": "topcu",
 		"desc": "Osmanlı topçu bataryası art arda ateş eder (eski sürümdeki özel saldırı)."},
-	"yeniceri_hucumu": {"name": "YENİÇERİ HÜCUMU", "kind": "charge", "pattern": "straight", "mounted": false, "volley_first": true, "voice": "yeniceri",
-		"desc": "Yeniçeriler önce tüfek salvosu atar, sonra kılıçlarını çekip hücum eder."},
+	"yeniceri_hucumu": {"name": "YENİÇERİ TÜFEK HÜCUMU", "kind": "charge", "pattern": "straight", "mounted": false, "musket_charge": true, "voice": "yeniceri",
+		"desc": "Tüfekli yeniçeriler davul eşliğinde ilerler, durup art arda yaylım ateşi açar."},
 	"piyade_hucumu": {"name": "PİYADE HÜCUMU", "kind": "charge", "pattern": "straight", "mounted": false, "voice": "piyade",
 		"desc": "Azap piyadesi kalabalık bir hücumla düşmanı ezer."},
 	# --- Araplar

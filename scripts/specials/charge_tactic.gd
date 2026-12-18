@@ -14,6 +14,9 @@ var _duration := 4.5
 var _volley_done := false
 var _swept := false
 var _rng := RandomNumberGenerator.new()
+var _musket := false            # tüfekli hücum: ilerlerken art arda yaylım ateşi
+const FIRE_TIMES := [2.0, 4.4, 6.8, 9.0]
+var _fire_i := 0
 
 
 func activate() -> void:
@@ -23,6 +26,10 @@ func activate() -> void:
 	_t = 0.0
 	_swept = false
 	_volley_done = not bool(tactic.get("volley_first", false))
+	_musket = bool(tactic.get("musket_charge", false))
+	_fire_i = 0
+	if _musket:
+		_volley_done = true
 	_rng.randomize()
 	var mounted := bool(tactic.get("mounted", false))
 	var pattern := str(tactic.get("pattern", "straight"))
@@ -32,7 +39,7 @@ func activate() -> void:
 	var tier := 2 if mounted else 1
 	if tactic.get("heavy", false):
 		tier = 2
-	var weapon := "spear" if mounted else ""
+	var weapon := "spear" if mounted else ("musket" if _musket else "")
 	var p0 := player.global_position
 	_duration = 12.0 if mounted else 10.5   # oyuncuya göre yavaş ve görünür ilerleyiş
 	var start_delay := 0.0 if _volley_done else 1.3
@@ -44,7 +51,7 @@ func activate() -> void:
 		AudioManager.play("cavalry_charge", 0.0, 0.0)
 
 	for i in count:
-		var d := AllyFactory.make(get_tree().current_scene, era_id, tier, weapon if mounted else "", mounted, _rng)
+		var d := AllyFactory.make(get_tree().current_scene, era_id, tier, weapon, mounted, _rng)
 		var u := {"root": d.root, "body": d.body, "horse": d.horse, "t0": start_delay + _rng.randf_range(0.0, 0.5), "done": false}
 		var lane := -6.0 + 12.0 * (float(i) + 0.5) / float(count) + _rng.randf_range(-0.4, 0.4)
 		match pattern:
@@ -64,12 +71,43 @@ func activate() -> void:
 					u["b"] = Vector3(lane * 0.8, 0, -44.0)
 				else:
 					u["a"] = Vector3(lane, 0, _rng.randf_range(2.0, 6.0))
-					u["b"] = Vector3(lane * 0.9, 0, -30.0)
+					u["b"] = Vector3(lane * 0.9, 0, -16.0 if _musket else -30.0)
 				u["c"] = (u.a + u.b) * 0.5
 		u["dur"] = _duration - u.t0
 		d.root.global_position = p0 + u.a
 		d.root.visible = false
 		_units.append(u)
+
+
+## Hücum eden yeniçerilerin hepsi aynı anda ateş eder: namlu alevi, duman, öldürme.
+func _musket_volley() -> void:
+	var world := get_tree().current_scene
+	AudioManager.play("musket_volley", 3.0, 0.03)
+	player.add_trauma(0.18)
+	var shooters := 0
+	for u in _units:
+		if u.done or not is_instance_valid(u.root) or not u.root.visible:
+			continue
+		var b: Humanoid = u.body
+		shooters += 1
+		if b.muzzle:
+			Effects.muzzle_smoke(world, b.muzzle.global_position, -u.root.global_transform.basis.z * 0.1 + Vector3(0, 0.05, 0), true)
+		b.kick = 1.0
+		var bb := b
+		get_tree().create_timer(0.35).timeout.connect(func():
+			if is_instance_valid(bb):
+				bb.reload_t = 0.0)
+	if shooters > 0:
+		Effects.flash_light(world, player.global_position + Vector3(0, 2, -6), Color(1, 0.7, 0.4), 7.0, 18.0, 0.15)
+	var targets := _ahead(70.0)
+	targets.shuffle()
+	var delay := 0.05
+	for e in targets.slice(0, mini(targets.size(), maxi(3, shooters))):
+		delay += 0.04
+		var en = e
+		get_tree().create_timer(delay).timeout.connect(func():
+			if is_instance_valid(en) and en.is_alive():
+				_kill(en, Vector3(0, 0, -1)))
 
 
 func era_gunpowder() -> bool:
@@ -135,6 +173,16 @@ func _process(delta: float) -> void:
 		if dir.length_squared() > 0.0001:
 			root.rotation.y = atan2(-dir.x, -dir.z)
 		var spd := 7.0 if u.horse else 4.5
+		if _musket:
+			# tüfekli yeniçeri: yürüyerek ilerler, ateş öncesi durup nişan alır
+			var next_fire: float = FIRE_TIMES[_fire_i] if _fire_i < FIRE_TIMES.size() else 99.0
+			var aiming := _t > next_fire - 0.7
+			u.body.aim = move_toward(u.body.aim, 1.0 if aiming else 0.0, delta * 3.0)
+			spd = 1.2 if aiming else 3.2
+			if u.body.reload_t >= 0.0:
+				u.body.reload_t += delta / 1.6
+				if u.body.reload_t >= 1.0:
+					u.body.reload_t = -1.0
 		if u.horse:
 			u.horse.set_run_speed(spd)
 			u.body.set_run_speed(0.0)
@@ -148,6 +196,9 @@ func _process(delta: float) -> void:
 					u.body.play_attack()
 				_kill(en, Vector3(dir.x, 0, dir.z) if dir.length() > 0.01 else Vector3.FORWARD)
 				AudioManager.play_at("sword_hit", world_pos, 0.0, 0.1)
+	if _musket and _fire_i < FIRE_TIMES.size() and _t >= FIRE_TIMES[_fire_i]:
+		_fire_i += 1
+		_musket_volley()
 	if _t > 1.0 and not _swept and _t > _duration * 0.7:
 		_swept = true
 		_sweep(RANGE, 12.0, 0.07)

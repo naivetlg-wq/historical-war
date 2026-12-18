@@ -425,6 +425,7 @@ const EN := {
 	"Sultanın ağır zırhlı muhafız süvarisi hücum eder.": "The sultan's heavily armored guard cavalry charges.",
 	"Osmanlı topçu bataryası art arda ateş eder (eski sürümdeki özel saldırı).": "The Ottoman artillery battery fires in rapid succession (the original special attack).",
 	"YENİÇERİ HÜCUMU": "JANISSARY CHARGE",
+	"YENİÇERİ TÜFEK HÜCUMU": "JANISSARY MUSKET ADVANCE",
 	"Yeniçeriler önce tüfek salvosu atar, sonra kılıçlarını çekip hücum eder.": "The Janissaries fire a musket volley, then draw their swords and charge.",
 	"PİYADE HÜCUMU": "INFANTRY CHARGE",
 	"Azap piyadesi kalabalık bir hücumla düşmanı ezer.": "The Azab infantry crushes the enemy with a massed charge.",
