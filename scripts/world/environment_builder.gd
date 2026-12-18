@@ -8,7 +8,7 @@ const HDRI_BY_BIOME := {
 	"Bozkır": "syferfontein_1d_clear_puresky", "Yayla": "kloofendal_48d_partly_cloudy_puresky",
 	"Irmak vadisi": "kloofendal_48d_partly_cloudy_puresky", "Kurak tepeler": "syferfontein_1d_clear_puresky",
 	"Çöl": "syferfontein_1d_clear_puresky", "Dağ geçidi": "kloofendal_overcast_puresky",
-	"Yeşil ova": "spruit_sunrise", "Sonbahar ovası": "kloofendal_overcast_puresky",
+	"Yeşil ova": "kloofendal_48d_partly_cloudy_puresky", "Sonbahar ovası": "kloofendal_overcast_puresky",
 }
 
 
@@ -72,6 +72,16 @@ static func build(parent: Node, era: Dictionary) -> DirectionalLight3D:
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 0.85
 
+	if hdri != "":
+		# Into the Dead tarzı: sıcak, tozlu gün batımı havası; yoğun sis ufku yutar
+		env.fog_light_color = Color(0.84, 0.56, 0.32).lerp(era.get("fog_color", Color(0.6, 0.5, 0.4)), 0.25)
+		env.fog_density = max(float(era.get("fog_density", 0.011)), 0.02)
+		env.fog_sky_affect = 0.72
+		env.fog_sun_scatter = 0.6
+		env.fog_aerial_perspective = 0.65
+		env.adjustment_contrast = 1.14
+		env.adjustment_saturation = 0.9
+		env.ambient_light_energy = 0.7
 	var we := WorldEnvironment.new()
 	we.environment = env
 	parent.add_child(we)
@@ -81,6 +91,9 @@ static func build(parent: Node, era: Dictionary) -> DirectionalLight3D:
 	sun.light_color = era.get("sun_color", Color(1.0, 0.66, 0.42))
 	sun.light_energy = float(era.get("sun_energy", 1.35))
 	var ang: Vector3 = era.get("sun_angle", Vector3(-14, -35, 0))
+	if hdri != "":
+		sun.light_color = Color(1.0, 0.64, 0.38).lerp(sun.light_color, 0.3)
+		ang.x = clamp(ang.x, -18.0, -10.0)        # alçak güneş: uzun gölgeler, kontra ışık
 	sun.rotation_degrees = ang
 	sun.shadow_enabled = bool(q.shadows)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

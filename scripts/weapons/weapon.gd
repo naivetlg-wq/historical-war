@@ -88,6 +88,23 @@ func setup(id: String, level: int, owner_player: Player) -> void:
 			else:
 				_base_pos = Vector3(0.16, -0.2, -0.27)
 				_base_rot = Vector3(deg_to_rad(0.8), deg_to_rad(1.2), deg_to_rad(-3.0))
+	if _model.name.begins_with("Real_"):
+		# Detaylı modeller: Into the Dead gibi alt-ortada, iki el görünür, büyük
+		match str(stats.model):
+			"musket":
+				_base_pos = Vector3(0.13, -0.12, -0.38)
+				_base_rot = Vector3(deg_to_rad(-3.0), deg_to_rad(2.0), deg_to_rad(-6.0))
+			"pistol":
+				_base_pos = Vector3(0.16, -0.1, -0.42)
+				_base_rot = Vector3(deg_to_rad(-4.0), deg_to_rad(2.0), deg_to_rad(-5.0))
+			_:
+				_base_pos = Vector3(0.22, -0.16, -0.5)
+				_base_rot = Vector3(deg_to_rad(15.0), deg_to_rad(25.0), deg_to_rad(45.0))
+		var tune := OS.get_environment("HW_VM")
+		if tune != "":
+			var v := tune.split(",")
+			_base_pos = Vector3(float(v[0]), float(v[1]), float(v[2]))
+			_base_rot = Vector3(deg_to_rad(float(v[3])), deg_to_rad(float(v[4])), deg_to_rad(float(v[5])))
 	position = _base_pos
 	rotation = _base_rot
 	_build_flash()

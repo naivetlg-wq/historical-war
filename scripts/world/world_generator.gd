@@ -90,7 +90,7 @@ func _make_materials() -> void:
 	_grass_mat = ShaderMaterial.new()
 	_grass_mat.shader = load("res://shaders/grass.gdshader")
 	_grass_mat.set_shader_parameter("base_color", gc * 0.55)
-	_grass_mat.set_shader_parameter("tip_color", gc.lerp(Color(0.62, 0.56, 0.32), 0.5))
+	_grass_mat.set_shader_parameter("tip_color", gc.lerp(Color(0.74, 0.62, 0.34), 0.6))
 	_grass_mesh = _build_grass_tuft()
 
 
@@ -125,9 +125,10 @@ func _build_grass_tuft() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	for i in 14:
-		var base := Vector3(rng.randf_range(-0.22, 0.22), 0, rng.randf_range(-0.22, 0.22))
-		var h := rng.randf_range(0.18, 0.45)
+	# Uzun, sık yabani ot (Into the Dead tarzı tarla görünümü)
+	for i in 22:
+		var base := Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+		var h := rng.randf_range(0.28, 0.85) * (1.25 if rng.randf() < 0.2 else 1.0)
 		var a := rng.randf() * TAU
 		var side := Vector3(cos(a), 0, sin(a)) * 0.035
 		var lean := Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15))

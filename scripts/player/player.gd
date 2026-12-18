@@ -367,7 +367,7 @@ func _build_ambient_particles() -> void:
 	qm.size = Vector2(0.05, 0.05)
 	qm.material = Effects.particle_material("spark")
 	embers.mesh = qm
-	embers.amount = int(40 * float(q.particles))
+	embers.amount = int(90 * float(q.particles))
 	embers.lifetime = 5.0
 	embers.local_coords = false
 	embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX

@@ -17,6 +17,9 @@ static func build(model: String, variant: int = 0) -> Dictionary:
 	var r := GameState.current_rank()
 	sleeve_color = r.get("sleeve", sleeve_color)
 	cuff_color = r.get("cuff", cuff_color)
+	var real := _build_real(model, variant)
+	if not real.is_empty():
+		return real
 	match model:
 		"pistol":
 			return _build_pistol(variant)
@@ -39,6 +42,59 @@ static func build(model: String, variant: int = 0) -> Dictionary:
 	var d := _build_musket(variant)
 	_add_ramrod(d)
 	return d
+
+
+## Detaylı (Blender'da üretilmiş) birinci şahıs modelleri: gerçek eller + kaftan kolu + PBR silah.
+## [dosya, prosedürel modelle aynı namlu ucu konumu]
+const REAL_VIEWMODELS := {
+	"sword": ["sword", Vector3.ZERO], "pala": ["pala", Vector3.ZERO],
+	"musket0": ["musket0", Vector3(0, 0.03, -0.94)], "musket1": ["musket1", Vector3(0, 0.03, -0.94)],
+	"musket2": ["musket2", Vector3(0, 0.03, -0.94)], "pistol": ["pistol", Vector3(0, 0.028, -0.34)],
+}
+static var _vm_cache := {}
+
+
+static func _build_real(model: String, variant: int) -> Dictionary:
+	if not bool(GameState.settings.get("real_viewmodels", true)):
+		return {}
+	var key := model
+	if model == "musket":
+		key = "musket%d" % clampi(variant, 0, 2)
+	if not REAL_VIEWMODELS.has(key):
+		return {}
+	var path := "res://assets/models/viewmodels/%s.gltf" % REAL_VIEWMODELS[key][0]
+	if not _vm_cache.has(path):
+		_vm_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps: PackedScene = _vm_cache[path]
+	if ps == null:
+		return {}
+	var root := Node3D.new()
+	root.name = "Real_" + key
+	var inst: Node3D = ps.instantiate()
+	root.add_child(inst)
+	var mz_src := inst.find_child("Muzzle", true, false) as Node3D
+	var tip: Vector3 = mz_src.position if mz_src else Vector3(0, 0.03, -1.0)
+	# Prosedürel modelle aynı ekran yerleşimi: namlu ucunu eski konumuna kaydır
+	var want: Vector3 = REAL_VIEWMODELS[key][1]
+	if want != Vector3.ZERO:
+		inst.position = Vector3(0, 0, want.z - tip.z)
+		tip.z = want.z
+	for g in inst.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var muzzle := Marker3D.new()
+	muzzle.name = "Muzzle"
+	muzzle.position = tip
+	root.add_child(muzzle)
+	var glow: Node3D = null
+	if model == "musket" and variant == 0:
+		# fitilin yanan ucu
+		var gm := MeshInstance3D.new()
+		gm.mesh = MeshMerger.sphere(0.006, 6, 4)
+		gm.material_override = Mats.emissive(Color(1.0, 0.45, 0.12), 4.0)
+		gm.position = Vector3(0.03, 0.055, -0.055 + inst.position.z)
+		root.add_child(gm)
+		glow = gm
+	return {"root": root, "muzzle": muzzle, "match_glow": glow}
 
 
 static func _mats() -> Dictionary:
