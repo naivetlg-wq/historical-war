@@ -667,7 +667,9 @@ func _rebuild_chapters() -> void:
 	_markers.clear()
 	var id := GameState.selected_era
 	if CampaignData.has_map(id):
-		_map_tex.texture = load(CampaignData.MAPS[id].image)
+		# seçili savaşın yılındaki devlet sınırlarıyla harita
+		var chp := "res://assets/ui/maps/ch_%s.jpg" % _sel_chapter
+		_map_tex.texture = load(chp) if ResourceLoader.exists(chp) else load(CampaignData.MAPS[id].image)
 	var chs := EraDatabase.chapters(id)
 	for i in chs.size():
 		var ch: Dictionary = chs[i]

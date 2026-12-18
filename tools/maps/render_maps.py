@@ -16,22 +16,18 @@ lakes = json.load(open(f"{RAW}/ne_50m_lakes.geojson"))
 
 # çağ: merkez boylam/enlem, yatay genişlik (derece), bölge yazıları (ad, boylam, enlem, boyut)
 MAPS = {
-    "turk_ancient": ((88.0, 40.5), 68.0, [("ORTA ASYA", 72, 45.5, 44), ("ÇİN", 108, 33.5, 52), ("İRAN", 59, 31.0, 36),
-                                           ("MOĞOLİSTAN", 102, 47.5, 34), ("TÜRKİSTAN", 66, 41.0, 26), ("TİBET", 88, 32.0, 30),
-                                           ("ÖTÜKEN", 100, 49.6, 20)]),
-    "turk_medieval": ((45.5, 38.5), 44.0, [("ANADOLU", 33.5, 39.4, 40), ("BİZANS", 27.5, 41.8, 24), ("HORASAN", 59.5, 36.0, 32),
-                                            ("İRAN", 52, 33.0, 40), ("KAFKASYA", 44.5, 42.4, 24), ("SURİYE", 38, 34.8, 24),
-                                            ("HAZAR DENİZİ", 51, 41.5, 20)]),
-    "ottoman": ((31.0, 42.0), 40.0, [("MACARİSTAN", 19.5, 47.2, 30), ("BALKANLAR", 23.0, 42.6, 28), ("ANADOLU", 33.5, 39.2, 40),
-                                      ("İRAN", 47.5, 35.0, 32), ("KARADENİZ", 34.5, 43.4, 26), ("AKDENİZ", 26.5, 34.6, 26),
-                                      ("İSTANBUL", 29.0, 41.25, 18)]),
-    "fr_ancient": ((3.0, 46.6), 19.0, [("GALYA", 2.0, 47.0, 54), ("ROMA (İTALYA)", 10.5, 44.3, 24), ("GERMANYA", 9.5, 50.5, 28),
-                                        ("HİSPANYA", -3.5, 42.0, 24), ("BRİTANYA", -2.0, 51.6, 22)]),
-    "fr_medieval": ((3.0, 47.0), 19.0, [("FRANSA KRALLIĞI", 2.4, 46.4, 40), ("KUTSAL ROMA", 9.5, 50.0, 26), ("İNGİLTERE", -1.5, 52.0, 24),
-                                         ("ENDÜLÜS", -4.5, 40.9, 22), ("PARİS", 2.35, 48.65, 18)]),
-    "fr_modern": ((7.0, 48.5), 27.0, [("FRANSA", 2.4, 46.6, 44), ("AVUSTURYA", 14.8, 47.6, 28), ("İSPANYOL HOLLANDASI", 4.3, 51.3, 18),
-                                       ("PRUSYA", 13.5, 52.6, 24), ("İSVİÇRE", 8.2, 46.85, 16), ("PARİS", 2.35, 48.65, 18)]),
+    "turk_ancient": ((88.0, 40.5), 68.0, []),
+    "turk_medieval": ((45.5, 38.5), 44.0, [("KARADENİZ", 34.5, 43.0, 22), ("AKDENİZ", 30.5, 34.2, 22), ("HAZAR DENİZİ", 50.8, 41.7, 16)]),
+    "ottoman": ((31.0, 42.0), 40.0, [("KARADENİZ", 34.5, 43.4, 22), ("AKDENİZ", 26.5, 34.6, 22)]),
+    "fr_ancient": ((3.0, 46.6), 19.0, [("AKDENİZ", 5.5, 43.2, 18), ("ATLAS OKYANUSU", -4.5, 46.0, 18)]),
+    "fr_medieval": ((3.0, 47.0), 19.0, [("AKDENİZ", 5.5, 43.4, 18), ("ATLAS OKYANUSU", -4.5, 46.0, 18)]),
+    "fr_modern": ((7.0, 48.5), 27.0, [("KUZEY DENİZİ", 3.8, 53.0, 18), ("ATLAS OKYANUSU", -4.5, 46.0, 18)]),
 }
+ERA_OF = {"baideng": "turk_ancient", "herat": "turk_ancient", "talas": "turk_ancient",
+          "dandanakan": "turk_medieval", "malazgirt": "turk_medieval", "miryokefalon": "turk_medieval",
+          "mohac": "ottoman", "nigbolu": "ottoman", "caldiran": "ottoman",
+          "gergovia": "fr_ancient", "alesia_g": "fr_ancient", "poitiers": "fr_medieval", "bouvines": "fr_medieval", "orleans": "fr_medieval",
+          "rocroi": "fr_modern", "fontenoy": "fr_modern", "austerlitz": "fr_modern"}
 
 
 def extents(center, span_lon):
@@ -176,8 +172,7 @@ def render(era, center, span, labels):
             c.move_to(cx, y + size * 0.35)
             c.text_path(ch)
             cx += w_ + spacing
-        c.set_source_rgba(0.95, 0.88, 0.7, 0.45); c.set_line_width(4.0); c.stroke_preserve()
-        c.set_source_rgba(0.22, 0.13, 0.06, 0.88); c.fill()
+        c.set_source_rgba(0.75, 0.82, 0.8, 0.55); c.fill()
     # 7) pusula gülü (sağ alt)
     cx, cy, R = W - 150, H - 160, 80
     c.save(); c.translate(cx, cy)
@@ -202,7 +197,57 @@ def render(era, center, span, labels):
     stains = 1.0 - 0.10 * np.clip(noise(31, 128) - 0.55, 0, 1) * 2
     out = np.clip(out.astype(np.float32) * (vig * stains)[..., None], 0, 255).astype(np.uint8)
     cv2.imwrite(f"{OUT}/{era}.jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 88])
+    BASES[era] = (out, ex)
     return {"lon0": ex[0], "lon1": ex[1], "lat0": ex[2], "lat1": ex[3]}
+
+
+BASES = {}
+from states import CH, C
+
+
+def land_path(c, ex):
+    for f in land["features"]:
+        for r in rings(f["geometry"]):
+            if bbox_hit(r, ex):
+                path(c, r, ex, True)
+
+
+def chapter_map(ch_id):
+    era = ERA_OF[ch_id]
+    base, ex = BASES[era]
+    argb = np.dstack([base[..., 0], base[..., 1], base[..., 2], np.full(base.shape[:2], 255, np.uint8)]).copy()
+    buf = bytearray(argb.tobytes())
+    surf = cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, W, H, W * 4)
+    c = cairo.Context(surf); c.set_antialias(cairo.ANTIALIAS_BEST)
+    c.save()
+    land_path(c, ex); c.set_fill_rule(cairo.FILL_RULE_WINDING); c.clip()
+    for name, key, poly, lab in CH[ch_id]:
+        col = C[key]
+        path(c, poly, ex, True)
+        c.set_source_rgba(*col, 0.36); c.fill_preserve()
+        c.set_source_rgba(col[0] * 0.55, col[1] * 0.55, col[2] * 0.55, 0.9); c.set_line_width(3.0)
+        c.set_dash([10.0, 6.0]); c.stroke()
+    c.restore()
+    c.set_dash([])
+    c.select_font_face("Cinzel", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    for name, key, poly, lab in CH[ch_id]:
+        if lab is None:
+            continue
+        x, y = proj(lab[0], lab[1], ex)
+        size = 38 if len(name) < 14 else 31
+        c.set_font_size(size)
+        spacing = size * 0.12
+        widths = [c.text_extents(ch)[4] for ch in name]
+        total = sum(widths) + spacing * (len(name) - 1)
+        cx = x - total / 2
+        for chh, w_ in zip(name, widths):
+            c.move_to(cx, y + size * 0.35); c.text_path(chh); cx += w_ + spacing
+        col = C[key]
+        c.set_source_rgba(0.96, 0.9, 0.74, 0.7); c.set_line_width(4.0); c.stroke_preserve()
+        c.set_source_rgba(col[0] * 0.45, col[1] * 0.45, col[2] * 0.45, 0.95); c.fill()
+    surf.flush()
+    out = np.frombuffer(surf.get_data(), np.uint8).reshape(H, W, 4)[..., :3].copy()
+    cv2.imwrite(f"{OUT}/ch_{ch_id}.jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 86])
 
 
 meta = {}
@@ -210,3 +255,6 @@ for era, (center, span, labels) in MAPS.items():
     meta[era] = render(era, center, span, labels)
     print(era, meta[era])
 json.dump(meta, open(f"{OUT}/maps.json", "w"), indent=1)
+for ch_id in ERA_OF:
+    chapter_map(ch_id)
+    print("ch", ch_id)
