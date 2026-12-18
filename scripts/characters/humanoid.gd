@@ -63,6 +63,8 @@ static var _body_cache: Dictionary = {}
 const REAL_MODELS := {
 	"sipahi": "res://assets/models/soldiers/sipahi.glb",
 	"yeniceri": "res://assets/models/soldiers/yeniceri.glb",
+	"turk_ancient": "res://assets/models/soldiers/turk_ancient.glb",
+	"turk_medieval": "res://assets/models/soldiers/turk_medieval.glb",
 }
 static var _real_cache: Dictionary = {}
 var _real_root: Node3D
@@ -180,6 +182,16 @@ func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override
 	style = StyleDatabase.style(outfit) if StyleDatabase.has(outfit) else {}
 	_rng = rng
 	weapon_kind = "sword"
+	if not style.is_empty():
+		var ws: Array = style.get("weapons", ["sword"])
+		weapon_kind = ws[rng.randi() % ws.size()]
+		var shield_kind: String = style.get("shield", "none")
+		if shield_kind != "none":
+			var main_c: Color = _pick(style.get("main"), Color(0.5, 0.1, 0.08))
+			var acc_c: Color = _pick(style.get("accent"), Color(0.7, 0.55, 0.3))
+			var sc: Color = style.get("shield_color", acc_c.lerp(main_c, 0.4))
+			var sm := _shield_mesh(shield_kind, sc, style.get("armor", Color(0.5, 0.5, 0.52)))
+			_attach(sm, "forearm_l")
 	set_weapon(weapon_override if weapon_override != "" else weapon_kind)
 	var s := rng.randf_range(0.97, 1.03)
 	scale = Vector3(s, s, s)

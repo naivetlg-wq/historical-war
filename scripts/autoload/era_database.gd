@@ -53,7 +53,7 @@ const ERAS := {
 	"ottoman": {
 		"name": "Osmanlılar", "civ": "turks", "age": 2,
 		"subtitle": "Yeniçeri Ocağı – 16. yüzyıl meydan muharebesi",
-		"implemented": true, "gunpowder": true, "voice": "ottoman", "music": "war_drums",
+		"implemented": true, "gunpowder": true, "voice": "ottoman", "music": "music_turk_modern",
 		"unlock_distance": 0,
 		"player_side": "Yeniçeri",
 		"enemy_faction": "Avrupa paralı askerleri (Landsknecht tarzı)",

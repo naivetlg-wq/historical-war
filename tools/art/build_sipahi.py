@@ -9,8 +9,13 @@ import mh_body
 TEX = "/home/claude/hwart/tex"
 VARIANT = os.environ.get("HW_VARIANT", "sipahi")
 OUT = "/home/claude/hwart/out/%s.glb" % VARIANT
-KAFTAN = {"sipahi": "kaftan", "yeniceri": "kaftan_blue", "corbaci": "kaftan_green"}.get(VARIANT, "kaftan")
-ARMORED = VARIANT == "sipahi"
+KAFTAN = {"sipahi": "kaftan", "yeniceri": "kaftan_blue", "corbaci": "kaftan_green",
+          "turk_ancient": "kaftan_brown", "turk_medieval": "kaftan_teal"}.get(VARIANT, "kaftan")
+ARMORED = VARIANT in ("sipahi", "turk_ancient", "turk_medieval")
+HAS_MAIL = VARIANT in ("sipahi", "turk_medieval")
+HAS_PLATES = VARIANT == "sipahi"
+HAS_LAMELLAR = VARIANT == "turk_ancient"
+HELMET = {"sipahi": "chichak", "turk_ancient": "conical", "turk_medieval": "turban"}.get(VARIANT, "bork")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 B = mh_body.straighten(mh_body.build(muscle=0.7, weight=0.55))
 V, VT, FACES, PIV, W = B["v"], B["vt"], B["faces"], B["piv"], B["W"]
@@ -250,18 +255,24 @@ def is_arm_kaftan(f):
 
 shell("Kaftan", lambda f: (is_torso(f) or is_arm_kaftan(f)) and fverts(f)[:, 1].max() < NECK_Y - 0.01, 0.008 if ARMORED else 0.016, mat(KAFTAN + "_body" if KAFTAN != "kaftan" else "kaftan_body"), smooth=None if ARMORED else (12, lambda p: 1.0))
 shell("Salvar", lambda f: fbones(f) <= {"leg_r", "leg_l", "shin_r", "shin_l", "hips"} and 0.45 < fverts(f)[:, 1].mean() < 1.0, 0.012, mat("salvar"))
-ARMORED and shell("Mail", lambda f: fverts(f)[:, 1].min() > 0.92 and fverts(f)[:, 1].max() < NECK_Y - 0.015
+HAS_MAIL and shell("Mail", lambda f: fverts(f)[:, 1].min() > 0.92 and fverts(f)[:, 1].max() < NECK_Y - 0.015
       and fbones(f) <= {"hips", "spine", "chest", "arm_r", "arm_l", "head"} and fverts(f)[:, 1].min() > PIV["forearm_r"][1] - 0.02, 0.03, mat("mail"), su=2, sv=2, smooth=(30, lambda p: 1.0))
-ARMORED and shell("Plates", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.40 and fverts(f)[:, 2].mean() < -0.06
+HAS_PLATES and shell("Plates", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.40 and fverts(f)[:, 2].mean() < -0.06
       and abs(fverts(f)[:, 0].mean()) < 0.15 and fbones(f) <= {"hips", "spine", "chest"}, 0.045, mat("plates"), su=2, sv=2.5, smooth=(40, lambda p: 1.0))
-ARMORED and shell("Plates_back", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.36 and fverts(f)[:, 2].mean() > 0.06
+HAS_PLATES and shell("Plates_back", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.36 and fverts(f)[:, 2].mean() > 0.06
       and abs(fverts(f)[:, 0].mean()) < 0.13 and fbones(f) <= {"hips", "spine", "chest"}, 0.045, mat("plates"), su=2, sv=2.5, smooth=(40, lambda p: 1.0))
-ARMORED and shell("Vambrace", lambda f: fbones(f) <= {"forearm_r", "forearm_l"} and fverts(f)[:, 1].min() > WRIST_Y + 0.025
+(HAS_MAIL or HAS_LAMELLAR) and shell("Vambrace", lambda f: fbones(f) <= {"forearm_r", "forearm_l"} and fverts(f)[:, 1].min() > WRIST_Y + 0.025
       and fverts(f)[:, 1].max() < PIV["forearm_r"][1] - 0.035, 0.017, mat("steel"), su=2, sv=4)
 shell("Boots", lambda f: fbones(f) <= {"shin_r", "shin_l"} and fverts(f)[:, 1].max() < KNEE_Y + 0.02, 0.018, mat("leather"),
       su=2, sv=3, extra=lambda p, o: o + 0.012 * float(np.clip((0.16 - p[1]) / 0.08, 0, 1)), smooth=(90, lambda p: float(np.clip((0.22 - p[1]) / 0.1, 0, 1))))
 shell("Sash", lambda f: 0.93 < fverts(f)[:, 1].mean() < 1.03 and fbones(f) <= {"hips", "spine", "leg_r", "leg_l", "chest"}
       and fverts(f)[:, 1].min() > 0.92, 0.042, mat("sash"), su=4, sv=6)
+
+if HAS_LAMELLAR:
+    shell("Lamellar", lambda f: fverts(f)[:, 1].min() > 0.9 and fverts(f)[:, 1].max() < NECK_Y - 0.03
+          and fbones(f) <= {"hips", "spine", "chest", "head"}, 0.034, mat("lamellar"), su=3, sv=3, smooth=(30, lambda p: 1.0))
+    shell("Pauldrons", lambda f: fbones(f) <= {"arm_r", "arm_l", "chest"} and fverts(f)[:, 1].min() > PIV["arm_r"][1] - 0.17
+          and abs(fverts(f)[:, 0].mean()) > 0.15 and fverts(f)[:, 1].max() < NECK_Y - 0.03, 0.03, mat("lamellar"), su=3, sv=3, smooth=(20, lambda p: 1.0))
 
 # ------------------------------------------------------------------ etek (kaftan eteği, önü açık)
 def section_radius(y):
@@ -345,7 +356,19 @@ if ARMORED:
         t = k / 10
         bowl.append((1.0 * math.cos(t * math.pi / 2) ** 0.75 * (1 - 0.1 * t), rim + 0.012 + 0.10 * math.sin(t * math.pi / 2) ** 1.1))
     bowl += [(0.09, rim + 0.118), (0.05, rim + 0.13), (0.02, rim + 0.20), (0.0, rim + 0.21)]
-    lathe("Helmet", bowl, 64, mat("steel"), flute=0.035)
+    if HELMET == "conical":
+        bowl = [(1.0, rim - 0.006), (1.03, rim), (1.0, rim + 0.012)]
+        for k in range(1, 10):
+            t = k / 9
+            bowl.append((1.0 - 0.92 * t ** 1.15, rim + 0.012 + 0.17 * t))
+        bowl += [(0.03, rim + 0.19), (0.0, rim + 0.215)]
+    lathe("Helmet", bowl, 64, mat("steel"), flute=0.035 if HELMET == "chichak" else 0.0)
+    if HELMET == "turban":
+        tb = []
+        for k in range(9):
+            a_ = k / 8 * math.pi
+            tb.append((1.08 + 0.07 * math.sin(a_), rim + 0.005 + 0.05 * (1 - math.cos(a_)) / 2 + 0.0))
+        lathe("Turban", tb, 48, mat("turban"))
     # yanak siperleri
     cheek = [(1.03, rim), (1.02, rim - 0.04), (0.98, rim - 0.08), (0.92, rim - 0.105)]
     lathe("Cheeks", cheek, 64, mat("steel", double=True),

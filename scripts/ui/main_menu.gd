@@ -45,7 +45,7 @@ func _ready() -> void:
 	_select_era(GameState.selected_era if not EraDatabase.get_era(GameState.selected_era).is_empty() else "ottoman", false)
 	_refresh()
 	GameState.coins_changed.connect(func(_c): _refresh())
-	AudioManager.play_music("war_drums", -10.0)
+	AudioManager.play_music("music_menu", -10.0)
 	AudioManager.play_ambience("ambience_battle", -14.0)
 
 
@@ -482,7 +482,7 @@ func _slider_row(title: String, key: String, mn: float, mx: float) -> HBoxContai
 	s.custom_minimum_size = Vector2(300, 44)
 	s.value_changed.connect(func(v): GameState.set_setting(key, v))
 	if key == "music_volume":
-		s.drag_ended.connect(func(_c): AudioManager.play_music("war_drums", -10.0))
+		s.drag_ended.connect(func(_c): AudioManager.play_music("music_menu", -10.0))
 	row.add_child(s)
 	return row
 

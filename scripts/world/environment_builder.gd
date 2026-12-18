@@ -4,6 +4,22 @@ extends RefCounted
 ## Dönemin "era" verisindeki renklere göre sinematik bir atmosfer kurar.
 
 
+const HDRI_BY_BIOME := {
+	"Bozkır": "syferfontein_1d_clear_puresky", "Yayla": "kloofendal_48d_partly_cloudy_puresky",
+	"Irmak vadisi": "kloofendal_48d_partly_cloudy_puresky", "Kurak tepeler": "syferfontein_1d_clear_puresky",
+	"Çöl": "syferfontein_1d_clear_puresky", "Dağ geçidi": "kloofendal_overcast_puresky",
+	"Yeşil ova": "spruit_sunrise", "Sonbahar ovası": "kloofendal_overcast_puresky",
+}
+
+
+static func _hdri_for(era: Dictionary) -> String:
+	if str(era.get("civ", "turks")) != "turks" or not bool(GameState.settings.get("photo_sky", true)):
+		return ""
+	var b: Dictionary = era.get("biome_data", {})
+	var id: String = HDRI_BY_BIOME.get(str(b.get("name", "")), "kloofendal_48d_partly_cloudy_puresky")
+	return "res://assets/textures/sky/%s_1k.hdr" % id
+
+
 static func build(parent: Node, era: Dictionary) -> DirectionalLight3D:
 	var q := GameState.quality_profile()
 
@@ -17,6 +33,13 @@ static func build(parent: Node, era: Dictionary) -> DirectionalLight3D:
 	sky_mat.sun_curve = 0.1
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	# Türk haritaları: gerçek gökyüzü fotoğrafı (Poly Haven HDRI, CC0)
+	var hdri := _hdri_for(era)
+	if hdri != "" and ResourceLoader.exists(hdri):
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = load(hdri)
+		pano.energy_multiplier = float(era.get("sky_energy", 0.55))
+		sky.sky_material = pano
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 
 	var env := Environment.new()

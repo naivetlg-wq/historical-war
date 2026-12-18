@@ -85,12 +85,39 @@ func _make_materials() -> void:
 	_ground_mat.set_shader_parameter("mud_color", dc * 0.55)
 	_ground_mat.set_shader_parameter("noise_tex", nt)
 	_ground_mat.set_shader_parameter("detail_normal", nrm)
+	_apply_photo_ground()
 
 	_grass_mat = ShaderMaterial.new()
 	_grass_mat.shader = load("res://shaders/grass.gdshader")
 	_grass_mat.set_shader_parameter("base_color", gc * 0.55)
 	_grass_mat.set_shader_parameter("tip_color", gc.lerp(Color(0.62, 0.56, 0.32), 0.5))
 	_grass_mesh = _build_grass_tuft()
+
+
+## Haritaya göre gerçek fotoğraf zemin dokuları (Poly Haven, CC0): [kenar, yol]
+const PHOTO_GROUND := {
+	"Yeşil ova": ["leafy_grass", "muddy_tracks"], "Sonbahar ovası": ["forest_ground_04", "brown_mud_leaves_01"],
+	"Tarlalar": ["sparse_grass", "muddy_tracks"], "Sık orman": ["forest_ground_04", "brown_mud_leaves_01"],
+	"Bozkır": ["sparse_grass", "stony_dirt_path"], "Yayla": ["aerial_grass_rock", "rocky_terrain_02"],
+	"Irmak vadisi": ["leafy_grass", "muddy_tracks"], "Kurak tepeler": ["dry_ground_rocks", "gravel_road"],
+	"Çöl": ["aerial_sand", "red_sand"], "Kızıl kayalıklar": ["red_sand", "dry_ground_rocks"],
+	"Dağ geçidi": ["rocks_ground_02", "rocky_terrain_02"], "Sahil": ["aerial_sand", "gravel_road"],
+	"Karlı ova": ["snow_02", "muddy_tracks"],
+}
+
+
+func _apply_photo_ground() -> void:
+	if not bool(GameState.settings.get("photo_ground", true)):
+		return
+	var pair: Array = PHOTO_GROUND.get(str(biome.get("name", "")), ["sparse_grass", "muddy_tracks"])
+	var base := "res://assets/textures/ground/"
+	for slot in [["side", pair[0]], ["road", pair[1]]]:
+		for k in [["albedo", "diff"], ["normal", "nor"], ["arm", "arm"]]:
+			var path: String = base + slot[1] + "_" + k[1] + ".jpg"
+			if not ResourceLoader.exists(path):
+				return
+			_ground_mat.set_shader_parameter(slot[0] + "_" + k[0], load(path))
+	_ground_mat.set_shader_parameter("use_photo", true)
 
 
 func _build_grass_tuft() -> ArrayMesh:
@@ -260,7 +287,44 @@ func _build_grass(chunk: Node3D, z0: float, rng: RandomNumberGenerator) -> void:
 	chunk.add_child(mmi)
 
 
+## Gerçek (fotogerçekçi, Poly Haven CC0) modeller: tür -> [glb, ölçek]
+const REAL_PROPS := {
+	"rock_a": [["namaqualand_boulder_02", 1.0], ["rock_07", 2.2]],
+	"rock_b": [["rock_moss_set_01", 1.6], ["rock_07", 1.6]],
+	"barrel": [["wooden_barrels_01", 1.0]],
+	"crates": [["wooden_crate_01", 1.4]],
+	"cannon": [["cannon_01", 1.1]],
+	"logs": [["dead_tree_trunk", 0.9], ["dead_tree_trunk_02", 0.9]],
+	"bush": [["shrub_01", 1.3], ["shrub_02", 1.4], ["shrub_04", 1.4]],
+}
+static var _prop_scenes: Dictionary = {}
+
+
+func _real_prop(kind: String) -> Array:
+	if not REAL_PROPS.has(kind) or not bool(GameState.settings.get("photo_props", true)):
+		return []
+	var opts: Array = REAL_PROPS[kind]
+	var pick: Array = opts[randi() % opts.size()]
+	var path := "res://assets/models/props/%s.glb" % pick[0]
+	if not _prop_scenes.has(path):
+		_prop_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+	if _prop_scenes[path] == null:
+		return []
+	return [_prop_scenes[path], float(pick[1])]
+
+
 func _place(chunk: Node3D, kind: String, x: float, z: float, rot_y: float, s: float = 1.0, shadow: bool = true) -> MeshInstance3D:
+	var rp := _real_prop(kind)
+	if not rp.is_empty():
+		var n3: Node3D = rp[0].instantiate()
+		n3.position = Vector3(x, height_at(x, z) - 0.03, z)
+		n3.rotation.y = rot_y
+		n3.scale = Vector3.ONE * s * float(rp[1])
+		for c in n3.find_children("*", "GeometryInstance3D", true, false):
+			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(c as GeometryInstance3D).visibility_range_end = 120.0
+		chunk.add_child(n3)
+		return null
 	var mi := MeshInstance3D.new()
 	mi.mesh = PropLibrary.get_mesh(kind)
 	mi.position = Vector3(x, height_at(x, z) - 0.05, z)
@@ -324,7 +388,11 @@ func _build_props(chunk: Node3D, z0: float, rng: RandomNumberGenerator) -> void:
 
 func _bonfire(chunk: Node3D, x: float, z: float) -> OmniLight3D:
 	var y := height_at(x, z)
-	_place(chunk, "logs", x, z, 0.0, 1.0, false)
+	var fl := MeshInstance3D.new()
+	fl.mesh = PropLibrary.get_mesh("logs")
+	fl.position = Vector3(x, y - 0.05, z)
+	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(fl)
 	var fire := CPUParticles3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.7, 0.9)
