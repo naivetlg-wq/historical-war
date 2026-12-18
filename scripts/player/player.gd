@@ -108,10 +108,10 @@ func set_camera_mode(tp: bool) -> void:
 	third_person = tp
 	if tp:
 		camera.reparent(_cam_rig, false)
-		# Omuz üstünden: asker ekranda büyük görünür, yol ve düşmanlar açık kalır
-		camera.position = Vector3(0.55, 3.05, 4.1) if mounted else Vector3(0.5, 2.25, 3.0)
-		camera.rotation = Vector3(deg_to_rad(-12.0 if mounted else -10.0), deg_to_rad(4.0), 0)
-		camera.fov = 70.0
+		# Arkadan ve biraz yukarıdan: askerin tamamı (bacaklar, silah, zırh) ve önündeki savaş alanı görünür
+		camera.position = Vector3(0.25, 3.35, 4.9) if mounted else Vector3(0.2, 2.35, 3.7)
+		camera.rotation = Vector3(deg_to_rad(-15.0 if mounted else -14.0), deg_to_rad(2.0), 0)
+		camera.fov = 62.0
 	else:
 		camera.reparent(head, false)
 		camera.position = Vector3.ZERO

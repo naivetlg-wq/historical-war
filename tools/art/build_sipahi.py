@@ -321,8 +321,11 @@ def lathe(name, profile, seg, material, keep=None, flute=0.0, uv_scale=(2, 1), w
             if keep and not keep(i, a):
                 continue
             i0 = i * (seg + 1) + s_
-            faces.append([i0, i0 + seg + 1, i0 + seg + 2, i0 + 1])
-            for (ii, ss) in ((i, s_), (i + 1, s_), (i + 1, s_ + 1), (i, s_ + 1)):
+            quad = [(i, s_), (i + 1, s_), (i + 1, s_ + 1), (i, s_ + 1)]
+            if profile[-1][1] < profile[0][1]:          # aşağı inen profil: yüzü dışa çevir
+                quad = quad[::-1]
+            faces.append([ii * (seg + 1) + ss for ii, ss in quad])
+            for (ii, ss) in quad:
                 uvs.append((ss / seg * uv_scale[0], ii / (len(profile) - 1) * uv_scale[1]))
     w = np.zeros((len(verts), len(BONES)))
     if weights is None:
