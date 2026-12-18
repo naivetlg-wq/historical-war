@@ -1,6 +1,6 @@
 extends Node3D
 var p: Player
-var fr := [0.0, 0.15, 0.3, 0.42, 0.5, 0.7]
+var fr := [0.15, 0.35, 0.42, 0.48, 0.56, 0.75]
 var i := -20
 var dir := 1.0
 func _ready() -> void:

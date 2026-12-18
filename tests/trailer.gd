@@ -56,9 +56,9 @@ func _ready() -> void:
 	em.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; em.albedo_texture = Effects.soft_texture()
 	em.emission_enabled = true; em.emission = Color(1.0, 0.5, 0.15); em.emission_energy_multiplier = 2.0
 	qm.material = em; p.mesh = qm
-	var bg := MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(14, 8); bg.mesh = bq
+	var bg := MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(9, 6); bg.mesh = bq
 	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.albedo_texture = Effects.soft_texture(); bm.albedo_color = Color(0.32, 0.12, 0.04)
+	bm.albedo_texture = Effects.soft_texture(); bm.albedo_color = Color(0.2, 0.075, 0.025)
 	bg.material_override = bm; bg.position = Vector3(0, -0.3, -4.0); add_child(bg)
 	cam = Camera3D.new(); add_child(cam); cam.fov = 34.0; cam.make_current()
 	pivot = Node3D.new(); add_child(pivot)

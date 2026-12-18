@@ -531,7 +531,7 @@ func _apply_shoulder_swing(st: float) -> void:
 	var move := Vector3(-0.9, -0.3, 0.0) if d > 0 else Vector3(0.9, -0.22, 0.0)
 	var axis := arm.cross(move.normalized()).normalized()
 	var R := Basis(axis, ang)
-	position = shoulder + R * (position - shoulder)
+	position = shoulder + R * (position - shoulder) + Vector3(0.0, -0.04, -0.28) * sin(st * PI)
 	var b := Basis.from_euler(rotation)
 	b = Basis(axis, ang * 1.35) * b
 	rotation = b.get_euler()
