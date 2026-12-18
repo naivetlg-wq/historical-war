@@ -129,6 +129,12 @@ func _ready() -> void:
 
 	AudioManager.play_ambience("ambience_battle", -5.0)
 	var music := str(era.get("music", "war_drums"))
+	# aynı döneme ait birden çok parça varsa (music_x, music_x_2, music_x_3...) rastgele biri çalar
+	var pool: Array = [music]
+	for k in range(2, 6):
+		if AudioManager.has_sound("%s_%d" % [music, k]):
+			pool.append("%s_%d" % [music, k])
+	music = pool[randi() % pool.size()]
 	if not AudioManager.has_sound(music):
 		music = "war_drums"
 	AudioManager.play_music(music, -13.0 if music == "war_drums" else -9.0)

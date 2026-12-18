@@ -66,11 +66,24 @@ static var _body_cache: Dictionary = {}
 const REAL_ALIAS := {
 	"corbaci": "yeniceri", "aga": "sipahi",
 	"light": "landsknecht", "veteran": "landsknecht", "armored": "landsknecht", "officer": "landsknecht",
-	"tercio": "landsknecht", "de_medieval": "landsknecht", "crusader": "landsknecht", "fr_medieval": "landsknecht",
-	"en_medieval": "landsknecht", "norman": "landsknecht", "austrian": "landsknecht", "polish": "landsknecht",
+	"tercio": "landsknecht", "de_medieval": "fr_knight", "crusader": "fr_knight",
+	"en_medieval": "fr_knight", "norman": "fr_knight", "austrian": "fr_line", "polish": "landsknecht", "en_modern": "fr_line",
 	"portuguese": "landsknecht", "renaissance_fr": "landsknecht", "swedish": "landsknecht",
 	"sasanian": "turk_medieval", "ghaznavid": "turk_medieval", "safavid": "turk_medieval", "umayyad": "turk_medieval",
 	"magyar": "turk_ancient", "chinese": "turk_ancient", "chinese_tang": "turk_ancient", "byzantine": "turk_ancient",
+	# Fransızlar ve rakipleri
+	"fr_ancient": "gaul", "fr_medieval": "fr_knight", "fr_modern": "fr_line",
+	"french_med": "fr_knight", "french_line": "fr_line",
+	"roman": "roman",
+}
+## Aynı modeli farklı orduya giydirmek için kumaş dokusu değişimi (malzeme adı -> doku)
+const REAL_SWAP := {
+	"en_modern": {"kaftan_blue_body": "kaftan_body", "kaftan_blue": "kaftan"},
+	"austrian": {"kaftan_blue_body": "felt_white", "kaftan_blue": "felt_white"},
+	"en_medieval": {"surcoat_fr": "kaftan_body"},
+	"de_medieval": {"surcoat_fr": "sash"},
+	"crusader": {"surcoat_fr": "felt_white"},
+	"norman": {"surcoat_fr": "kaftan_green_body"},
 }
 const REAL_MODELS := {
 	"sipahi": "res://assets/models/soldiers/sipahi.gltf",
@@ -78,6 +91,10 @@ const REAL_MODELS := {
 	"turk_ancient": "res://assets/models/soldiers/turk_ancient.gltf",
 	"turk_medieval": "res://assets/models/soldiers/turk_medieval.gltf",
 	"landsknecht": "res://assets/models/soldiers/landsknecht.gltf",
+	"gaul": "res://assets/models/soldiers/gaul.gltf",
+	"fr_knight": "res://assets/models/soldiers/fr_knight.gltf",
+	"fr_line": "res://assets/models/soldiers/fr_line.gltf",
+	"roman": "res://assets/models/soldiers/roman.gltf",
 }
 static var _real_cache: Dictionary = {}
 var _real_root: Node3D
@@ -86,10 +103,22 @@ var _real_map: Array = []        # [kemik_idx, düğüm, H_parent^-1 (Basis), H_
 var _real_frame: Transform3D
 var _grip := Vector3.ZERO      # gerçekçi modelde silah yumruğun içinden ileri çıkar
 static var _weapon_cache: Dictionary = {}
+var _blade_style := "turk"
+const _TURKIC := ["sipahi", "yeniceri", "corbaci", "aga", "turk_ancient", "turk_medieval", "sasanian", "ghaznavid", "safavid", "umayyad"]
+
+
+static func _style_for(outfit: String) -> String:
+	var k := outfit.split(":")[0]
+	if k in _TURKIC:
+		return "turk"
+	if k in ["gaul", "fr_ancient", "magyar"]:
+		return "gaul"
+	return "euro"
 
 
 # ================================================================= KURULUM
 func build(outfit: String, rng: RandomNumberGenerator, weapon_override: String = "") -> void:
+	_blade_style = _style_for(outfit)
 	outfit_name = outfit
 	_phase = rng.randf() * TAU
 	_make_bones()
@@ -169,6 +198,9 @@ func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override
 		return false
 	_real_root = ps.instantiate()
 	add_child(_real_root)
+	var swap: Dictionary = REAL_SWAP.get(outfit.split(":")[0], {})
+	if not swap.is_empty():
+		_apply_swap(_real_root, swap)
 	_real_skel = _find_skeleton(_real_root)
 	if _real_skel == null:
 		_real_root.queue_free()
@@ -216,6 +248,26 @@ func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override
 	var s := rng.randf_range(0.97, 1.03)
 	scale = Vector3(s, s, s)
 	return true
+
+
+static var _swap_cache: Dictionary = {}
+
+
+static func _apply_swap(root: Node, swap: Dictionary) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null or not swap.has(src.resource_name):
+				continue
+			var key := "%s>%s" % [src.resource_name, swap[src.resource_name]]
+			if not _swap_cache.has(key):
+				var d := src.duplicate() as BaseMaterial3D
+				var tp := "res://assets/models/soldiers/tex/%s_albedo.jpg" % swap[src.resource_name]
+				if ResourceLoader.exists(tp):
+					d.albedo_texture = load(tp)
+				_swap_cache[key] = d
+			m.set_surface_override_material(i, _swap_cache[key])
 
 
 func _rel_xform(n: Node3D) -> Transform3D:
@@ -1000,10 +1052,15 @@ static func kind_for_model(model: String) -> String:
 const DETAILED_BLADES := {"sword": ["sword", Vector3(0.045, 0.875, 0)], "saber": ["pala", Vector3(0.053, 0.795, 0)]}
 
 
-static func _detailed_blade(kind: String) -> Array:
+static func _detailed_blade(kind: String, style: String = "turk") -> Array:
 	if not DETAILED_BLADES.has(kind):
 		return []
 	var name: String = DETAILED_BLADES[kind][0]
+	var tip: Vector3 = DETAILED_BLADES[kind][1]
+	if kind == "sword" and style == "gaul":
+		name = "gaul_sword"; tip = Vector3(0, 0.795, 0)
+	elif kind == "sword" and style == "euro":
+		name = "knight_sword"; tip = Vector3(0, 0.875, 0)
 	var path := "res://assets/models/viewmodels/%s.gltf" % name
 	if not ResourceLoader.exists(path):
 		return []
@@ -1018,7 +1075,7 @@ static func _detailed_blade(kind: String) -> Array:
 	inst.free()
 	if found == null:
 		return []
-	return [found, DETAILED_BLADES[kind][1]]
+	return [found, tip]
 
 
 func _build_weapon_kind(kind: String) -> Dictionary:
@@ -1026,17 +1083,18 @@ func _build_weapon_kind(kind: String) -> Dictionary:
 	node.name = "Weapon_" + kind
 	var mesh: Mesh
 	var muzzle_pos := Vector3(0, 0.8, 0)
-	if _weapon_cache.has(kind):
-		var c: Array = _weapon_cache[kind]
+	var ck := "%s|%s" % [kind, _blade_style]
+	if _weapon_cache.has(ck):
+		var c: Array = _weapon_cache[ck]
 		mesh = c[0]
 		muzzle_pos = c[1]
 	else:
-		var r := _detailed_blade(kind)
+		var r := _detailed_blade(kind, _blade_style)
 		if r.is_empty():
 			r = _make_weapon_mesh(kind)
 		mesh = r[0]
 		muzzle_pos = r[1]
-		_weapon_cache[kind] = [mesh, muzzle_pos]
+		_weapon_cache[ck] = [mesh, muzzle_pos]
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	node.add_child(mi)

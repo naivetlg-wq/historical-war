@@ -50,7 +50,10 @@ const REAL_VIEWMODELS := {
 	"sword": ["sword", Vector3.ZERO], "pala": ["pala", Vector3.ZERO],
 	"musket0": ["musket0", Vector3(0, 0.03, -0.94)], "musket1": ["musket1", Vector3(0, 0.03, -0.94)],
 	"musket2": ["musket2", Vector3(0, 0.03, -0.94)], "pistol": ["pistol", Vector3(0, 0.028, -0.34)],
+	"gaul_sword": ["gaul_sword", Vector3.ZERO], "knight_sword": ["knight_sword", Vector3.ZERO],
+	"musket_fr": ["musket_fr", Vector3(0, 0.03, -0.94)],
 }
+static var _sleeve_mats := {}
 static var _vm_cache := {}
 
 
@@ -60,6 +63,12 @@ static func _build_real(model: String, variant: int) -> Dictionary:
 	var key := model
 	if model == "musket":
 		key = "musket%d" % clampi(variant, 0, 2)
+	# Millete göre geleneksel silah: Galya uzun kılıcı, şövalye kılıcı, süngülü Charleville
+	var era := GameState.selected_era
+	if model == "longsword":
+		key = "gaul_sword" if era == "fr_ancient" else "knight_sword"
+	elif model == "musket" and EraDatabase.civ_of(era) == "french" and variant == 1:
+		key = "musket_fr"
 	if not REAL_VIEWMODELS.has(key):
 		return {}
 	var path := "res://assets/models/viewmodels/%s.gltf" % REAL_VIEWMODELS[key][0]
@@ -81,6 +90,7 @@ static func _build_real(model: String, variant: int) -> Dictionary:
 		tip.z = want.z
 	for g in inst.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_recolor_sleeves(inst)
 	var muzzle := Marker3D.new()
 	muzzle.name = "Muzzle"
 	muzzle.position = tip
@@ -95,6 +105,31 @@ static func _build_real(model: String, variant: int) -> Dictionary:
 		root.add_child(gm)
 		glow = gm
 	return {"root": root, "muzzle": muzzle, "match_glow": glow}
+
+
+## Kol yeni ve manşet: birliğin kıyafet rengine boyanır (yeniçeri kırmızı, Fransız mavi vb.)
+static func _recolor_sleeves(inst: Node) -> void:
+	var key := "%s|%s" % [sleeve_color, cuff_color]
+	if not _sleeve_mats.has(key):
+		var tex: Texture2D = load("res://assets/models/soldiers/tex/sleeve_gray_albedo.jpg") if ResourceLoader.exists("res://assets/models/soldiers/tex/sleeve_gray_albedo.jpg") else null
+		var nrm: Texture2D = load("res://assets/models/soldiers/tex/kaftan_body_normal.jpg") if ResourceLoader.exists("res://assets/models/soldiers/tex/kaftan_body_normal.jpg") else null
+		var sl := StandardMaterial3D.new()
+		sl.albedo_color = sleeve_color
+		sl.albedo_texture = tex
+		if nrm:
+			sl.normal_enabled = true
+			sl.normal_texture = nrm
+		sl.roughness = 0.85
+		var cf := sl.duplicate() as StandardMaterial3D
+		cf.albedo_color = cuff_color
+		_sleeve_mats[key] = {"kaftan_body": sl, "kaftan": cf}
+	var mats: Dictionary = _sleeve_mats[key]
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i)
+			if src and mats.has(src.resource_name):
+				m.set_surface_override_material(i, mats[src.resource_name])
 
 
 static func _mats() -> Dictionary:

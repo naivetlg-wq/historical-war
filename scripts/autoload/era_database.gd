@@ -126,7 +126,7 @@ const ERAS := {
 	"fr_ancient": {
 		"name": "Galyalılar", "civ": "french", "age": 0,
 		"subtitle": "Kelt kabileleri Roma'ya karşı",
-		"implemented": true, "gunpowder": false, "voice": "french", "music": "music_fr_ancient",
+		"implemented": true, "gunpowder": false, "voice": "gaul", "music": "music_fr_ancient",
 		"tactics": ["galya_hucumu", "cirit_yagmuru_galya", "orman_pususu_galya"],
 		"chapters": [
 			{"id": "gergovia", "name": "Gergovia Savaşı", "year": "MÖ 52", "enemy": "roman", "biome": "forest", "goal": 600,
@@ -138,7 +138,7 @@ const ERAS := {
 	"fr_medieval": {
 		"name": "Fransa Krallığı", "civ": "french", "age": 1,
 		"subtitle": "Frank savaşçıları ve şövalyeler",
-		"implemented": true, "gunpowder": false, "voice": "french", "music": "music_fr_medieval",
+		"implemented": true, "gunpowder": false, "voice": "french_med", "music": "music_fr_medieval",
 		"tactics": ["sovalye_hucumu_fr", "arbalet_salvosu_fr", "mancinik_fr"],
 		"chapters": [
 			{"id": "poitiers", "name": "Poitiers (Tours) Savaşı", "year": "732", "enemy": "umayyad", "biome": "autumn", "goal": 600,

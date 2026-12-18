@@ -510,7 +510,7 @@ func _reload_click(rt: float, at: Array, snd: String) -> void:
 
 ## Yay modelinde kirişi, oku ve sağ eli çekiş miktarına göre yerleştirir.
 func _real_melee() -> bool:
-	return is_instance_valid(_model) and String(_model.name).begins_with("Real_") and str(stats.model) in ["sword", "pala"]
+	return is_instance_valid(_model) and String(_model.name).begins_with("Real_") and str(stats.model) in ["sword", "pala", "longsword"]
 
 
 ## Gerçekçi kılıç savuruşu: kol omuz ekseninden döner. Hazırlıkta kılıç sağ omuz üstüne
