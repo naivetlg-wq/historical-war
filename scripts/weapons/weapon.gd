@@ -42,6 +42,8 @@ var _base_rot := Vector3.ZERO
 var _bow: Dictionary = {}
 var _ammo_node: Node3D
 var _ramrod: Node3D
+var bow_off := Vector3.ZERO
+var bow_rot := Vector3.ZERO
 var _release_t := 1.0         # yay: ok bırakıldıktan sonra yeniden germe (0→1)
 var _throw_t := 1.0           # cirit/balta: atış hareketi (0→1)
 var _reload_sfx_done := {}
@@ -395,15 +397,34 @@ func _process(delta: float) -> void:
 
 	# Yay: ok bırakılınca kiriş öne fırlar, sonra yeni ok takılıp yeniden gerilir
 	var bow_draw := 1.0
+	bow_off = Vector3.ZERO
+	bow_rot = Vector3.ZERO
 	if not _bow.is_empty():
 		if _release_t < 1.0:
 			_release_t = min(1.0, _release_t + delta / max(0.12, float(stats.fire_interval) * 0.95))
 		if _reloading or ammo <= 0:
 			bow_draw = 0.0
 		elif _release_t < 1.0:
-			bow_draw = 0.0 if _release_t < 0.25 else ease((_release_t - 0.25) / 0.75, 0.6)
+			# 0-0.5: kiriş boş, el sadaktan ok alıp takar; 0.55-1: yavaş, güçlü germe
+			var g: float = clampf((_release_t - 0.55) / 0.45, 0.0, 1.0)
+			bow_draw = g * g * (3.0 - 2.0 * g)
 		_update_bow(bow_draw)
-		_bow.arrow.visible = not _reloading and ammo > 0 and _release_t > 0.25
+		_bow.arrow.visible = not _reloading and ammo > 0 and _release_t > 0.42
+		if _release_t < 1.0 and not _reloading:
+			var rt := _release_t
+			if rt < 0.18:
+				# bırakış: yay öne sıçrar ve hafif döner (takip hareketi)
+				var k := sin(rt / 0.18 * PI)
+				bow_off = Vector3(0.0, 0.01 * k, -0.05 * k)
+				bow_rot = Vector3(-0.06 * k, 0.0, -0.12 * k)
+			elif rt < 0.6:
+				# yeni ok takılırken yay yana yatırılır ve biraz alçalır
+				var k2 := sin((rt - 0.18) / 0.42 * PI)
+				bow_off = Vector3(-0.02 * k2, -0.05 * k2, 0.03 * k2)
+				bow_rot = Vector3(0.08 * k2, 0.05 * k2, 0.32 * k2)
+	if not _bow.is_empty() and bow_draw > 0.97 and not _reloading:
+		# tam gerilişte kolda hafif titreme
+		bow_off += Vector3(sin(Time.get_ticks_msec() * 0.031) * 0.0015, cos(Time.get_ticks_msec() * 0.027) * 0.0015, 0)
 
 	# Cirit / balta atış hareketi (kol öne savrulur, silah elden çıkar)
 	var throw_off := Vector3.ZERO
@@ -464,8 +485,8 @@ func _process(delta: float) -> void:
 	var kick_off := Vector3(0, 0.01 * _kick, 0.11 * _kick)
 	var kick_rot := Vector3(0.22 * _kick, 0.03 * _kick * _kick_side, 0.05 * _kick * _kick_side)
 
-	position = _base_pos + reload_off + draw_off + kick_off + swing_off + throw_off + Vector3(bob.x + sway.x, bob.y + sway.y, 0)
-	rotation = _base_rot + reload_rot + kick_rot + swing_rot + throw_rot + Vector3(sway.y * 1.5, -sway.x * 1.5, 0)
+	position = _base_pos + reload_off + draw_off + kick_off + swing_off + throw_off + bow_off + Vector3(bob.x + sway.x, bob.y + sway.y, 0)
+	rotation = _base_rot + reload_rot + kick_rot + swing_rot + throw_rot + bow_rot + Vector3(sway.y * 1.5, -sway.x * 1.5, 0)
 
 	if third_person and player.body and visible:
 		_sync_body(bow_draw)
@@ -503,7 +524,8 @@ func _sync_body(bow_draw: float) -> void:
 	h.reload_t = _reload_t if _reloading else -1.0
 	h.kick = max(h.kick, _kick * 0.8)
 	h.draw_amt = bow_draw
-	h.loaded = not _reloading and ammo > 0 and (_release_t > 0.25 or _bow.is_empty()) and _throw_t > 0.7
+	h.bow_release = _release_t if not _bow.is_empty() and not _reloading else 1.0
+	h.loaded = not _reloading and ammo > 0 and (_release_t > 0.42 or _bow.is_empty()) and _throw_t > 0.7
 
 
 ## Kılıç isabeti: önündeki yay içinde menzildeki en yakın düşmanları keser.

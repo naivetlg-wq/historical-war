@@ -328,7 +328,7 @@
 			}
 		},
 		{
-			"name":"leather",
+			"name":"steel",
 			"normalTexture":{
 				"index":10
 			},
@@ -342,7 +342,7 @@
 			}
 		},
 		{
-			"name":"steel",
+			"name":"kaftan_teal_body",
 			"normalTexture":{
 				"index":13
 			},
@@ -352,20 +352,6 @@
 				},
 				"metallicRoughnessTexture":{
 					"index":15
-				}
-			}
-		},
-		{
-			"name":"kaftan_teal_body",
-			"normalTexture":{
-				"index":16
-			},
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":17
-				},
-				"metallicRoughnessTexture":{
-					"index":18
 				}
 			}
 		},
@@ -386,6 +372,20 @@
 		{
 			"name":"salvar",
 			"normalTexture":{
+				"index":16
+			},
+			"pbrMetallicRoughness":{
+				"baseColorTexture":{
+					"index":17
+				},
+				"metallicRoughnessTexture":{
+					"index":18
+				}
+			}
+		},
+		{
+			"name":"sash",
+			"normalTexture":{
 				"index":19
 			},
 			"pbrMetallicRoughness":{
@@ -398,7 +398,8 @@
 			}
 		},
 		{
-			"name":"sash",
+			"doubleSided":true,
+			"name":"kaftan_teal",
 			"normalTexture":{
 				"index":22
 			},
@@ -412,8 +413,7 @@
 			}
 		},
 		{
-			"doubleSided":true,
-			"name":"kaftan_teal",
+			"name":"turban",
 			"normalTexture":{
 				"index":25
 			},
@@ -423,20 +423,6 @@
 				},
 				"metallicRoughnessTexture":{
 					"index":27
-				}
-			}
-		},
-		{
-			"name":"turban",
-			"normalTexture":{
-				"index":28
-			},
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":29
-				},
-				"metallicRoughnessTexture":{
-					"index":30
 				}
 			}
 		}
@@ -508,7 +494,7 @@
 						"WEIGHTS_0":29
 					},
 					"indices":30,
-					"material":4
+					"material":2
 				}
 			]
 		},
@@ -524,7 +510,7 @@
 						"WEIGHTS_0":35
 					},
 					"indices":36,
-					"material":5
+					"material":4
 				}
 			]
 		},
@@ -540,7 +526,7 @@
 						"WEIGHTS_0":41
 					},
 					"indices":42,
-					"material":5
+					"material":4
 				}
 			]
 		},
@@ -556,7 +542,7 @@
 						"WEIGHTS_0":47
 					},
 					"indices":48,
-					"material":6
+					"material":5
 				}
 			]
 		},
@@ -588,7 +574,7 @@
 						"WEIGHTS_0":59
 					},
 					"indices":60,
-					"material":7
+					"material":6
 				}
 			]
 		},
@@ -604,7 +590,7 @@
 						"WEIGHTS_0":65
 					},
 					"indices":66,
-					"material":5
+					"material":4
 				}
 			]
 		},
@@ -620,7 +606,7 @@
 						"WEIGHTS_0":71
 					},
 					"indices":72,
-					"material":8
+					"material":7
 				}
 			]
 		},
@@ -636,7 +622,7 @@
 						"WEIGHTS_0":77
 					},
 					"indices":78,
-					"material":9
+					"material":8
 				}
 			]
 		},
@@ -652,7 +638,7 @@
 						"WEIGHTS_0":83
 					},
 					"indices":84,
-					"material":10
+					"material":9
 				}
 			]
 		},
@@ -668,7 +654,7 @@
 						"WEIGHTS_0":89
 					},
 					"indices":90,
-					"material":11
+					"material":10
 				}
 			]
 		},
@@ -684,7 +670,7 @@
 						"WEIGHTS_0":95
 					},
 					"indices":96,
-					"material":5
+					"material":4
 				}
 			]
 		}
@@ -801,18 +787,6 @@
 		{
 			"sampler":0,
 			"source":27
-		},
-		{
-			"sampler":0,
-			"source":28
-		},
-		{
-			"sampler":0,
-			"source":29
-		},
-		{
-			"sampler":0,
-			"source":30
 		}
 	],
 	"images":[
@@ -865,21 +839,6 @@
 			"mimeType":"image/jpeg",
 			"name":"brown_eye",
 			"uri":"tex/brown_eye.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"leather_normal",
-			"uri":"tex/leather_normal.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"leather_albedo",
-			"uri":"tex/leather_albedo.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"leather_orm",
-			"uri":"tex/leather_orm.jpg"
 		},
 		{
 			"mimeType":"image/jpeg",

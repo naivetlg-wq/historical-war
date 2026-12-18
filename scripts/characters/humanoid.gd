@@ -28,6 +28,7 @@ var style: Dictionary = {}
 var run_speed := 0.0
 var _phase := 0.0
 var external_phase := -1.0     # >= 0 ise koşu döngüsü dışarıdan (oyuncunun adımlarından) gelir
+var bow_release := 1.0
 var _attack_t := -1.0
 var _attack_dir := 1.0
 var _flinch := 0.0
@@ -144,9 +145,12 @@ func _make_bones() -> void:
 
 # ================================================================= GERÇEKÇİ MODEL
 func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override: String) -> bool:
-	if not REAL_MODELS.has(outfit) or not bool(GameState.settings.get("real_models", true)):
+	# "turk_ancient:2" gibi rütbe kodları da aynı gerçekçi modeli kullanır
+	var key := outfit.split(":")[0]
+	key = {"corbaci": "yeniceri", "aga": "sipahi"}.get(key, key)
+	if not REAL_MODELS.has(key) or not bool(GameState.settings.get("real_models", true)):
 		return false
-	var path: String = REAL_MODELS[outfit]
+	var path: String = REAL_MODELS[key]
 	if not _real_cache.has(path):
 		_real_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	var ps: PackedScene = _real_cache[path]
@@ -981,17 +985,44 @@ static func kind_for_model(model: String) -> String:
 	return "sword"
 
 
+## Birinci şahıstaki detaylı kılıç/pala modelinin sadece silah kısmı (eller hariç).
+const DETAILED_BLADES := {"sword": ["sword", Vector3(0.045, 0.875, 0)], "saber": ["pala", Vector3(0.053, 0.795, 0)]}
+
+
+static func _detailed_blade(kind: String) -> Array:
+	if not DETAILED_BLADES.has(kind):
+		return []
+	var name: String = DETAILED_BLADES[kind][0]
+	var path := "res://assets/models/viewmodels/%s.gltf" % name
+	if not ResourceLoader.exists(path):
+		return []
+	var ps: PackedScene = load(path)
+	if ps == null:
+		return []
+	var inst := ps.instantiate()
+	var found: Mesh = null
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name).ends_with("_0"):
+			found = (mi as MeshInstance3D).mesh
+	inst.free()
+	if found == null:
+		return []
+	return [found, DETAILED_BLADES[kind][1]]
+
+
 func _build_weapon_kind(kind: String) -> Dictionary:
 	var node := Node3D.new()
 	node.name = "Weapon_" + kind
-	var mesh: ArrayMesh
+	var mesh: Mesh
 	var muzzle_pos := Vector3(0, 0.8, 0)
 	if _weapon_cache.has(kind):
 		var c: Array = _weapon_cache[kind]
 		mesh = c[0]
 		muzzle_pos = c[1]
 	else:
-		var r := _make_weapon_mesh(kind)
+		var r := _detailed_blade(kind)
+		if r.is_empty():
+			r = _make_weapon_mesh(kind)
 		mesh = r[0]
 		muzzle_pos = r[1]
 		_weapon_cache[kind] = [mesh, muzzle_pos]
@@ -1167,6 +1198,24 @@ func set_run_speed(v: float) -> void:
 	run_speed = v
 
 
+const ATTACK_TIME := 0.62
+
+
+static func _ease_out(x: float) -> float:
+	x = clamp(x, 0.0, 1.0)
+	return 1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x)
+
+
+static func _ease_in(x: float) -> float:
+	x = clamp(x, 0.0, 1.0)
+	return x * x * x
+
+
+static func _smooth(x: float) -> float:
+	x = clamp(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+
 func play_attack() -> void:
 	if _attack_t < 0.0:
 		_attack_t = 0.0
@@ -1278,20 +1327,50 @@ func _process_anim(delta: float) -> void:
 		b.forearm_r.rotation = carry[1]
 		weapon_node.rotation = carry[2] + _grip
 
-		# Saldırı
+		# Saldırı: gerçekçi çapraz kesik – hazırlık (kılıç omuz arkasına), hızlı vuruş
+		# (gövde döner, kol çaprazlama iner, bilek kırılır), sonra yumuşak toparlanma.
 		if _attack_t >= 0.0:
 			_attack_t += delta
-			var t: float = _attack_t / 0.55
+			var t: float = _attack_t / ATTACK_TIME
 			if t >= 1.0:
 				_attack_t = -1.0
 			else:
-				var raise: float = sin(min(t / 0.45, 1.0) * PI * 0.5)
-				var strike: float = clamp((t - 0.45) / 0.3, 0.0, 1.0)
-				b.arm_r.rotation.x = lerp(carry[0].x, 2.7, raise) - strike * 2.9
-				b.arm_r.rotation.z = -0.2 * _attack_dir
-				b.forearm_r.rotation.x = lerp(0.3, 0.9, strike)
-				b.spine.rotation.x += -0.25 * strike
-				b.spine.rotation.y += -0.3 * strike * _attack_dir
+				var d := _attack_dir
+				# anahtar pozlar: [kol, önkol, silah, gövde-dönüş, gövde-eğilme]
+				# d=1: sağ omuzdan sol kalçaya çapraz kesik; d=-1: sol omuzdan sağa ters kesik
+				var wind_arm := Vector3(2.3, 0.2, 0.95) if d > 0 else Vector3(1.55, -0.3, -0.85)
+				var wind_fore := Vector3(1.6, 0, 0) if d > 0 else Vector3(1.9, 0, 0)
+				var wind_wpn := Vector3(1.05, 0.0, 0.25) if d > 0 else Vector3(1.25, 0.0, 0.7)
+				var hit_arm := Vector3(0.55, -0.2, -0.75) if d > 0 else Vector3(0.85, 0.2, 1.0)
+				var hit_fore := Vector3(0.35, 0, 0) if d > 0 else Vector3(0.2, 0, 0)
+				var hit_wpn := Vector3(-0.7, 0.0, -0.35) if d > 0 else Vector3(-1.15, 0.0, 0.35)
+				var w: float
+				var arm: Vector3
+				var fore: Vector3
+				var wpn: Vector3
+				var twist: float
+				var lean: float
+				if t < 0.38:
+					w = _ease_out(t / 0.38)
+					arm = carry[0].lerp(wind_arm, w); fore = carry[1].lerp(wind_fore, w); wpn = carry[2].lerp(wind_wpn, w)
+					twist = -0.45 * d * w; lean = 0.06 * w
+				elif t < 0.6:
+					w = _ease_in((t - 0.38) / 0.22)
+					arm = wind_arm.lerp(hit_arm, w); fore = wind_fore.lerp(hit_fore, w); wpn = wind_wpn.lerp(hit_wpn, w)
+					twist = lerp(-0.45 * d, 0.55 * d, w); lean = lerp(0.06, -0.28, w)
+				else:
+					w = _smooth((t - 0.6) / 0.4)
+					arm = hit_arm.lerp(carry[0], w); fore = hit_fore.lerp(carry[1], w); wpn = hit_wpn.lerp(carry[2], w)
+					twist = 0.55 * d * (1.0 - w); lean = -0.28 * (1.0 - w)
+				b.arm_r.rotation = arm
+				b.forearm_r.rotation = fore
+				weapon_node.rotation = wpn + _grip
+				b.spine.rotation.y += twist
+				b.spine.rotation.x += lean
+				b.head.rotation.y -= twist * 0.6   # baş hedefe bakmaya devam eder
+				# sol kol dengeler: vuruşta karşı yöne açılır
+				b.arm_l.rotation = b.arm_l.rotation.lerp(Vector3(0.7, 0, 0.55 + 0.25 * d), 0.6 * sin(t * PI))
+				b.forearm_l.rotation.x = lerp(b.forearm_l.rotation.x, 1.3, 0.6 * sin(t * PI))
 	else:
 		_pose_ranged(delta, p, run_amt)
 
@@ -1368,7 +1447,20 @@ func _pose_ranged(delta: float, p: float, run_amt: float) -> void:
 			mpos = Vector3(-0.2, -0.28, -0.2).lerp(Vector3(-0.05, 0.06, -0.52), aim)
 			mrot = Vector3(0.25, 0.0, 0.6).lerp(Vector3(0.0, 0.0, 0.12), aim)
 			l_arm = Vector3(0.5, 0.25, 0.9).lerp(Vector3(1.5, 0.18, 0.05), aim)
-			var drawn := Vector3(1.45, 0.35, 0.4).lerp(Vector3(1.28, 0.7, 2.3), draw_amt)
+			var full := Vector3(1.28, 0.7, 2.3)
+			var rest := Vector3(1.45, 0.35, 0.4)
+			var drawn := rest.lerp(full, draw_amt)
+			var br := bow_release
+			if br < 1.0 and aim > 0.5:
+				# bırakış sonrası: el kulağın arkasına savrulur, sadaktan ok alır, kirişe döner
+				var follow := Vector3(1.2, 0.95, 2.75)
+				var quiver := Vector3(2.65, 0.5, 1.55)
+				if br < 0.15:
+					drawn = full.lerp(follow, _ease_out(br / 0.15))
+				elif br < 0.42:
+					drawn = follow.lerp(quiver, _smooth((br - 0.15) / 0.27))
+				elif br < 0.58:
+					drawn = quiver.lerp(rest, _smooth((br - 0.42) / 0.16))
 			r_arm = Vector3(0.5, 0.2, 1.0).lerp(drawn, aim)
 			if rel > 0.0:
 				r_arm = r_arm.lerp(Vector3(2.7, 0.55, 1.7), rel)
