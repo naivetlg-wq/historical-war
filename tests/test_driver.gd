@@ -57,8 +57,7 @@ func _ready() -> void:
 		elif a.begins_with("--first-tactic="):
 			_first_tactic = int(a.split("=")[1])
 	game.player.damaged.connect(func(_a): damage_events += 1)
-	if not _weapons.is_empty():
-		game.player.call_deferred("setup_weapons", _weapons)
+
 	print("[TEST] başladı, süre=", duration)
 
 
@@ -73,6 +72,12 @@ func _process(delta: float) -> void:
 	if tactic_mode:
 		_run_tactics()
 	var p: Player = game.player
+	if not _weapons.is_empty() and t > 0.15:
+		for w in p.weapons:
+			w.queue_free()
+		p.weapons.clear()
+		p.setup_weapons(_weapons)
+		_weapons = []
 	if _busy and t >= _busy_next and p.alive:
 		_busy_next = t + 1.5
 		var sp = game.spawner
