@@ -10,12 +10,12 @@ TEX = "/home/claude/hwart/tex"
 VARIANT = os.environ.get("HW_VARIANT", "sipahi")
 OUT = "/home/claude/hwart/out/%s.glb" % VARIANT
 KAFTAN = {"sipahi": "kaftan", "yeniceri": "kaftan_blue", "corbaci": "kaftan_green",
-          "turk_ancient": "kaftan_brown", "turk_medieval": "kaftan_teal"}.get(VARIANT, "kaftan")
-ARMORED = VARIANT in ("sipahi", "turk_ancient", "turk_medieval")
-HAS_MAIL = VARIANT in ("sipahi", "turk_medieval")
-HAS_PLATES = VARIANT == "sipahi"
+          "turk_ancient": "kaftan_brown", "turk_medieval": "kaftan_teal", "landsknecht": "kaftan_green"}.get(VARIANT, "kaftan")
+ARMORED = VARIANT in ("sipahi", "turk_ancient", "turk_medieval", "landsknecht")
+HAS_MAIL = VARIANT in ("sipahi", "turk_medieval", "landsknecht")
+HAS_PLATES = VARIANT in ("sipahi", "landsknecht")
 HAS_LAMELLAR = VARIANT == "turk_ancient"
-HELMET = {"sipahi": "chichak", "turk_ancient": "conical", "turk_medieval": "turban"}.get(VARIANT, "bork")
+HELMET = {"sipahi": "chichak", "turk_ancient": "conical", "turk_medieval": "turban", "landsknecht": "morion"}.get(VARIANT, "bork")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 B = mh_body.straighten(mh_body.build(muscle=0.7, weight=0.55))
 V, VT, FACES, PIV, W = B["v"], B["vt"], B["faces"], B["piv"], B["W"]
@@ -263,7 +263,7 @@ HAS_PLATES and shell("Plates_back", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.
       and abs(fverts(f)[:, 0].mean()) < 0.13 and fbones(f) <= {"hips", "spine", "chest"}, 0.045, mat("plates"), su=2, sv=2.5, smooth=(40, lambda p: 1.0))
 (HAS_MAIL or HAS_LAMELLAR) and shell("Vambrace", lambda f: fbones(f) <= {"forearm_r", "forearm_l"} and fverts(f)[:, 1].min() > WRIST_Y + 0.025
       and fverts(f)[:, 1].max() < PIV["forearm_r"][1] - 0.035, 0.017, mat("steel"), su=2, sv=4)
-shell("Boots", lambda f: fbones(f) <= {"shin_r", "shin_l"} and fverts(f)[:, 1].max() < KNEE_Y + 0.02, 0.018, mat("leather_brown" if VARIANT == "sipahi" else "leather"),
+shell("Boots", lambda f: fbones(f) <= {"shin_r", "shin_l"} and fverts(f)[:, 1].max() < KNEE_Y + 0.02, 0.018, mat("leather_brown" if VARIANT == "sipahi" else "leather_dark"),
       su=2, sv=3, extra=lambda p, o: o + 0.012 * float(np.clip((0.16 - p[1]) / 0.08, 0, 1)), smooth=(90, lambda p: float(np.clip((0.22 - p[1]) / 0.1, 0, 1))))
 shell("Sash", lambda f: 0.93 < fverts(f)[:, 1].mean() < 1.03 and fbones(f) <= {"hips", "spine", "leg_r", "leg_l", "chest"}
       and fverts(f)[:, 1].min() > 0.92, 0.042, mat("sash"), su=4, sv=6)
@@ -362,13 +362,33 @@ if ARMORED:
             t = k / 9
             bowl.append((1.0 - 0.92 * t ** 1.15, rim + 0.012 + 0.17 * t))
         bowl += [(0.03, rim + 0.19), (0.0, rim + 0.215)]
-    lathe("Helmet", bowl, 64, mat("steel"), flute=0.035 if HELMET == "chichak" else 0.0)
+    if HELMET == "morion":
+        # Avrupa morion miğferi: yüksek kubbe, geniş kenarlık, tepede ibik
+        bowl = [(1.55, rim + 0.035), (1.5, rim + 0.03), (1.2, rim + 0.012), (1.02, rim + 0.014)]
+        for k in range(1, 10):
+            t = k / 9
+            bowl.append((1.02 * math.cos(t * math.pi / 2) ** 0.6, rim + 0.014 + 0.15 * math.sin(t * math.pi / 2)))
+        bowl += [(0.0, rim + 0.166)]
+        lathe("Helmet", bowl, 64, mat("steel", double=True))
+        # ibik: başın üstünde önden arkaya ince levha
+        cv_ = []
+        for k in range(13):
+            t = k / 12
+            z = HCZ - RZ * 0.95 + t * RZ * 1.9
+            top = rim + 0.166 * math.sqrt(max(0.0, 1 - (2 * t - 1) ** 2)) + 0.055 * math.sin(t * math.pi)
+            cv_ += [[-0.002, rim + 0.10 * math.sqrt(max(0.0, 1 - (2 * t - 1) ** 2)), z], [-0.002, top, z]]
+        cf = [[2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1] for k in range(12)]
+        w = np.zeros((len(cv_), len(BONES))); w[:, BI["head"]] = 1
+        make_obj("Comb", np.array(cv_), cf, [(k % 2, k // 2 / 12) for f in cf for k in f], w, [mat("steel", double=True)])
+    else:
+        lathe("Helmet", bowl, 64, mat("steel"), flute=0.035 if HELMET == "chichak" else 0.0)
     if HELMET == "turban":
         tb = []
         for k in range(9):
             a_ = k / 8 * math.pi
             tb.append((1.08 + 0.07 * math.sin(a_), rim + 0.005 + 0.05 * (1 - math.cos(a_)) / 2 + 0.0))
         lathe("Turban", tb, 48, mat("turban"))
+if ARMORED and HELMET != "morion":
     # yanak siperleri
     cheek = [(1.03, rim), (1.02, rim - 0.04), (0.98, rim - 0.08), (0.92, rim - 0.105)]
     lathe("Cheeks", cheek, 64, mat("steel", double=True),
@@ -391,7 +411,7 @@ if ARMORED:
     make_obj("Nasal", np.array(nv), [[0, 1, 2, 3]], [(0, 0), (1, 0), (1, 1), (0, 1)], w, [mat("steel", double=True)])
 
 
-else:
+elif not ARMORED:
     # Yeniçeri börkü: uzun keçe başlık, arkaya sarkan yatırma
     rb = rim + 0.028
     bork = [(1.02, rb - 0.035), (1.05, rb - 0.01), (1.0, rb + 0.03)]

@@ -24,6 +24,11 @@ var _first_tactic := -1
 var _tactic_next := 5.0
 var _tactics_used: Array = []
 var frame_times: Array = []
+var _fire_gap := 0.0          # tanıtım çekimi: vuruşlar arası en az süre
+var _last_fire := -9.0
+var _weapons: Array = []
+var _busy := false            # tanıtım: oyuncunun önüne düzenli düşman gelsin
+var _busy_next := 1.0
 
 
 func _ready() -> void:
@@ -38,9 +43,22 @@ func _ready() -> void:
 			shots_dir = a.split("=")[1]
 		elif a == "--tactics":
 			tactic_mode = true
+		elif a.begins_with("--fire-gap="):
+			_fire_gap = float(a.split("=")[1])
+		elif a.begins_with("--weapons="):
+			_weapons = Array(a.split("=")[1].split(","))
+		elif a == "--busy":
+			_busy = true
+		elif a == "--nospecial":
+			special_used = true
+			special2_done = true
+			switched = true
+			switched_gun = true
 		elif a.begins_with("--first-tactic="):
 			_first_tactic = int(a.split("=")[1])
 	game.player.damaged.connect(func(_a): damage_events += 1)
+	if not _weapons.is_empty():
+		game.player.call_deferred("setup_weapons", _weapons)
 	print("[TEST] başladı, süre=", duration)
 
 
@@ -55,6 +73,13 @@ func _process(delta: float) -> void:
 	if tactic_mode:
 		_run_tactics()
 	var p: Player = game.player
+	if _busy and t >= _busy_next and p.alive:
+		_busy_next = t + 1.5
+		var sp = game.spawner
+		var n := 1 if randf() < 0.6 else 2
+		for k in n:
+			var pos := Vector3(clampf(p.global_position.x + randf_range(-1.2, 1.2) + k * 1.4, -7.0, 7.0), 0.0, p.global_position.z - randf_range(16.0, 20.0) - k * 1.5)
+			sp.spawn(sp._pick_type(sp.difficulty()), pos, sp.difficulty())
 	# Sağa-sola kaçma
 	if p.get_weapon().is_melee():
 		# Kılıçla en yakın düşmanın hizasına geç
@@ -66,9 +91,23 @@ func _process(delta: float) -> void:
 			p.steer_input += clampf(best.global_position.x - p.global_position.x, -1.0, 1.0) * 0.08
 	else:
 		p.steer_input += sin(t * 0.9) * 0.05
-	# Sürekli ateş
-	if p.alive:
+	# Sürekli ateş (tanıtım modunda: aralıklı, kılıçta düşman yakındayken)
+	if p.alive and _fire_gap <= 0.0:
 		Input.action_press("fire")
+	elif p.alive:
+		var ready := t - _last_fire >= _fire_gap
+		if ready and p.get_weapon().is_melee():
+			ready = false
+			for e in get_tree().get_nodes_in_group("enemies"):
+				var dz: float = p.global_position.z - e.global_position.z
+				if dz > 0.5 and dz < 4.2 and absf(e.global_position.x - p.global_position.x) < 2.2:
+					ready = true
+					break
+		if ready:
+			Input.action_press("fire")
+			_last_fire = t
+		else:
+			Input.action_release("fire")
 	# Can azalınca testi sürdürmek için iyileştir
 	if p.hp < 35.0 and p.alive:
 		p.heal(100.0)

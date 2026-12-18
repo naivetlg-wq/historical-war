@@ -62,11 +62,22 @@ var _recording := false
 
 static var _body_cache: Dictionary = {}
 ## Gerçekçi (iskeletli) modeller: outfit adı -> GLB yolu. Yoksa eski prosedürel gövde kullanılır.
+## Düşman kıyafet kitleri -> en yakın gerçekçi model
+const REAL_ALIAS := {
+	"corbaci": "yeniceri", "aga": "sipahi",
+	"light": "landsknecht", "veteran": "landsknecht", "armored": "landsknecht", "officer": "landsknecht",
+	"tercio": "landsknecht", "de_medieval": "landsknecht", "crusader": "landsknecht", "fr_medieval": "landsknecht",
+	"en_medieval": "landsknecht", "norman": "landsknecht", "austrian": "landsknecht", "polish": "landsknecht",
+	"portuguese": "landsknecht", "renaissance_fr": "landsknecht", "swedish": "landsknecht",
+	"sasanian": "turk_medieval", "ghaznavid": "turk_medieval", "safavid": "turk_medieval", "umayyad": "turk_medieval",
+	"magyar": "turk_ancient", "chinese": "turk_ancient", "chinese_tang": "turk_ancient", "byzantine": "turk_ancient",
+}
 const REAL_MODELS := {
 	"sipahi": "res://assets/models/soldiers/sipahi.gltf",
 	"yeniceri": "res://assets/models/soldiers/yeniceri.gltf",
 	"turk_ancient": "res://assets/models/soldiers/turk_ancient.gltf",
 	"turk_medieval": "res://assets/models/soldiers/turk_medieval.gltf",
+	"landsknecht": "res://assets/models/soldiers/landsknecht.gltf",
 }
 static var _real_cache: Dictionary = {}
 var _real_root: Node3D
@@ -147,7 +158,7 @@ func _make_bones() -> void:
 func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override: String) -> bool:
 	# "turk_ancient:2" gibi rütbe kodları da aynı gerçekçi modeli kullanır
 	var key := outfit.split(":")[0]
-	key = {"corbaci": "yeniceri", "aga": "sipahi"}.get(key, key)
+	key = REAL_ALIAS.get(key, key)
 	if not REAL_MODELS.has(key) or not bool(GameState.settings.get("real_models", true)):
 		return false
 	var path: String = REAL_MODELS[key]
