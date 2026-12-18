@@ -7,7 +7,10 @@ from mathutils import Vector, Matrix
 import mh_body
 
 TEX = "/home/claude/hwart/tex"
-OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/home/claude/hwart/out/sipahi.glb"
+VARIANT = os.environ.get("HW_VARIANT", "sipahi")
+OUT = "/home/claude/hwart/out/%s.glb" % VARIANT
+KAFTAN = {"sipahi": "kaftan", "yeniceri": "kaftan_blue", "corbaci": "kaftan_green"}.get(VARIANT, "kaftan")
+ARMORED = VARIANT == "sipahi"
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 B = mh_body.straighten(mh_body.build(muscle=0.7, weight=0.55))
 V, VT, FACES, PIV, W = B["v"], B["vt"], B["faces"], B["piv"], B["W"]
@@ -61,7 +64,7 @@ def plain(name, color, rough=0.6, metal=0.0):
 
 # ------------------------------------------------------------------ iskelet
 arm_data = bpy.data.armatures.new("Rig")
-rig = bpy.data.objects.new("SipahiRig", arm_data)
+rig = bpy.data.objects.new("SoldierRig", arm_data)
 scene.collection.objects.link(rig)
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="EDIT")
@@ -245,15 +248,15 @@ def is_arm_kaftan(f):
     y = fverts(f)[:, 1]
     return fbones(f) & {"arm_r", "arm_l", "forearm_r", "forearm_l"} and y.min() > WRIST_Y + 0.015
 
-shell("Kaftan", lambda f: (is_torso(f) or is_arm_kaftan(f)) and fverts(f)[:, 1].max() < NECK_Y - 0.01, 0.008, mat("kaftan"))
+shell("Kaftan", lambda f: (is_torso(f) or is_arm_kaftan(f)) and fverts(f)[:, 1].max() < NECK_Y - 0.01, 0.008 if ARMORED else 0.016, mat(KAFTAN + "_body" if KAFTAN != "kaftan" else "kaftan_body"), smooth=None if ARMORED else (12, lambda p: 1.0))
 shell("Salvar", lambda f: fbones(f) <= {"leg_r", "leg_l", "shin_r", "shin_l", "hips"} and 0.45 < fverts(f)[:, 1].mean() < 1.0, 0.012, mat("salvar"))
-shell("Mail", lambda f: fverts(f)[:, 1].min() > 0.92 and fverts(f)[:, 1].max() < NECK_Y - 0.015
+ARMORED and shell("Mail", lambda f: fverts(f)[:, 1].min() > 0.92 and fverts(f)[:, 1].max() < NECK_Y - 0.015
       and fbones(f) <= {"hips", "spine", "chest", "arm_r", "arm_l", "head"} and fverts(f)[:, 1].min() > PIV["forearm_r"][1] - 0.02, 0.03, mat("mail"), su=2, sv=2, smooth=(30, lambda p: 1.0))
-shell("Plates", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.40 and fverts(f)[:, 2].mean() < -0.06
+ARMORED and shell("Plates", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.40 and fverts(f)[:, 2].mean() < -0.06
       and abs(fverts(f)[:, 0].mean()) < 0.15 and fbones(f) <= {"hips", "spine", "chest"}, 0.045, mat("plates"), su=2, sv=2.5, smooth=(40, lambda p: 1.0))
-shell("Plates_back", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.36 and fverts(f)[:, 2].mean() > 0.06
+ARMORED and shell("Plates_back", lambda f: 1.04 < fverts(f)[:, 1].mean() < 1.36 and fverts(f)[:, 2].mean() > 0.06
       and abs(fverts(f)[:, 0].mean()) < 0.13 and fbones(f) <= {"hips", "spine", "chest"}, 0.045, mat("plates"), su=2, sv=2.5, smooth=(40, lambda p: 1.0))
-shell("Vambrace", lambda f: fbones(f) <= {"forearm_r", "forearm_l"} and fverts(f)[:, 1].min() > WRIST_Y + 0.025
+ARMORED and shell("Vambrace", lambda f: fbones(f) <= {"forearm_r", "forearm_l"} and fverts(f)[:, 1].min() > WRIST_Y + 0.025
       and fverts(f)[:, 1].max() < PIV["forearm_r"][1] - 0.035, 0.017, mat("steel"), su=2, sv=4)
 shell("Boots", lambda f: fbones(f) <= {"shin_r", "shin_l"} and fverts(f)[:, 1].max() < KNEE_Y + 0.02, 0.018, mat("leather"),
       su=2, sv=3, extra=lambda p, o: o + 0.012 * float(np.clip((0.16 - p[1]) / 0.08, 0, 1)), smooth=(90, lambda p: float(np.clip((0.22 - p[1]) / 0.1, 0, 1))))
@@ -298,7 +301,7 @@ for r in range(RINGS):
         i0 = r * (SEG + 1) + s
         sf.append([i0, i0 + 1, i0 + SEG + 2, i0 + SEG + 1])
 uv_corners = [suv[i] for f in sf for i in f]
-make_obj("Skirt", np.array(sv), sf, uv_corners, np.array(sw), [mat("kaftan", double=True)])
+make_obj("Skirt", np.array(sv), sf, uv_corners, np.array(sw), [mat(KAFTAN, double=True)])
 
 # ------------------------------------------------------------------ miğfer (çiçak) + zincir peçe
 head_verts = V[[i for f in body_faces for i in f[0] if V[i][1] > NECK_Y + 0.03]]
@@ -335,33 +338,64 @@ def lathe(name, profile, seg, material, keep=None, flute=0.0, uv_scale=(2, 1), w
             w[k] = weights(p)
     return make_obj(name, np.array(verts), faces, uvs, w, [material])
 
-# kâse: yivli, sivri tepeli
-bowl = [(1.0, rim - 0.006), (1.04, rim), (1.02, rim + 0.012)]
-for k in range(1, 11):
-    t = k / 10
-    bowl.append((1.0 * math.cos(t * math.pi / 2) ** 0.75 * (1 - 0.1 * t), rim + 0.012 + 0.10 * math.sin(t * math.pi / 2) ** 1.1))
-bowl += [(0.09, rim + 0.118), (0.05, rim + 0.13), (0.02, rim + 0.20), (0.0, rim + 0.21)]
-lathe("Helmet", bowl, 64, mat("steel"), flute=0.035)
-# yanak siperleri
-cheek = [(1.03, rim), (1.02, rim - 0.04), (0.98, rim - 0.08), (0.92, rim - 0.105)]
-lathe("Cheeks", cheek, 64, mat("steel", double=True),
-      keep=lambda i, a: 0.55 < min(a, 2 * math.pi - a) < 1.35)
-# zincir peçe (ense ve yanlar)
-def avw(p):
-    w = np.zeros(len(BONES)); t = np.clip((rim - p[1]) / 0.22, 0, 1)
-    w[BI["head"]] = 1 - 0.6 * t; w[BI["chest"]] = 0.6 * t; return w
-aventail = [(1.01, rim - 0.004)]
-for k in range(1, 10):
-    t = k / 9
-    aventail.append((1.01 + 0.62 * t ** 1.6, rim - 0.004 - 0.215 * t))
-lathe("Aventail", aventail, 64, mat("mail", double=True), keep=lambda i, a: min(a, 2 * math.pi - a) > (1.25 if i < 6 else 0.95),
-      uv_scale=(7, 2.2), weights=avw)
-# burun siperi
-nv = []
-for (x, y) in ((-0.008, rim + 0.01), (0.008, rim + 0.01), (0.006, rim - 0.07), (-0.006, rim - 0.07)):
-    nv.append([x, y, HCZ - RZ * 1.05 - 0.004])
-w = np.zeros((4, len(BONES))); w[:, BI["head"]] = 1
-make_obj("Nasal", np.array(nv), [[0, 1, 2, 3]], [(0, 0), (1, 0), (1, 1), (0, 1)], w, [mat("steel", double=True)])
+if ARMORED:
+    # kâse: yivli, sivri tepeli
+    bowl = [(1.0, rim - 0.006), (1.04, rim), (1.02, rim + 0.012)]
+    for k in range(1, 11):
+        t = k / 10
+        bowl.append((1.0 * math.cos(t * math.pi / 2) ** 0.75 * (1 - 0.1 * t), rim + 0.012 + 0.10 * math.sin(t * math.pi / 2) ** 1.1))
+    bowl += [(0.09, rim + 0.118), (0.05, rim + 0.13), (0.02, rim + 0.20), (0.0, rim + 0.21)]
+    lathe("Helmet", bowl, 64, mat("steel"), flute=0.035)
+    # yanak siperleri
+    cheek = [(1.03, rim), (1.02, rim - 0.04), (0.98, rim - 0.08), (0.92, rim - 0.105)]
+    lathe("Cheeks", cheek, 64, mat("steel", double=True),
+          keep=lambda i, a: 0.55 < min(a, 2 * math.pi - a) < 1.35)
+    # zincir peçe (ense ve yanlar)
+    def avw(p):
+        w = np.zeros(len(BONES)); t = np.clip((rim - p[1]) / 0.22, 0, 1)
+        w[BI["head"]] = 1 - 0.6 * t; w[BI["chest"]] = 0.6 * t; return w
+    aventail = [(1.01, rim - 0.004)]
+    for k in range(1, 10):
+        t = k / 9
+        aventail.append((1.01 + 0.62 * t ** 1.6, rim - 0.004 - 0.215 * t))
+    lathe("Aventail", aventail, 64, mat("mail", double=True), keep=lambda i, a: min(a, 2 * math.pi - a) > (1.25 if i < 6 else 0.95),
+          uv_scale=(7, 2.2), weights=avw)
+    # burun siperi
+    nv = []
+    for (x, y) in ((-0.008, rim + 0.01), (0.008, rim + 0.01), (0.006, rim - 0.07), (-0.006, rim - 0.07)):
+        nv.append([x, y, HCZ - RZ * 1.05 - 0.004])
+    w = np.zeros((4, len(BONES))); w[:, BI["head"]] = 1
+    make_obj("Nasal", np.array(nv), [[0, 1, 2, 3]], [(0, 0), (1, 0), (1, 1), (0, 1)], w, [mat("steel", double=True)])
+
+
+else:
+    # Yeniçeri börkü: uzun keçe başlık, arkaya sarkan yatırma
+    rb = rim + 0.028
+    bork = [(1.02, rb - 0.035), (1.05, rb - 0.01), (1.0, rb + 0.03)]
+    for k in range(1, 9):
+        t = k / 8
+        bork.append((0.98 - 0.22 * t, rb + 0.03 + 0.16 * t))
+    bork += [(0.70, rb + 0.20), (0.0, rb + 0.205)]
+    lathe("Bork", bork, 48, mat("felt_white"))
+    band = [(1.07, rb - 0.035), (1.08, rb - 0.01), (1.07, rb + 0.02)]
+    lathe("BorkBand", band, 48, mat("sash"))
+    def flapw(p):
+        w = np.zeros(len(BONES)); t = np.clip((rim + 0.2 - p[1]) / 0.55, 0, 1)
+        w[BI["head"]] = 1 - t; w[BI["chest"]] = t; return w
+    fv, ff, fu = [], [], []
+    for r_ in range(11):
+        t = r_ / 10
+        y = rim + 0.19 - 0.58 * t
+        z = HCZ + RZ * (0.55 + 0.6 * min(1, t * 3)) + 0.02 * t
+        for c in range(5):
+            x = (c / 4 - 0.5) * (0.09 + 0.06 * t)
+            fv.append([x, y, z + 0.015 * math.cos((c / 4 - 0.5) * math.pi)])
+            fu.append((c / 4, t))
+    for r_ in range(10):
+        for c in range(4):
+            i0 = r_ * 5 + c
+            ff.append([i0, i0 + 1, i0 + 6, i0 + 5])
+    make_obj("BorkFlap", np.array(fv), ff, [fu[i] for f in ff for i in f], np.array([flapw(p) for p in fv]), [mat("felt_white", double=True)])
 
 # bıyık: ince tüp tellerden
 hair_m = plain("hair", (0.04, 0.028, 0.02), 0.65)
