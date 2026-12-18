@@ -41,6 +41,8 @@ func _ready() -> void:
 			GameState.selected_era = a.split("=")[1]
 		elif a.begins_with("--chapter="):
 			GameState.selected_chapter[GameState.selected_era] = a.split("=")[1]
+		elif a == "--nohud":
+			set_meta("nohud", true)
 		elif a == "--trial":
 			GameState.trial_mode = true
 		elif a.begins_with("--camera="):
@@ -81,6 +83,8 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.name = "HUD"
 	add_child(hud)
+	if has_meta("nohud"):
+		hud.visible = false
 	hud.steer.connect(func(m: float): player.steer_input += m)
 	hud.restart_pressed.connect(_restart)
 	hud.menu_pressed.connect(_to_menu)

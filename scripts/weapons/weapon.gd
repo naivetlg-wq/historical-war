@@ -454,6 +454,11 @@ func _process(delta: float) -> void:
 			if not _swing_hit_done and st > 0.4:
 				_swing_hit_done = true
 				_melee_hit()
+		elif _real_melee():
+			# Gerçek el modeli: kol omuzdan döner (aşağıda uygulanır); vuruş anı
+			if not _swing_hit_done and st > 0.42:
+				_swing_hit_done = true
+				_melee_hit()
 		elif st < 0.25:
 			var k1 := st / 0.25
 			k1 = k1 * k1
@@ -487,6 +492,8 @@ func _process(delta: float) -> void:
 
 	position = _base_pos + reload_off + draw_off + kick_off + swing_off + throw_off + bow_off + Vector3(bob.x + sway.x, bob.y + sway.y, 0)
 	rotation = _base_rot + reload_rot + kick_rot + swing_rot + throw_rot + bow_rot + Vector3(sway.y * 1.5, -sway.x * 1.5, 0)
+	if _swing_t >= 0.0 and _real_melee():
+		_apply_shoulder_swing(clampf(_swing_t, 0.0, 1.0))
 
 	if third_person and player.body and visible:
 		_sync_body(bow_draw)
@@ -500,6 +507,36 @@ func _reload_click(rt: float, at: Array, snd: String) -> void:
 
 
 ## Yay modelinde kirişi, oku ve sağ eli çekiş miktarına göre yerleştirir.
+func _real_melee() -> bool:
+	return is_instance_valid(_model) and String(_model.name).begins_with("Real_") and str(stats.model) in ["sword", "pala"]
+
+
+## Gerçekçi kılıç savuruşu: kol omuz ekseninden döner. Hazırlıkta kılıç sağ omuz üstüne
+## kalkar (bilek geriye kırılır), vuruşta ekranı sağ üstten sol alta çapraz keser, sonra
+## yumuşakça yerine döner. Her vuruşta yön değişir (ters kesik).
+func _apply_shoulder_swing(st: float) -> void:
+	var d := _swing_dir
+	var ang: float
+	if st < 0.3:
+		var k := st / 0.3
+		ang = -0.2 * (1.0 - (1.0 - k) * (1.0 - k))
+	elif st < 0.55:
+		var k := (st - 0.3) / 0.25
+		ang = lerp(-0.2, 0.75, k * k * (3.0 - 2.0 * k) * 0.3 + k * k * 0.7)
+	else:
+		var k := (st - 0.55) / 0.45
+		ang = lerp(0.75, 0.0, k * k * (3.0 - 2.0 * k))
+	var shoulder := Vector3(0.3, -0.42, 0.12)
+	var arm := (position - shoulder).normalized()
+	var move := Vector3(-0.9, -0.3, 0.0) if d > 0 else Vector3(0.9, -0.22, 0.0)
+	var axis := arm.cross(move.normalized()).normalized()
+	var R := Basis(axis, ang)
+	position = shoulder + R * (position - shoulder)
+	var b := Basis.from_euler(rotation)
+	b = Basis(axis, ang * 1.35) * b
+	rotation = b.get_euler()
+
+
 func _update_bow(draw_amt: float) -> void:
 	if _bow.is_empty():
 		return
