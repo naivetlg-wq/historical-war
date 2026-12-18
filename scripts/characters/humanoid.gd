@@ -1198,7 +1198,7 @@ func set_run_speed(v: float) -> void:
 	run_speed = v
 
 
-const ATTACK_TIME := 0.62
+const ATTACK_TIME := 0.8
 
 
 static func _ease_out(x: float) -> float:

@@ -33,6 +33,7 @@ var _kick_side := 0.0
 var _flash_t := 0.0
 var _draw_t := 1.0
 var _auto_reload_delay := -1.0
+const SWING_TIME := 0.72
 var _swing_t := -1.0
 var _swing_hit_done := false
 var _swing_dir := 1.0
@@ -209,11 +210,12 @@ func try_fire() -> bool:
 	if _cooldown > 0.0 or _reloading or _draw_t < 0.8:
 		return false
 	if is_melee():
-		_cooldown = float(stats.fire_interval)
+		# Ağır, okunaklı savuruş: bir vuruş bitmeden yenisi başlamaz
+		_cooldown = maxf(float(stats.fire_interval), SWING_TIME * 0.95)
 		_swing_t = 0.0
 		_swing_hit_done = false
 		_swing_dir = -_swing_dir
-		AudioManager.play("sword_swing", -2.0, 0.12)
+		AudioManager.play("sword_swing", -7.0, 0.08)
 		if third_person and player.body:
 			player.body.play_attack()
 		shot_fired.emit()
@@ -445,7 +447,7 @@ func _process(delta: float) -> void:
 	var swing_off := Vector3.ZERO
 	var swing_rot := Vector3.ZERO
 	if _swing_t >= 0.0:
-		_swing_t += delta / 0.42
+		_swing_t += delta / SWING_TIME
 		var st := clampf(_swing_t, 0.0, 1.0)
 		if stats.model == "kargi":
 			var th := sin(st * PI)
@@ -594,8 +596,10 @@ func _melee_hit() -> void:
 		var dir: Vector3 = (e.global_position - origin)
 		dir.y = 0.0
 		dir = dir.normalized()
-		e.take_hit(float(stats.damage), e.aim_point(), dir, false, float(stats.get("armor_pierce", 0.0)))
+		# yavaşlayan savuruşta saniyedeki hasar aynı kalsın
+		var dmg := float(stats.damage) * maxf(1.0, SWING_TIME * 0.95 / maxf(0.1, float(stats.fire_interval)))
+		e.take_hit(dmg, e.aim_point(), dir, false, float(stats.get("armor_pierce", 0.0)))
 		hit += 1
 	if hit > 0:
-		AudioManager.play("sword_hit", 0.0, 0.1)
+		AudioManager.play("sword_hit", -4.0, 0.1)
 		player.add_trauma(0.18)

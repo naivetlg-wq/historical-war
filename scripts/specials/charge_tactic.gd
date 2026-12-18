@@ -17,6 +17,7 @@ var _rng := RandomNumberGenerator.new()
 var _musket := false            # tüfekli hücum: ilerlerken art arda yaylım ateşi
 const FIRE_TIMES := [2.0, 4.4, 6.8, 9.0]
 var _fire_i := 0
+var _last_clash := -1.0
 
 
 func activate() -> void:
@@ -195,7 +196,9 @@ func _process(delta: float) -> void:
 				if randf() < 0.5:
 					u.body.play_attack()
 				_kill(en, Vector3(dir.x, 0, dir.z) if dir.length() > 0.01 else Vector3.FORWARD)
-				AudioManager.play_at("sword_hit", world_pos, 0.0, 0.1)
+				if _t - _last_clash > 0.45:
+					_last_clash = _t
+					AudioManager.play_at("sword_hit", world_pos, -5.0, 0.1)
 	if _musket and _fire_i < FIRE_TIMES.size() and _t >= FIRE_TIMES[_fire_i]:
 		_fire_i += 1
 		_musket_volley()
