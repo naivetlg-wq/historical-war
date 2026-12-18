@@ -78,7 +78,7 @@ func _ready() -> void:
 	head.add_child(camera)
 	camera.make_current()
 	_build_body(unit)
-	set_camera_mode(int(GameState.settings.get("camera_mode", 1)) == 0)
+	set_camera_mode(false)   # oyun yalnızca birinci şahıs
 	_shake_noise.frequency = 2.5
 	_start_z = global_position.z
 	_build_ambient_particles()

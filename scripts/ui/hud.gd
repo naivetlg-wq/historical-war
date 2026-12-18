@@ -248,6 +248,7 @@ func _build_buttons() -> void:
 	_tactic_btn.pressed.connect(func(): tactic_switch.emit())
 	_camera_btn = _small_button(tr("KAMERA"))
 	_camera_btn.pressed.connect(func(): camera_toggle.emit())
+	_camera_btn.visible = false   # yalnızca birinci şahıs
 	_victory = _label("", 40, GOLD)
 	_victory.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_victory.modulate.a = 0.0

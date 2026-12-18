@@ -180,10 +180,7 @@ func _next_tactic() -> void:
 
 
 func _toggle_camera() -> void:
-	var tp := not player.third_person
-	player.set_camera_mode(tp)
-	GameState.settings["camera_mode"] = 0 if tp else 1
-	GameState.save_game()
+	pass   # arka kamera kaldırıldı: oyun yalnızca birinci şahıs
 
 
 func popup(text: String, color: Color = Color(0.95, 0.78, 0.4)) -> void:

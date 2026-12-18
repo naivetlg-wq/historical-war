@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Historical War - Tarihi Askerler"
 config/description="Into the Dead tarzı tarihî FPS koşu ve savaş oyunu"
-run/main_scene="res://scenes/ui/main_menu.tscn"
+run/main_scene="res://scenes/ui/intro.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.05, 0.04, 0.03, 1)

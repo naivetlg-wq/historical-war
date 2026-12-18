@@ -8,13 +8,20 @@ const CREAM := Color(0.95, 0.88, 0.76)
 
 var _coins_label: Label
 var _best_label: Label
-var _civ_buttons: Dictionary = {}
-var _age_buttons: Array = []
-var _chapter_box: VBoxContainer
 var _trial_btn: Button
 var _sel_civ := "turks"
+var _home: Control
+var _civ_screen: Control
+var _camp: Control
+var _margins: Array = []
+var _era_tabs: Array = []
+var _map_tex: TextureRect
+var _map_layer: Control
+var _markers: Array = []          # [Button, chapter_id, index]
+var _camp_title: Label
+var _pulse := 0.0
 ## Şimdilik yalnızca Türkler oynanabilir; diğer milletler grafik yenilemesi bitince açılacak.
-const ACTIVE_CIVS := ["turks"]
+const ACTIVE_CIVS := ["turks", "french"]
 var _sel_chapter := ""
 var _info_title: Label
 var _info_body: Label
@@ -48,6 +55,7 @@ func _ready() -> void:
 		GameState.selected_era = "ottoman"
 		_sel_civ = "turks"
 	_select_era(GameState.selected_era if not EraDatabase.get_era(GameState.selected_era).is_empty() else "ottoman", false)
+	_show_screen("home")
 	_refresh()
 	GameState.coins_changed.connect(func(_c): _refresh())
 	AudioManager.play_music("music_menu", -10.0)
@@ -56,22 +64,48 @@ func _ready() -> void:
 
 # ================================================================= Görünüm
 func _build_background() -> void:
-	var bg := TextureRect.new()
+	var base := ColorRect.new()
+	base.color = Color(0.03, 0.02, 0.015)
+	base.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(base)
+
+
+func _cover(path: String) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(path)
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func _shade(alpha_left: float, alpha_right: float) -> TextureRect:
+	var t := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(0.42, 0.22, 0.1), Color(0.14, 0.08, 0.05), Color(0.03, 0.02, 0.02)])
-	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	g.colors = PackedColorArray([Color(0, 0, 0, alpha_left), Color(0, 0, 0, alpha_right)])
 	gt.gradient = g
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.15)
-	gt.fill_to = Vector2(1.1, 1.1)
-	gt.width = 256
-	gt.height = 256
-	bg.texture = gt
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	add_child(bg)
+	gt.width = 64
+	gt.height = 8
+	t.texture = gt
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func _screen_margin(parent: Control) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + side, 28)
+	m.add_theme_constant_override("margin_top", 14)
+	m.add_theme_constant_override("margin_bottom", 16)
+	parent.add_child(m)
+	_margins.append(m)
+	return m
 
 
 func _lbl(text: String, size: int, color: Color = CREAM) -> Label:
@@ -125,135 +159,227 @@ func _card() -> PanelContainer:
 
 
 func _build_layout() -> void:
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_bottom", 16)
-	add_child(margin)
-	_margin = margin
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 10)
-	margin.add_child(root)
+	_build_home()
+	_build_civ_screen()
+	_build_campaign()
 
-	# Başlık satırı
-	var top := HBoxContainer.new()
-	root.add_child(top)
-	var title_box := VBoxContainer.new()
-	title_box.add_theme_constant_override("separation", -6)
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title_box)
-	title_box.add_child(_lbl(tr("HISTORICAL WAR"), 42, GOLD))
-	title_box.add_child(_lbl(tr("TARİHÎ ASKERLER"), 20, CREAM))
-	var stats := VBoxContainer.new()
-	top.add_child(stats)
-	_coins_label = _lbl(tr("Akçe: 0"), 24, GOLD)
+
+# ---------------------------------------------------------------- 1) Karşılama ekranı
+func _build_home() -> void:
+	_home = Control.new()
+	_home.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_home)
+	_home.add_child(_cover("res://assets/ui/menu/menu_bg.jpg"))
+	_home.add_child(_shade(0.78, 0.0))
+	var margin := _screen_margin(_home)
+	_margin = margin
+	var root := HBoxContainer.new()
+	margin.add_child(root)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.custom_minimum_size = Vector2(430, 0)
+	root.add_child(col)
+	var t := _lbl(tr("HISTORICAL WAR"), 58, GOLD)
+	col.add_child(t)
+	var st := _lbl(tr("TARİHÎ ASKERLER"), 24, CREAM)
+	col.add_child(st)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 18)
+	col.add_child(gap)
+	var items := [
+		[tr("KAMPANYA"), func(): _show_screen("civs")],
+		[tr("KARAKTER"), func(): _char_screen.refresh(); _char_screen.visible = true],
+		[tr("MAĞAZA"), func(): _weapons_panel.visible = true; _rebuild_weapons()],
+		[tr("AYARLAR"), func(): _settings_panel.visible = true],
+	]
+	for it in items:
+		var b := _btn(it[0], 28, Vector2(380, 66))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var cb: Callable = it[1]
+		b.pressed.connect(func(): _click(); cb.call())
+		col.add_child(b)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(spacer)
+	var right := VBoxContainer.new()
+	root.add_child(right)
+	_coins_label = _lbl(tr("Akçe: 0"), 26, GOLD)
 	_coins_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_best_label = _lbl("Rekor: 0 m", 19)
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	stats.add_child(_coins_label)
-	stats.add_child(_best_label)
+	right.add_child(_coins_label)
+	right.add_child(_best_label)
+	var rsp := Control.new()
+	rsp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(rsp)
+	var ver := _lbl(tr("Sürüm 0.5  •  HANAK GAME STUDIOS"), 15, Color(0.75, 0.66, 0.52))
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right.add_child(ver)
 
-	# Orta: medeniyet listesi + çağ/bölüm/bilgi kartı
+
+# ---------------------------------------------------------------- 2) Millet seçimi
+func _build_civ_screen() -> void:
+	_civ_screen = Control.new()
+	_civ_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_civ_screen)
+	_civ_screen.add_child(_cover("res://assets/ui/menu/menu_bg.jpg"))
+	_civ_screen.add_child(_shade(0.85, 0.7))
+	var margin := _screen_margin(_civ_screen)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	margin.add_child(vb)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	vb.add_child(top)
+	var back := _btn(tr("◄ GERİ"), 22, Vector2(150, 54))
+	back.pressed.connect(func(): _click(); _show_screen("home"))
+	top.add_child(back)
+	top.add_child(_lbl(tr("MİLLETİNİ SEÇ"), 36, GOLD))
+	var center := CenterContainer.new()
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(center)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 18)
+	center.add_child(grid)
+	for id in EraDatabase.CIV_ORDER:
+		grid.add_child(_civ_card(id))
+
+
+func _civ_card(id: String) -> Control:
+	var open_civ: bool = id in ACTIVE_CIVS
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(340, 205)
+	b.clip_contents = true
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_color = Color(0.75, 0.56, 0.3) if open_civ else Color(0.35, 0.3, 0.25)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	var sh := sb.duplicate()
+	sh.border_color = GOLD
+	sh.set_border_width_all(4)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sh)
+	b.add_theme_stylebox_override("pressed", sh)
+	b.add_theme_stylebox_override("disabled", sb)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var img := "res://assets/ui/menu/civ_%s.jpg" % id
+	b.add_child(_cover(img if ResourceLoader.exists(img) else "res://assets/ui/menu/civ_locked.jpg"))
+	var sh2 := _shade(0.15, 0.75)
+	sh2.rotation_degrees = 0
+	b.add_child(sh2)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.alignment = BoxContainer.ALIGNMENT_END
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.offset_left = 16
+	vb.offset_bottom = -12
+	b.add_child(vb)
+	vb.add_child(_lbl(tr(EraDatabase.CIVS[id].name).to_upper(), 30, GOLD if open_civ else Color(0.6, 0.55, 0.5)))
+	var eras: Array = EraDatabase.CIVS[id].eras
+	var names: Array = []
+	for e in eras:
+		names.append(str(tr(EraDatabase.get_era(e).get("name", ""))))
+	var sub := _lbl(" • ".join(names) if open_civ else tr("Yakında"), 15, CREAM if open_civ else Color(0.55, 0.5, 0.45))
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.custom_minimum_size = Vector2(270, 0)
+	vb.add_child(sub)
+	b.disabled = not open_civ
+	if open_civ:
+		b.pressed.connect(func(): _select_civ(id); _show_screen("campaign"))
+	return b
+
+
+# ---------------------------------------------------------------- 3) Kampanya haritası
+func _build_campaign() -> void:
+	_camp = Control.new()
+	_camp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_camp)
+	var margin := _screen_margin(_camp)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	margin.add_child(vb)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	vb.add_child(top)
+	var back := _btn(tr("◄ GERİ"), 20, Vector2(130, 56))
+	back.pressed.connect(func(): _click(); _show_screen("civs"))
+	top.add_child(back)
+	_camp_title = _lbl("", 28, GOLD)
+	_camp_title.custom_minimum_size = Vector2(190, 0)
+	top.add_child(_camp_title)
+	for i in 3:
+		var ab := _btn("", 15, Vector2(0, 56))
+		ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ab.pressed.connect(_select_age.bind(i))
+		top.add_child(ab)
+		_era_tabs.append(ab)
 	var mid := HBoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid.add_theme_constant_override("separation", 20)
-	root.add_child(mid)
-
-	var civ_card := _card()
-	civ_card.custom_minimum_size = Vector2(250, 0)
-	mid.add_child(civ_card)
-	var civ_scroll := ScrollContainer.new()
-	civ_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	civ_card.add_child(civ_scroll)
-	var civ_list := VBoxContainer.new()
-	civ_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	civ_list.add_theme_constant_override("separation", 8)
-	civ_scroll.add_child(civ_list)
-	civ_list.add_child(_lbl(tr("MEDENİYETLER"), 22, GOLD))
-	for id in EraDatabase.CIV_ORDER:
-		var open_civ: bool = id in ACTIVE_CIVS
-		var b := _btn(tr(EraDatabase.CIVS[id].name) + ("" if open_civ else "  " + tr("(Yakında)")), 20, Vector2(0, 46))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.disabled = not open_civ
-		if open_civ:
-			b.pressed.connect(_select_civ.bind(id))
-		civ_list.add_child(b)
-		_civ_buttons[id] = b
-
+	mid.add_theme_constant_override("separation", 12)
+	vb.add_child(mid)
+	# Harita alanı
+	var frame := PanelContainer.new()
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color(0.05, 0.035, 0.025)
+	fsb.border_color = Color(0.6, 0.45, 0.25)
+	fsb.set_border_width_all(2)
+	fsb.set_corner_radius_all(8)
+	frame.add_theme_stylebox_override("panel", fsb)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_stretch_ratio = 1.9
+	mid.add_child(frame)
+	var holder := Control.new()
+	holder.clip_contents = true
+	frame.add_child(holder)
+	_map_tex = TextureRect.new()
+	_map_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_map_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_map_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_map_tex)
+	_map_layer = Control.new()
+	_map_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_map_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_map_layer)
+	_map_layer.draw.connect(_draw_routes)
+	holder.resized.connect(_layout_markers)
+	# Bilgi kartı
 	var info := _card()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.add_child(info)
+	var ivb := VBoxContainer.new()
+	ivb.add_theme_constant_override("separation", 8)
+	info.add_child(ivb)
+	_info_title = _lbl("", 24, GOLD)
+	_info_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ivb.add_child(_info_title)
 	var iscroll := ScrollContainer.new()
 	iscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	iscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var ivb_outer := VBoxContainer.new()
-	ivb_outer.add_theme_constant_override("separation", 10)
-	info.add_child(ivb_outer)
-	var age_row := HBoxContainer.new()
-	age_row.add_theme_constant_override("separation", 8)
-	ivb_outer.add_child(age_row)
-	for i in 3:
-		var ab := _btn(tr(EraDatabase.AGE_NAMES[i]), 19, Vector2(0, 46))
-		ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ab.pressed.connect(_select_age.bind(i))
-		age_row.add_child(ab)
-		_age_buttons.append(ab)
-	_info_title = _lbl("", 23, GOLD)
-	ivb_outer.add_child(_info_title)
-	# Bölümler solda, açıklama sağda (geniş ekranlarda yan yana sığar)
-	var split := HBoxContainer.new()
-	split.add_theme_constant_override("separation", 14)
-	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ivb_outer.add_child(split)
-	var chscroll := ScrollContainer.new()
-	chscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	chscroll.custom_minimum_size = Vector2(330, 0)
-	chscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	split.add_child(chscroll)
-	_chapter_box = VBoxContainer.new()
-	_chapter_box.add_theme_constant_override("separation", 6)
-	_chapter_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chscroll.add_child(_chapter_box)
-	iscroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split.add_child(iscroll)
-	var ivb := VBoxContainer.new()
-	ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ivb.add_theme_constant_override("separation", 8)
-	iscroll.add_child(ivb)
-	_info_body = _lbl("", 17)
+	ivb.add_child(iscroll)
+	_info_body = _lbl("", 16)
 	_info_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ivb.add_child(_info_body)
-	_start_btn = _btn(tr("SAVAŞA BAŞLA"), 26, Vector2(0, 56))
-	_start_btn.pressed.connect(_start_game)
-	ivb_outer.add_child(_start_btn)
-
-	# Alt düğmeler
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 14)
-	root.add_child(bottom)
-	var cb := _btn(tr("KARAKTER"), 22, Vector2(190, 50))
-	cb.pressed.connect(func():
-		_click()
-		_char_screen.refresh()
-		_char_screen.visible = true)
-	bottom.add_child(cb)
-	var wb := _btn(tr("SİLAHLAR"), 22, Vector2(190, 50))
-	wb.pressed.connect(func(): _click(); _weapons_panel.visible = true; _rebuild_weapons())
-	bottom.add_child(wb)
-	var sbtn := _btn(tr("AYARLAR"), 22, Vector2(190, 50))
-	sbtn.pressed.connect(func(): _click(); _settings_panel.visible = true)
-	bottom.add_child(sbtn)
-	_trial_btn = _btn(tr("DENEME MODU: KAPALI"), 19, Vector2(260, 50))
+	iscroll.add_child(_info_body)
+	_trial_btn = _btn(tr("DENEME MODU: KAPALI"), 15, Vector2(0, 42))
 	_trial_btn.pressed.connect(_toggle_trial)
-	bottom.add_child(_trial_btn)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(spacer)
-	bottom.add_child(_lbl(tr("Sürüm 0.4"), 16, Color(0.7, 0.62, 0.5)))
+	ivb.add_child(_trial_btn)
+	_start_btn = _btn(tr("SAVAŞA BAŞLA"), 26, Vector2(0, 62))
+	_start_btn.pressed.connect(_start_game)
+	ivb.add_child(_start_btn)
+
+
+func _show_screen(name: String) -> void:
+	_home.visible = name == "home"
+	_civ_screen.visible = name == "civs"
+	_camp.visible = name == "campaign"
+	if name == "campaign":
+		_rebuild_chapters()
+		_refresh()
 
 
 func _overlay_panel(title: String) -> Array:
@@ -290,7 +416,7 @@ func _overlay_panel(title: String) -> Array:
 
 
 func _build_weapons_panel() -> void:
-	var r := _overlay_panel(tr("SİLAH DÜKKÂNI"))
+	var r := _overlay_panel(tr("MAĞAZA – SİLAH DÜKKÂNI"))
 	_weapons_panel = r[0]
 	_weapons_box = r[1]
 
@@ -393,10 +519,11 @@ func _apply_safe_area() -> void:
 		var k := vp.x / float(win.x)
 		left = max(28.0, safe.position.x * k + 8.0)
 		right = max(28.0, (win.x - safe.end.x) * k + 8.0)
-	_margin.add_theme_constant_override("margin_left", int(left))
-	_margin.add_theme_constant_override("margin_right", int(right))
-	if win.y > 0 and safe.size.y > 0 and safe.end.y < win.y:
-		_margin.add_theme_constant_override("margin_bottom", int(max(16.0, (win.y - safe.end.y) * vp.y / float(win.y) + 6.0)))
+	for mg in _margins:
+		mg.add_theme_constant_override("margin_left", int(left))
+		mg.add_theme_constant_override("margin_right", int(right))
+		if win.y > 0 and safe.size.y > 0 and safe.end.y < win.y:
+			mg.add_theme_constant_override("margin_bottom", int(max(16.0, (win.y - safe.end.y) * vp.y / float(win.y) + 6.0)))
 	if _char_screen:
 		_char_screen.apply_insets(left, right)
 	_resize_overlays()
@@ -439,19 +566,6 @@ func _build_settings_panel() -> void:
 		get_tree().reload_current_scene())
 	lrow.add_child(lopt)
 
-	var crow := HBoxContainer.new()
-	box.add_child(crow)
-	var cl := _lbl("Kamera", 22)
-	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	crow.add_child(cl)
-	var copt := OptionButton.new()
-	copt.add_theme_font_size_override("font_size", 22)
-	copt.custom_minimum_size = Vector2(320, 52)
-	for t in [tr("Arkadan (3. şahıs)"), tr("Birinci şahıs")]:
-		copt.add_item(t)
-	copt.selected = int(GameState.settings.get("camera_mode", 1))
-	copt.item_selected.connect(func(i): GameState.set_setting("camera_mode", i))
-	crow.add_child(copt)
 
 	var perf := CheckButton.new()
 	perf.text = tr("Performans modu (zayıf telefonlar için, 30 FPS)")
@@ -503,16 +617,13 @@ func _click() -> void:
 func _refresh() -> void:
 	_coins_label.text = tr("Akçe: %d") % GameState.coins
 	_best_label.text = tr("Rekor: %d m") % GameState.best_distance
-	for id in _civ_buttons:
-		var b: Button = _civ_buttons[id]
-		b.add_theme_color_override("font_color", GOLD if id == _sel_civ else (CREAM if id in ACTIVE_CIVS else Color(0.5, 0.47, 0.42)))
+	_camp_title.text = tr(EraDatabase.CIVS[_sel_civ].name).to_upper()
 	var eras: Array = EraDatabase.CIVS[_sel_civ].eras
 	for i in 3:
-		var ab: Button = _age_buttons[i]
+		var ab: Button = _era_tabs[i]
 		var e := EraDatabase.get_era(eras[i])
 		var locked := not EraDatabase.is_unlocked(eras[i])
-		ab.text = tr("%s%s\n%s") % [tr(EraDatabase.AGE_NAMES[i]), tr("  (Kilitli)") if locked else "", tr(e.name)]
-		ab.add_theme_font_size_override("font_size", 15)
+		ab.text = "%s%s\n%s" % [tr(EraDatabase.AGE_NAMES[i]), ("  🔒" if locked else ""), tr(e.name)]
 		ab.add_theme_color_override("font_color", GOLD if eras[i] == GameState.selected_era else (Color(0.6, 0.55, 0.5) if locked else CREAM))
 	_trial_btn.text = tr("DENEME MODU: %s") % (tr("AÇIK") if GameState.trial_mode else tr("KAPALI"))
 	_trial_btn.add_theme_color_override("font_color", GOLD if GameState.trial_mode else CREAM)
@@ -547,38 +658,135 @@ func _select_era(id: String, click: bool = true) -> void:
 	_refresh()
 
 
+## Haritadaki savaş noktaları: kazanılan (altın ✓), açık (kırmızı, nabız gibi atar), kilitli (gri).
 func _rebuild_chapters() -> void:
-	for c in _chapter_box.get_children():
-		c.queue_free()
+	if _map_layer == null:
+		return
+	for m in _markers:
+		(m[0] as Control).queue_free()
+	_markers.clear()
 	var id := GameState.selected_era
+	if CampaignData.has_map(id):
+		_map_tex.texture = load(CampaignData.MAPS[id].image)
 	var chs := EraDatabase.chapters(id)
 	for i in chs.size():
 		var ch: Dictionary = chs[i]
 		var open := EraDatabase.is_chapter_unlocked(id, i)
 		var done := GameState.is_chapter_done(id, ch.id)
-		var b := _btn(tr("%s\n%s%s") % [tr(ch.name), tr(ch.year), tr("  • KAZANILDI") if done else ("" if open else tr("  • Kilitli"))], 15, Vector2(0, 50))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(54, 54)
+		b.size = Vector2(54, 54)
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(27)
+		sb.set_border_width_all(4)
+		if done:
+			sb.bg_color = Color(0.85, 0.65, 0.2)
+			sb.border_color = Color(0.3, 0.18, 0.05)
+			b.text = "✓"
+		elif open:
+			sb.bg_color = Color(0.7, 0.08, 0.05)
+			sb.border_color = Color(1.0, 0.85, 0.5)
+			b.text = str(i + 1)
+		else:
+			sb.bg_color = Color(0.25, 0.22, 0.2)
+			sb.border_color = Color(0.5, 0.45, 0.4)
+			b.text = "🔒"
+		if ch.id == _sel_chapter:
+			sb.border_color = Color(1, 0.95, 0.7)
+			sb.set_border_width_all(6)
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, sb)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.add_theme_font_size_override("font_size", 22)
+		b.add_theme_color_override("font_color", Color(1, 0.96, 0.85))
+		b.add_theme_color_override("font_disabled_color", Color(0.8, 0.75, 0.7))
 		b.disabled = not open
-		b.add_theme_color_override("font_color", GOLD if ch.id == _sel_chapter else CREAM)
+		b.pivot_offset = Vector2(27, 27)
+		var tag := PanelContainer.new()
+		var tsb := StyleBoxFlat.new()
+		tsb.bg_color = Color(0.08, 0.05, 0.03, 0.78)
+		tsb.set_corner_radius_all(6)
+		tsb.set_content_margin_all(5)
+		tag.add_theme_stylebox_override("panel", tsb)
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lbl := _lbl("%s\n%s" % [tr(ch.name), tr(ch.year)], 15, CREAM if open else Color(0.75, 0.7, 0.62))
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.add_child(lbl)
+		b.add_child(tag)
+		# yazı: tek sıradakiler noktanın altında, çift sıradakiler üstünde (yakın savaşlar çakışmasın)
+		tag.resized.connect(func():
+			tag.position = Vector2(27 - tag.size.x * 0.5, 58 if i % 2 == 0 else -tag.size.y - 4))
 		b.pressed.connect(func():
 			_click()
 			_sel_chapter = ch.id
 			GameState.selected_chapter[id] = ch.id
 			_rebuild_chapters()
 			_update_info())
-		_chapter_box.add_child(b)
+		_map_layer.add_child(b)
+		_markers.append([b, ch.id, i])
+	_map_layer.mouse_filter = Control.MOUSE_FILTER_PASS
+	_layout_markers.call_deferred()
+
+
+func _map_rect() -> Rect2:
+	var area: Vector2 = _map_layer.size
+	if _map_tex.texture == null or area.x <= 0:
+		return Rect2(Vector2.ZERO, area)
+	var ts := _map_tex.texture.get_size()
+	var k: float = min(area.x / ts.x, area.y / ts.y)
+	var sz := ts * k
+	return Rect2((area - sz) * 0.5, sz)
+
+
+func _layout_markers() -> void:
+	if not CampaignData.has_map(GameState.selected_era):
+		return
+	var r := _map_rect()
+	for m in _markers:
+		var uv := CampaignData.uv(GameState.selected_era, m[1])
+		(m[0] as Control).position = r.position + uv * r.size - Vector2(27, 27)
+	_map_layer.queue_redraw()
+
+
+## Bölümler arası ilerleme yolu (kesik çizgi), kazanılan kısım altın.
+func _draw_routes() -> void:
+	if _markers.size() < 2:
+		return
+	var id := GameState.selected_era
+	for k in range(1, _markers.size()):
+		var a: Vector2 = (_markers[k - 1][0] as Control).position + Vector2(27, 27)
+		var c: Vector2 = (_markers[k][0] as Control).position + Vector2(27, 27)
+		var done := GameState.is_chapter_done(id, _markers[k - 1][1])
+		var col := Color(0.95, 0.75, 0.3, 0.95) if done else Color(0.25, 0.15, 0.08, 0.8)
+		var d := a.distance_to(c)
+		var n := int(d / 16.0)
+		for j in n:
+			if j % 2 == 0:
+				_map_layer.draw_line(a.lerp(c, float(j) / n), a.lerp(c, float(j + 1) / n), col, 4.0, true)
+
+
+func _process(delta: float) -> void:
+	if _camp == null or not _camp.visible:
+		return
+	_pulse += delta * 3.0
+	var id := GameState.selected_era
+	for m in _markers:
+		var b: Button = m[0]
+		var open := not b.disabled and not GameState.is_chapter_done(id, m[1])
+		b.scale = Vector2.ONE * (1.0 + 0.1 * sin(_pulse)) if open else Vector2.ONE
 
 
 func _update_info() -> void:
 	var id := GameState.selected_era
 	var era := EraDatabase.get_era(id)
-	_info_title.text = tr("%s – %s") % [tr(EraDatabase.CIVS[_sel_civ].name), tr(era.name)]
 	var ch := EraDatabase.get_chapter(id, _sel_chapter)
+	_info_title.text = tr(ch.name) if not ch.is_empty() else tr(era.name)
 	var body := ""
 	if not ch.is_empty():
-		body += tr("%s\nKarşındaki ordu: %s\nHedef: %d m (zafer)  •  Harita: %s\n\n") % [tr(ch.desc), tr(EraDatabase.faction_name(ch.enemy)), int(ch.goal), tr(EraDatabase.get_biome(ch.biome).name)]
+		body += tr("%s  •  %s\n\n%s\n\nKarşındaki ordu: %s\nHedef: %d m (zafer)\nHarita: %s\n\n") % [tr(ch.year), tr(era.name), tr(ch.desc), tr(EraDatabase.faction_name(ch.enemy)), int(ch.goal), tr(EraDatabase.get_biome(ch.biome).name)]
 	var unit := GameState.current_rank()
-	body += tr("Birliğin: %s%s  •  Asker dili: %s\n") % [tr(unit.name), tr("  (atlı)") if unit.get("mounted", false) else "", tr(EraDatabase.CIVS[_sel_civ].lang)]
+	body += tr("Birliğin: %s%s\nAsker dili: %s\n") % [tr(unit.name), tr("  (atlı)") if unit.get("mounted", false) else "", tr(EraDatabase.CIVS[_sel_civ].lang)]
 	var tnames: Array = []
 	var all_t: Array = era.get("tactics", [])
 	for i in all_t.size():
@@ -587,8 +795,6 @@ func _update_info() -> void:
 	body += tr("Taktikler: %s\n") % ", ".join(tnames)
 	if GameState.trial_mode:
 		body += tr("\nDENEME MODU: Bütün medeniyetler, çağlar, birlikler, silahlar ve taktikler açık. Akçe ve rekor kaydedilmez.")
-	else:
-		body += tr("\nNasıl oynanır: Sol tarafta parmağını kaydırarak kaç, ATEŞ'e bas, gösterge dolunca taktiği kullan. TAKTİK ► ile taktik değiştir.")
 	_info_body.text = body
 	var unlocked := EraDatabase.is_unlocked(id)
 	_start_btn.disabled = not unlocked
