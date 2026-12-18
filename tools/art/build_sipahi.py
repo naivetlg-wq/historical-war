@@ -451,7 +451,17 @@ make_obj("Moustache", np.array(mv), mfaces, muv, w, [hair_m])
 
 # ------------------------------------------------------------------ dışa aktar
 bpy.ops.object.select_all(action="SELECT")
-bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_skins=True,
+for img in bpy.data.images:          # mobil: dokular küçük, normal haritalar daha küçük
+    if img.size[0] == 0:
+        continue
+    tgt = 1024 if img.name.startswith("skin_albedo") else 512
+    if "normal" in img.name and not img.name.startswith("skin"):
+        tgt = 512
+    if img.size[0] > tgt:
+        img.scale(tgt, tgt)
+GDIR = "/home/claude/historical-war/assets/models/soldiers"
+bpy.ops.export_scene.gltf(filepath=os.path.join(GDIR, VARIANT + ".gltf"), export_format="GLTF_SEPARATE",
+                          export_texture_dir="tex", use_selection=True, export_skins=True,
                           export_animations=False, export_apply=False, export_image_format="JPEG",
                           export_jpeg_quality=88)
 bpy.ops.wm.save_as_mainfile(filepath=OUT.replace(".glb", ".blend"))

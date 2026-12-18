@@ -61,10 +61,10 @@ var _recording := false
 static var _body_cache: Dictionary = {}
 ## Gerçekçi (iskeletli) modeller: outfit adı -> GLB yolu. Yoksa eski prosedürel gövde kullanılır.
 const REAL_MODELS := {
-	"sipahi": "res://assets/models/soldiers/sipahi.glb",
-	"yeniceri": "res://assets/models/soldiers/yeniceri.glb",
-	"turk_ancient": "res://assets/models/soldiers/turk_ancient.glb",
-	"turk_medieval": "res://assets/models/soldiers/turk_medieval.glb",
+	"sipahi": "res://assets/models/soldiers/sipahi.gltf",
+	"yeniceri": "res://assets/models/soldiers/yeniceri.gltf",
+	"turk_ancient": "res://assets/models/soldiers/turk_ancient.gltf",
+	"turk_medieval": "res://assets/models/soldiers/turk_medieval.gltf",
 }
 static var _real_cache: Dictionary = {}
 var _real_root: Node3D
