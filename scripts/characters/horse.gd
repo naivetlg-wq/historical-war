@@ -15,6 +15,14 @@ var _death_side := 1.0
 var _rear := 0.0
 
 static var _cache: Dictionary = {}
+const REAL_PATH := "res://assets/models/horse/horse.gltf"
+static var _real_scene: PackedScene = null
+static var _real_tried := false
+static var _mat_cache: Dictionary = {}
+var _real_root: Node3D
+var _skel: Skeleton3D
+var _map: Array = []
+var _frame: Transform3D
 
 
 func build(coat: Color, blanket: Color, armored: bool = false) -> void:
@@ -26,6 +34,8 @@ func build(coat: Color, blanket: Color, armored: bool = false) -> void:
 		var up := _bone("u" + leg[0], bones.body, leg[1])
 		_bone("l" + leg[0], up, Vector3(0, -0.5, 0))
 	_bone("tail", bones.body, Vector3(0, 0.15, 0.86))
+	if _try_real(coat, blanket, armored):
+		return
 	var key := "%s|%s|%s" % [coat, blanket, armored]
 	var parts: Array
 	if _cache.has(key):
@@ -37,6 +47,138 @@ func build(coat: Color, blanket: Color, armored: bool = false) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = p[1]
 		bones[p[0]].add_child(mi)
+
+
+# ---------------------------------------------------------------- gerçekçi at
+func _try_real(coat: Color, blanket: Color, armored: bool) -> bool:
+	if not bool(GameState.settings.get("real_models", true)):
+		return false
+	if not _real_tried:
+		_real_tried = true
+		if ResourceLoader.exists(REAL_PATH):
+			_real_scene = load(REAL_PATH)
+	if _real_scene == null:
+		return false
+	_real_root = _real_scene.instantiate()
+	add_child(_real_root)
+	_skel = _find_skel(_real_root)
+	if _skel == null:
+		_real_root.queue_free()
+		return false
+	_frame = _rel(_skel)
+	var gpos := {}
+	for n in bones.keys():
+		var i := _skel.find_bone(n)
+		if i >= 0:
+			gpos[n] = _frame * _skel.get_bone_global_rest(i).origin
+	for n in gpos.keys():
+		var node: Node3D = bones[n]
+		var par := node.get_parent() as Node3D
+		var ppos: Vector3 = gpos.get(String(par.name), Vector3.ZERO) if par != self else Vector3.ZERO
+		node.position = gpos[n] - ppos
+	for n in bones.keys():
+		var i := _skel.find_bone(n)
+		if i < 0:
+			continue
+		var pi := _skel.get_bone_parent(i)
+		var hb: Basis = (_frame.basis * _skel.get_bone_global_rest(i).basis).orthonormalized()
+		var hp: Basis = (_frame.basis * (_skel.get_bone_global_rest(pi).basis if pi >= 0 else Basis())).orthonormalized()
+		_map.append([i, bones[n], hp.inverse(), hb, pi < 0])
+	_skel.reset_bone_poses()
+	var mats := _real_mats(coat, blanket)
+	for mi in _real_root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for s in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(s)
+			var nm := src.resource_name if src else ""
+			if mats.has(nm):
+				m.set_surface_override_material(s, mats[nm])
+	if armored:
+		# ağır süvari: göğüs ve boyun zırhı (eski parçalar) gövdeye eklenir
+		var mm := Mats.metal(Color(0.55, 0.55, 0.58), 0.35)
+		var a := MeshMerger.new()
+		a.add_part(MeshMerger.sphere(0.36, 12, 8), mm, Vector3(0, -0.02, -0.5), Vector3.ZERO, Vector3(0.95, 0.95, 0.8))
+		var ai := MeshInstance3D.new()
+		ai.mesh = a.build()
+		bones.body.add_child(ai)
+	return true
+
+
+static func _real_mats(coat: Color, blanket: Color) -> Dictionary:
+	var key := "%s|%s" % [coat, blanket]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var det: Texture2D = load("res://assets/models/horse/coat_detail.png") if ResourceLoader.exists("res://assets/models/horse/coat_detail.png") else null
+	var c := StandardMaterial3D.new()
+	c.albedo_color = coat
+	c.vertex_color_use_as_albedo = true
+	c.roughness = 0.62
+	c.metallic_specular = 0.35
+	if det:
+		c.albedo_texture = det
+		c.uv1_triplanar = true
+		c.uv1_scale = Vector3(5, 5, 5)
+	c.rim_enabled = true
+	c.rim = 0.25
+	c.rim_tint = 0.6
+	var h := StandardMaterial3D.new()
+	h.albedo_color = Color(0.06, 0.045, 0.035) if coat.get_luminance() < 0.55 else coat.lightened(0.25)
+	h.roughness = 0.55
+	if det:
+		h.albedo_texture = det
+		h.uv1_triplanar = true
+		h.uv1_scale = Vector3(14, 3, 14)
+	var hf := StandardMaterial3D.new()
+	hf.albedo_color = Color(0.07, 0.065, 0.06)
+	hf.roughness = 0.4
+	var bl := StandardMaterial3D.new()
+	bl.albedo_color = blanket
+	bl.roughness = 0.85
+	if det:
+		bl.albedo_texture = det
+		bl.uv1_triplanar = true
+		bl.uv1_scale = Vector3(9, 9, 9)
+	bl.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var le := StandardMaterial3D.new()
+	le.albedo_color = Color(0.2, 0.11, 0.05)
+	le.roughness = 0.5
+	var d := {"coat": c, "hair": h, "hoof": hf, "blanket": bl, "leather": le}
+	_mat_cache[key] = d
+	return d
+
+
+static func _find_skel(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for ch in n.get_children():
+		var r := _find_skel(ch)
+		if r:
+			return r
+	return null
+
+
+func _rel(n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var c: Node = n
+	while c != null and c != self:
+		if c is Node3D:
+			t = (c as Node3D).transform * t
+		c = c.get_parent()
+	return t
+
+
+func _sync() -> void:
+	if _skel == null:
+		return
+	for e in _map:
+		var node: Node3D = e[1]
+		var q: Basis = e[2] * node.transform.basis * e[3]
+		_skel.set_bone_pose_rotation(e[0], q.get_rotation_quaternion())
+		if e[4]:
+			_skel.set_bone_pose_position(e[0], _frame.affine_inverse() * node.position)
+		else:
+			_skel.set_bone_pose_position(e[0], e[2] * node.position)
 
 
 func _bone(n: String, parent: Node3D, pos: Vector3) -> Node3D:
@@ -129,6 +271,11 @@ func rear() -> void:
 
 
 func _process(delta: float) -> void:
+	_anim(delta)
+	_sync()
+
+
+func _anim(delta: float) -> void:
 	var b := bones
 	if _dead:
 		_death_t += delta
