@@ -710,4 +710,5 @@ const EN := {
 	"Birliğin: %s%s\nAsker dili: %s\n": "Your unit: %s%s\nSoldiers' language: %s\n",
 	"\n🔒 Bu dönem henüz kilitli: %s\n": "\n🔒 This era is still locked: %s\n",
 	"Geçmek için dokun": "Tap to skip",
+	"A / D veya ◄ ►: kaç   •   Sol tık / Boşluk: saldır   •   R: doldur   •   Sağ tık / Q: özel saldırı   •   Tekerlek / Tab: silah   •   T: taktik   •   Esc: duraklat": "A / D or ◄ ►: dodge   •   Left click / Space: attack   •   R: reload   •   Right click / Q: special   •   Wheel / Tab: weapon   •   T: tactic   •   Esc: pause",
 }

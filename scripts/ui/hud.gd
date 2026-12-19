@@ -112,6 +112,8 @@ func _touch_button(action: String, radius: int, fill: Color, ring: Color, text: 
 	b.shape_centered = true
 	b.action = action
 	b.visibility_mode = TouchScreenButton.VISIBILITY_ALWAYS
+	if GameState.is_desktop():
+		b.modulate = Color(1, 1, 1, 0)        # bilgisayarda dokunmatik butonlar görünmez; klavye-fare kullanılır
 	add_child(b)
 	var l := _label(text, font)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -189,7 +191,8 @@ func _build_top_bar() -> void:
 	row.add_child(_kills_label)
 	row.add_child(_coins_label)
 
-	_hint = _label(tr("◄  Sol tarafta parmağını kaydırarak sağa-sola kaç  ►"), 24, Color(1, 1, 1, 0.85))
+	_hint = _label(tr("A / D veya ◄ ►: kaç   •   Sol tık / Boşluk: saldır   •   R: doldur   •   Sağ tık / Q: özel saldırı   •   Tekerlek / Tab: silah   •   T: taktik   •   Esc: duraklat")
+		if GameState.is_desktop() else tr("◄  Sol tarafta parmağını kaydırarak sağa-sola kaç  ►"), 17 if GameState.is_desktop() else 24, Color(1, 1, 1, 0.85))
 	_root.add_child(_hint)
 
 

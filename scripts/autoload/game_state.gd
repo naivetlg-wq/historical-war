@@ -65,6 +65,33 @@ func _setup_input_map() -> void:
 	_add_key_action("special", [KEY_Q, KEY_E])
 	_add_key_action("switch_weapon", [KEY_TAB, KEY_1])
 	_add_key_action("pause", [KEY_ESCAPE, KEY_P])
+	_add_key_action("tactic", [KEY_T])
+	_add_key_action("fullscreen", [KEY_F11])
+	if is_desktop():
+		# Bilgisayar: sol tık saldırı, sağ tık özel saldırı, tekerlek silah değiştirir
+		_add_mouse_action("fire", MOUSE_BUTTON_LEFT)
+		_add_mouse_action("special", MOUSE_BUTTON_RIGHT)
+		_add_mouse_action("switch_weapon", MOUSE_BUTTON_WHEEL_UP)
+		_add_mouse_action("switch_weapon", MOUSE_BUTTON_WHEEL_DOWN)
+
+
+## Bilgisayar sürümü mü (Windows/Linux/macOS)? Telefonda dokunmatik arayüz kullanılır.
+static func is_desktop() -> bool:
+	return not OS.has_feature("mobile") and not OS.has_feature("web_android") and not OS.has_feature("web_ios")
+
+
+func _add_mouse_action(action: String, button: MouseButton) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("fullscreen"):
+		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func _add_key_action(action: String, keys: Array) -> void:

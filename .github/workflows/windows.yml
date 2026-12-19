@@ -1,0 +1,47 @@
+# Windows (bilgisayar) derlemesi. Sonuç: HistoricalWar_Windows.zip -> "windows-son" sürümünde.
+name: Windows derlemesi
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GODOT_VERSION: "4.7.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot ve şablonları indir
+        run: |
+          set -e
+          V=${GODOT_VERSION}
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && mv Godot_v${V}-stable_linux.x86_64 godot && chmod +x godot
+          curl -sSL -o tpl.tpz "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz"
+          TDIR="$HOME/.local/share/godot/export_templates/${V}.stable"
+          mkdir -p "$TDIR" && unzip -q tpl.tpz -d tpl && cp -R tpl/templates/* "$TDIR/" && rm -rf tpl tpl.tpz
+
+      - name: Windows .exe oluştur
+        run: |
+          set -e
+          timeout 15m ./godot --headless --path . --import || true
+          mkdir -p build/windows
+          timeout 30m ./godot --headless --path . --export-release "Windows" build/windows/HistoricalWar.exe 2>&1 | tee export.log
+          ls -la build/windows
+          test -f build/windows/HistoricalWar.exe
+          cd build/windows && zip -r ../HistoricalWar_Windows.zip . && cd ../..
+          ls -la build
+
+      - name: İndirilebilir sürüm olarak yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-son --yes --cleanup-tag || true
+          gh release create windows-son build/HistoricalWar_Windows.zip --title "Historical War - Windows (son)" --notes "Bilgisayar sürümü: zip'i açıp HistoricalWar.exe'ye çift tıkla." --latest=false

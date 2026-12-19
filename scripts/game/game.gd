@@ -208,6 +208,8 @@ func _process(delta: float) -> void:
 		_last_level = lvl
 		hud.show_popup(tr("DÜŞMAN GÜÇLENİYOR!  Seviye %d") % (lvl + 1), Color(1.0, 0.45, 0.35))
 	hud.set_meter(meter, meter >= METER_MAX)
+	if Input.is_action_just_pressed("tactic"):
+		_next_tactic()
 	if Input.is_action_just_pressed("special"):
 		try_special()
 	# Bölüm hedefi: zafer
