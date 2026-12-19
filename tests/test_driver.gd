@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 		game.meter = game.METER_MAX
 		special_used = game.try_special()
 		print("[TEST] özel saldırı tetiklendi: ", special_used, " öndeki düşman: ", game.spawner.enemies_ahead(95.0).size())
-	if t > 14.0 and not switched_gun:
+	if (t > 14.0 and game.kills > 0 or t > 19.0) and not switched_gun:
 		switched_gun = true
 		print("[TEST] kılıçla öldürme: ", game.kills)
 		sword_kills = game.kills
