@@ -5,9 +5,9 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
 uniform sampler2D wave_a : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D wave_b : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D foam_noise : filter_linear_mipmap, repeat_enable;
-uniform vec3 shallow : source_color = vec3(0.42, 0.86, 0.78);
-uniform vec3 mid : source_color = vec3(0.13, 0.62, 0.66);
-uniform vec3 deep : source_color = vec3(0.05, 0.27, 0.42);
+uniform vec3 shallow : source_color = vec3(0.32, 0.8, 0.72);
+uniform vec3 mid : source_color = vec3(0.08, 0.55, 0.6);
+uniform vec3 deep : source_color = vec3(0.03, 0.22, 0.36);
 varying vec3 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -26,7 +26,7 @@ void fragment() {
 	vec3 na = texture(wave_a, uv * 0.025 + vec2(TIME * 0.012, TIME * 0.008)).rgb;
 	vec3 nb = texture(wave_b, uv * 0.06 - vec2(TIME * 0.02, -TIME * 0.015)).rgb;
 	NORMAL_MAP = normalize(na + nb - 1.0);
-	NORMAL_MAP_DEPTH = 0.7;
+	NORMAL_MAP_DEPTH = 0.45;
 	// kıyı köpüğü: kıyıya koşan şeritler + sığ su kenarı
 	float fn = texture(foam_noise, uv * 0.05 + vec2(TIME * 0.01)).r;
 	float band = sin(depth * 4.0 - TIME * 1.6 + fn * 6.0) * 0.5 + 0.5;
@@ -35,9 +35,9 @@ void fragment() {
 	float fn2 = texture(foam_noise, uv * 0.18 - vec2(TIME * 0.03)).r;
 	foam = clamp(foam * smoothstep(0.3, 0.6, fn2 + 0.2), 0.0, 1.0);
 	ALBEDO = mix(col, vec3(0.97, 0.98, 0.96), foam);
-	ROUGHNESS = mix(0.06, 0.6, foam);
-	SPECULAR = 0.55;
+	ROUGHNESS = mix(0.18, 0.7, foam);
+	SPECULAR = 0.28;
 	METALLIC = 0.0;
-	ALPHA = clamp(0.38 + depth * 0.35, 0.0, 0.96);
+	ALPHA = clamp(0.5 + depth * 0.4, 0.0, 0.97);
 	ALPHA = max(ALPHA, foam * 0.95);
 }

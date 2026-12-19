@@ -52,15 +52,27 @@ func place(p: Vector3, yaw: float) -> void:
 
 # ------------------------------------------------------------------ efektler
 static func _soft_tex() -> ImageTexture:
-	var n := 64
+	# hacimli toz topağı: yükseklikten sahte normal, güneş üst-soldan, alt-sağ gölgeli
+	var n := 128
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var fn := FastNoiseLite.new(); fn.frequency = 0.09
+	var fn := FastNoiseLite.new(); fn.frequency = 0.045; fn.fractal_octaves = 4
+	var hgt := PackedFloat32Array(); hgt.resize(n * n)
 	for y in n:
 		for x in n:
 			var d := Vector2(x - n / 2.0 + 0.5, y - n / 2.0 + 0.5).length() / (n / 2.0)
-			var a: float = clamp(1.0 - d, 0.0, 1.0)
-			a = a * a * (0.65 + 0.35 * (fn.get_noise_2d(x, y) * 0.5 + 0.5))
-			img.set_pixel(x, y, Color(1, 1, 1, a))
+			var base: float = clamp(1.0 - d * d, 0.0, 1.0)
+			hgt[y * n + x] = base * (0.55 + 0.45 * (fn.get_noise_2d(x, y) * 0.5 + 0.5))
+	var L := Vector3(-0.55, -0.6, 0.6).normalized()
+	for y in n:
+		for x in n:
+			var h := hgt[y * n + x]
+			var hx := hgt[y * n + min(x + 1, n - 1)] - hgt[y * n + max(x - 1, 0)]
+			var hy := hgt[min(y + 1, n - 1) * n + x] - hgt[max(y - 1, 0) * n + x]
+			var nrm := Vector3(-hx * 6.0, -hy * 6.0, 1.0).normalized()
+			var sh: float = clamp(0.62 + 0.5 * nrm.dot(L), 0.35, 1.1)
+			var a: float = smoothstep(0.12, 0.5, h)
+			img.set_pixel(x, y, Color(min(sh * 1.02, 1.0), min(sh, 1.0), min(sh * 0.96, 1.0), a))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
@@ -71,11 +83,14 @@ func _make_particles(col: Color, amount: int, life: float, size_a: float, size_b
 	p.local_coords = false
 	p.emitting = false
 	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0, 0.5, 1)
-	pm.spread = 40.0
-	pm.initial_velocity_min = 0.6
-	pm.initial_velocity_max = 2.2
-	pm.gravity = Vector3(0.35, 0.12, 0.1)
+	pm.direction = Vector3(0, 0.6, 1)
+	pm.spread = 75.0
+	pm.initial_velocity_min = 1.0
+	pm.initial_velocity_max = 3.2
+	pm.gravity = Vector3(0.4, 0.25, 0.1)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 1.2
+	pm.turbulence_noise_scale = 3.0
 	pm.damping_min = 0.8
 	pm.damping_max = 1.6
 	pm.scale_min = size_a
@@ -86,12 +101,12 @@ func _make_particles(col: Color, amount: int, life: float, size_a: float, size_b
 	pm.scale_curve = sct
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.15, 0.7, 1.0])
-	g.colors = PackedColorArray([Color(col, 0.0), Color(col, 0.6), Color(col, 0.35), Color(col, 0.0)])
+	g.colors = PackedColorArray([Color(col, 0.0), Color(col, 0.7), Color(col, 0.38), Color(col, 0.0)])
 	var gt := GradientTexture1D.new(); gt.gradient = g
 	pm.color_ramp = gt
 	pm.angle_min = -180; pm.angle_max = 180
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.5, 0.1, 0.9)
+	pm.emission_box_extents = Vector3(0.7, 0.15, 1.0)
 	p.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * size_b
@@ -112,7 +127,7 @@ func _make_particles(col: Color, amount: int, life: float, size_a: float, size_b
 
 func _make_dust() -> void:
 	var q: int = int(GameState.settings.quality)
-	_dust = _make_particles(Color(0.88, 0.75, 0.57), [160, 300, 460][q], 3.4, 1.8, 3.6)
+	_dust = _make_particles(Color(0.8, 0.6, 0.38), [60, 100, 150][q], 2.3, 2.0, 4.0)
 	add_child(_dust)
 	_dust.position = Vector3(0, 0.4, 0.8)
 	_splash = _make_particles(Color(0.97, 0.98, 0.97), 90, 0.9, 0.6, 1.2)

@@ -15,7 +15,7 @@ func _ready() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world = World.new(); add_child(world); world.build(int(GameState.settings.quality))
 	rider = Rider.new(); add_child(rider); rider.setup(world)
-	rider.place(Vector3(-20, 0, -62), 1.4)
+	rider.place(Vector3(-40, 0, -50), 1.9)
 	rig = CameraRig.new(); add_child(rig); rig.target = rider; rig.snap()
 func _process(d: float) -> void:
 	t += d
