@@ -374,6 +374,10 @@ func _build_campaign() -> void:
 	_trial_btn = _btn(tr("DENEME MODU: KAPALI"), 15, Vector2(0, 42))
 	_trial_btn.pressed.connect(_toggle_trial)
 	ivb.add_child(_trial_btn)
+	if GameState.is_desktop():
+		# Bilgisayar sürümü tam oyundur: deneme (demo) modu yok
+		_trial_btn.visible = false
+		GameState.trial_mode = false
 	_start_btn = _btn(tr("SAVAŞA BAŞLA"), 26, Vector2(0, 62))
 	_start_btn.pressed.connect(_start_game)
 	ivb.add_child(_start_btn)
@@ -811,6 +815,8 @@ func _update_info() -> void:
 
 
 func _toggle_trial() -> void:
+	if GameState.is_desktop():
+		return
 	_click()
 	GameState.trial_mode = not GameState.trial_mode
 	_select_era(GameState.selected_era, false)

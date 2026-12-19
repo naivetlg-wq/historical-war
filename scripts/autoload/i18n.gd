@@ -24,7 +24,7 @@ func _ready() -> void:
 func apply() -> void:
 	var lang := str(GameState.settings.get("language", ""))
 	if lang == "" or not lang in LANGS:
-		lang = "tr"   # varsayılan her zaman Türkçe
+		lang = "en" if GameState.is_desktop() else "tr"   # bilgisayar sürümü İngilizce, telefon Türkçe açılır
 		GameState.settings["language"] = lang
 	_use(lang)
 

@@ -386,7 +386,7 @@ func load_game() -> void:
 			settings["camera_v6"] = true
 		# Sürüm 0.4: 0.3'te telefon diline göre İngilizce seçilmiş olabilir → Türkçeye dön
 		if not s.has("lang_v4"):
-			settings["language"] = "tr"
+			settings["language"] = "en" if is_desktop() else "tr"
 			settings["lang_v4"] = true
 
 
