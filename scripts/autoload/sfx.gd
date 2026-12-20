@@ -11,6 +11,8 @@ var _world: World
 var _gull_t := 6.0
 var _snort_t := 9.0
 var _cache := {}
+## Savaşta tabiat seslerini biraz öne çıkarır (dB)
+var nature_boost := 0.0
 
 
 func _ready() -> void:
@@ -102,6 +104,7 @@ func start_world(w: World, _r: Node3D) -> void:
 
 func stop_world() -> void:
 	_world = null
+	nature_boost = 0.0
 	for p in [_wind, _waves, _trot, _gallop]:
 		p.volume_db = -80.0
 
@@ -111,8 +114,8 @@ func update_world(r: Rider) -> void:
 		return
 	var d := _world.coast_dist(r.position.x, r.position.z)
 	var near_sea: float = clamp(1.0 - (d - 5.0) / 120.0, 0.0, 1.0)
-	_wind.volume_db = lerp(_wind.volume_db, lerp(-8.0, -13.0, near_sea), 0.05)
-	_waves.volume_db = lerp(_waves.volume_db, lerp(-40.0, -4.0, near_sea * near_sea), 0.05)
+	_wind.volume_db = lerp(_wind.volume_db, lerp(-8.0, -13.0, near_sea) + nature_boost, 0.05)
+	_waves.volume_db = lerp(_waves.volume_db, lerp(-40.0, -4.0, near_sea * near_sea) + nature_boost * 1.5, 0.05)
 	var s: float = r.speed
 	var trot_a: float = clamp(s / 3.0, 0.0, 1.0) * (1.0 - clamp((s - 5.0) / 3.0, 0.0, 1.0))
 	var gal_a: float = clamp((s - 5.0) / 3.0, 0.0, 1.0)
@@ -129,7 +132,7 @@ func _process(delta: float) -> void:
 	if _gull_t <= 0.0:
 		_gull_t = randf_range(9.0, 20.0)
 		var dv: float = _waves.volume_db
-		if dv > -20.0:
+		if dv > -24.0:
 			play("gulls2" if randf() < 0.5 else "gulls", randf_range(-12.0, -6.0), randf_range(0.95, 1.05))
 	_snort_t -= delta
 	if _snort_t <= 0.0:

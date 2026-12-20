@@ -69,6 +69,7 @@ func _ready() -> void:
 	rig.snap()
 	_make_arrow_assets()
 	Sfx.start_world(world, hero)
+	Sfx.nature_boost = 4.0
 	Sfx.music("game")
 	_make_hud()
 	_show_intro()
@@ -268,7 +269,7 @@ func fire_arrow(shooter: Unit, from: Vector3, target: Node3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	_arrows.append([mi, from, to, 0.0, dist / 38.0, shooter.team, target, chance])
-	sfx_at("w_turk_yayi" if shooter.team == 0 else "w_ta_yay", from, -10.0, _rng.randf_range(0.92, 1.08))
+	sfx_at("w_turk_yayi" if shooter.team == 0 else "w_ta_yay", from, -6.0, _rng.randf_range(0.92, 1.08))
 	if shooter.team == 1 and _rng.randf() < 0.15:
 		voice(1, "biz_2", shooter.global_position, 6.0)
 
@@ -324,7 +325,7 @@ func _update_arrows(delta: float) -> void:
 
 # ------------------------------------------------------------------ kahraman
 func hero_swing(r: Rider) -> void:
-	sfx_at("sword_swing", r.global_position, 0.0, _rng.randf_range(0.9, 1.05))
+	Sfx.play("sword_swing", -9.0, _rng.randf_range(0.9, 1.05))
 	_slash(r)
 	get_tree().create_timer(0.22, false).timeout.connect(func():
 		if not is_instance_valid(r) or r.dead:
@@ -342,8 +343,8 @@ func hero_swing(r: Rider) -> void:
 					if not u.alive:
 						kills += 1
 		if hits > 0:
-			Sfx.play("sword_hit", 2.0, _rng.randf_range(0.92, 1.08))
-			Sfx.play("hit_flesh", 0.0, _rng.randf_range(0.9, 1.1))
+			Sfx.play("sword_hit", -6.0, _rng.randf_range(0.92, 1.08))
+			Sfx.play("hit_flesh", -9.0, _rng.randf_range(0.9, 1.1))
 			rig.shake = 0.55 if kills > 0 else 0.35
 			_pop(_hit_label, "İSABET!" if kills == 0 else "DÜŞMAN DÜŞTÜ!", Color(1.0, 0.85, 0.4) if kills == 0 else Color(1.0, 0.45, 0.3))
 			if kills > 0:
@@ -471,8 +472,8 @@ func _hero_contact(delta: float) -> void:
 func _on_hero_hurt(_a: float) -> void:
 	_hurt_flash.color.a = 0.4
 	rig.shake = 0.4
-	Sfx.play("player_hurt", 0.0, _rng.randf_range(0.95, 1.05))
-	Sfx.play("hit_armor", -2.0, _rng.randf_range(0.9, 1.1))
+	Sfx.play("player_hurt", -5.0, _rng.randf_range(0.95, 1.05))
+	Sfx.play("hit_armor", -10.0, _rng.randf_range(0.9, 1.1))
 
 
 func _on_hero_died() -> void:
@@ -541,13 +542,25 @@ func voice(team: int, name: String, at: Vector3, cooldown: float) -> void:
 	_voice_cd[key] = _t + cooldown
 	_voice_cd["team%d" % team] = _t + 1.4
 	var d: float = at.distance_to(hero.global_position) if hero else 0.0
-	var db := -1.0 - d * 0.12 + (0.0 if team == 0 else -2.0)
+	var db: float = (-2.0 if name.begins_with("bey") else -4.0) - min(d * 0.06, 8.0) + (0.0 if team == 0 else -1.0)
 	Sfx.play(name, db, _rng.randf_range(0.94, 1.06))
 
 
+## Savaş sesi: uzaklıkla kısılır, aynı anda çok fazla çakışmaz (tabiat sesleri duyulsun)
+var _sfx_times: Array = []
+
 func sfx_at(name: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
-	var d: float = at.distance_to(hero.global_position) if hero else 0.0
-	Sfx.play(name, db - d * 0.15, pitch)
+	var d := at.distance_to(hero.global_position) if hero else 0.0
+	var vol: float = db - 8.0 - min(d * 0.22, 18.0)
+	if vol < -36.0:
+		return
+	var now := Time.get_ticks_msec()
+	while _sfx_times.size() > 0 and now - int(_sfx_times[0]) > 450:
+		_sfx_times.pop_front()
+	if _sfx_times.size() >= 5:
+		return
+	_sfx_times.append(now)
+	Sfx.play(name, vol, pitch)
 
 
 # ------------------------------------------------------------------ emirler
@@ -570,7 +583,7 @@ func give_order(o: String) -> void:
 		_voice_cd["team0"] = -100.0
 		voice(0, "asker_0" if o != "attack" else "asker_1", hero.global_position + f * 6.0, 2.0))
 	if o == "attack":
-		Sfx.play("crowd_allah_allah", -6.0)
+		Sfx.play("crowd_allah_allah", -9.0)
 		for u in units:
 			if u.team == 0 and u.flank > 0.0:
 				get_tree().create_timer(3.0, false).timeout.connect(func(): voice(0, "asker_7", u.global_position, 12.0))
@@ -594,8 +607,36 @@ func _enemy_ai(delta: float) -> void:
 	f.y = 0.0
 	if f.length() > 1.0:
 		facings[1] = f.normalized()
+	_chatter(delta)
 	if strength_ratio(1) < 0.3:
 		orders[1] = "retreat"
+
+
+## Çarpışma sırasında askerler bağırır: bizimkiler Türkçe, Bizanslılar Rumca (daha seyrek)
+var _chat_t := 2.0
+
+func _chatter(delta: float) -> void:
+	_chat_t -= delta
+	if _chat_t > 0.0:
+		return
+	_chat_t = _rng.randf_range(2.2, 4.0)
+	var pool: Array = []
+	for u in units:
+		if u.alive and u.state in [Unit.S.MELEE, Unit.S.MOVE, Unit.S.SHOOT] and u.global_position.distance_to(hero.global_position) < 40.0:
+			pool.append(u)
+	if pool.is_empty():
+		return
+	var u: Unit = pool[_rng.randi() % pool.size()]
+	if u.team == 0:
+		var lines := ["asker_1", "v_turk_old_kilic", "v_turk_old_baskin", "v_turk_old_hilal", "asker_7"]
+		if u.kind == "archer":
+			lines = ["v_turk_old_ok", "asker_1"]
+		voice(0, lines[_rng.randi() % lines.size()], u.global_position, 7.0)
+	elif _rng.randf() < 0.55:
+		var glines := ["biz_1", "biz_0", "biz_3"]
+		if u.kind == "archer":
+			glines = ["biz_2"]
+		voice(1, glines[_rng.randi() % glines.size()], u.global_position, 8.0)
 
 
 # ------------------------------------------------------------------ arayüz
@@ -696,7 +737,7 @@ func _show_intro() -> void:
 
 func _begin() -> void:
 	started = true
-	Sfx.play("war_horn", -4.0)
+	Sfx.play("war_horn", -7.0)
 	Sfx.neigh()
 	_voice_cd["team0"] = -100.0
 	voice(0, "bey_0", hero.global_position, 1.0)
@@ -742,7 +783,7 @@ func _end(win: bool) -> void:
 	if win:
 		_voice_cd["team0"] = -100.0
 		voice(0, "bey_7", hero.global_position, 1.0)
-		get_tree().create_timer(1.8, false).timeout.connect(func(): Sfx.play("crowd_allah_allah", -3.0))
+		get_tree().create_timer(1.8, false).timeout.connect(func(): Sfx.play("crowd_allah_allah", -7.0))
 	var p := UI.dim_panel()
 	hud.add_child(p)
 	var box := VBoxContainer.new()
