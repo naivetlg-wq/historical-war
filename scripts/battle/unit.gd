@@ -66,7 +66,7 @@ func take_hit(dmg: float, from: Vector3) -> void:
 	if not alive:
 		return
 	hp -= dmg
-	morale -= dmg * 0.25
+	morale -= dmg * 0.18
 	battle.blood(global_position + Vector3(0, 1.2, 0), from)
 	battle.mark(self)
 	body.flinch(signf((from - global_position).cross(Vector3.UP).dot(global_transform.basis.z)))
@@ -384,7 +384,7 @@ func _melee() -> void:
 	var dmg := _rng.randf_range(18.0, 28.0) * (1.25 if braced and t and t.is_cavalry() else 1.0)
 	get_tree().create_timer(0.32, false).timeout.connect(func():
 		if is_instance_valid(t) and is_instance_valid(self) and alive and global_position.distance_to(t.global_position) < 3.0:
-			if _rng.randf() < (0.72 if team == 0 else 0.62):
+			if _rng.randf() < (0.70 if team == 0 else 0.66):
 				t.take_hit(dmg, global_position)
 				battle.sfx_at("sword_hit", t.global_position, -6.0, _rng.randf_range(0.9, 1.1))
 			else:

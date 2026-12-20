@@ -1,0 +1,961 @@
+{
+"bounds": [
+10.0,
+50.0,
+28.0,
+48.0
+],
+"k": 14,
+"grid": [
+561,
+281
+],
+"factions": [
+{
+"id": "kayi",
+"name": "Kayı Obası",
+"ruler": "Osman Bey",
+"color": "#c0392b",
+"lang": "tr",
+"greet": "",
+"greet_tr": "",
+"voice": "",
+"outfit": "turk_medieval",
+"rel": 2
+},
+{
+"id": "germiyan",
+"name": "Germiyanoğulları",
+"ruler": "Yakup Bey",
+"color": "#8e44ad",
+"lang": "tr",
+"greet": "Hoş geldin Osman Bey, Germiyan otağına buyur.",
+"greet_tr": "",
+"voice": "sel_tr_0",
+"outfit": "turk_medieval",
+"rel": 0
+},
+{
+"id": "karesi",
+"name": "Karesioğulları",
+"ruler": "Karesi Bey",
+"color": "#16a085",
+"lang": "tr",
+"greet": "Hoş geldin yiğit, Karesi illeri seni selamlar.",
+"greet_tr": "",
+"voice": "sel_tr_1",
+"outfit": "turk_medieval",
+"rel": 1
+},
+{
+"id": "mentese",
+"name": "Menteşeoğulları",
+"ruler": "Menteşe Bey",
+"color": "#2980b9",
+"lang": "tr",
+"greet": "Hoş geldin yiğit, Menteşe ilinde konuğumuzsun.",
+"greet_tr": "",
+"voice": "sel_tr_2",
+"outfit": "turk_medieval",
+"rel": 1
+},
+{
+"id": "hamid",
+"name": "Hamidoğulları",
+"ruler": "Felekeddin Dündar Bey",
+"color": "#27ae60",
+"lang": "tr",
+"greet": "Hoş geldin, Hamid ilinin kapısı sana açık.",
+"greet_tr": "",
+"voice": "sel_tr_3",
+"outfit": "turk_medieval",
+"rel": 1
+},
+{
+"id": "esref",
+"name": "Eşrefoğulları",
+"ruler": "Süleyman Bey",
+"color": "#d35400",
+"lang": "tr",
+"greet": "Hoş geldin yiğit, Beyşehir seni ağırlar.",
+"greet_tr": "",
+"voice": "sel_tr_4",
+"outfit": "turk_medieval",
+"rel": 1
+},
+{
+"id": "karaman",
+"name": "Karamanoğulları",
+"ruler": "Mahmud Bey",
+"color": "#7f8c8d",
+"lang": "tr",
+"greet": "Hoş geldin Osman Bey, Karaman ilinde ne ararsın?",
+"greet_tr": "",
+"voice": "sel_tr_5",
+"outfit": "turk_medieval",
+"rel": 0
+},
+{
+"id": "candar",
+"name": "Candaroğulları",
+"ruler": "Şemseddin Yaman Bey",
+"color": "#2c3e50",
+"lang": "tr",
+"greet": "Hoş geldin yiğit, Kastamonu seni selamlar.",
+"greet_tr": "",
+"voice": "sel_tr_6",
+"outfit": "turk_medieval",
+"rel": 1
+},
+{
+"id": "inanc",
+"name": "İnançoğulları",
+"ruler": "Mehmed Bey",
+"color": "#a3cb38",
+"lang": "tr",
+"greet": "Hoş geldin yiğit, Ladik'e buyur.",
+"greet_tr": "",
+"voice": "sel_tr_7",
+"outfit": "turk_medieval",
+"rel": 1
+},
+{
+"id": "sahibata",
+"name": "Sahib Ataoğulları",
+"ruler": "Nusreteddin Ahmed Bey",
+"color": "#c56cf0",
+"lang": "tr",
+"greet": "Hoş geldin Osman Bey, Karahisar'a buyur.",
+"greet_tr": "",
+"voice": "sel_tr_8",
+"outfit": "turk_medieval",
+"rel": 1
+},
+{
+"id": "selcuk",
+"name": "Anadolu Selçuklu",
+"ruler": "II. Mesud",
+"color": "#1abc9c",
+"lang": "tr",
+"greet": "Hoş geldin yiğit, Sultan'ın şehri Konya seni ağırlar.",
+"greet_tr": "",
+"voice": "sel_tr_9",
+"outfit": "sipahi",
+"rel": 1
+},
+{
+"id": "bizans",
+"name": "Bizans İmparatorluğu",
+"ruler": "II. Andronikos",
+"color": "#6c3483",
+"lang": "el",
+"greet": "Καλώς ήρθες, ξένε. Τι ζητάς στη γη του αυτοκράτορα;",
+"greet_tr": "Hoş geldin yabancı. İmparatorun toprağında ne ararsın?",
+"voice": "sel_el_0",
+"outfit": "byzantine",
+"rel": -1
+},
+{
+"id": "trabzon",
+"name": "Trabzon İmparatorluğu",
+"ruler": "II. Aleksios",
+"color": "#e67e22",
+"lang": "el",
+"greet": "Καλώς ήρθες στην Τραπεζούντα, ξένε.",
+"greet_tr": "Trabzon'a hoş geldin, yabancı.",
+"voice": "sel_el_1",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "epir",
+"name": "Epir Despotluğu",
+"ruler": "Thomas Komnenos",
+"color": "#b33771",
+"lang": "el",
+"greet": "Καλώς ήρθες στην Άρτα, ξένε.",
+"greet_tr": "Arta'ya hoş geldin, yabancı.",
+"voice": "sel_el_2",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "ilhanli",
+"name": "İlhanlı Devleti",
+"ruler": "Gazan Han",
+"color": "#1f3a93",
+"lang": "fa",
+"greet": "خوش آمدی، ای مسافر. ایلخان بزرگ بر این سرزمین فرمان می‌راند.",
+"greet_tr": "Hoş geldin ey yolcu. Bu topraklarda büyük İlhan hükmeder.",
+"voice": "sel_fa_0",
+"outfit": "sipahi",
+"rel": -1
+},
+{
+"id": "memluk",
+"name": "Memlük Sultanlığı",
+"ruler": "en-Nâsır Muhammed",
+"color": "#f1c40f",
+"lang": "ar",
+"greet": "أهلاً وسهلاً بك يا غريب، مرحباً بك في أرض السلطان.",
+"greet_tr": "Hoş geldin yabancı, Sultan'ın toprağına hoş geldin.",
+"voice": "sel_ar_0",
+"outfit": "sipahi",
+"rel": 0
+},
+{
+"id": "kilikya",
+"name": "Kilikya Ermeni Krallığı",
+"ruler": "II. Hetum",
+"color": "#e84393",
+"lang": "hy",
+"greet": "Բարի գալուստ, ճամփորդ։ Ի՞նչ ես փնտրում մեր երկրում։",
+"greet_tr": "Hoş geldin yolcu. Ülkemizde ne arıyorsun?",
+"voice": "sel_hy_0",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "gurcu",
+"name": "Gürcistan Krallığı",
+"ruler": "III. Davit",
+"color": "#c0392b",
+"lang": "ka",
+"greet": "მოგესალმები, მოგზაურო. კეთილი იყოს შენი მობრძანება.",
+"greet_tr": "Selam sana yolcu, hoş geldin.",
+"voice": "sel_ka_0",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "bulgar",
+"name": "Bulgar Çarlığı",
+"ruler": "Teodor Svetoslav",
+"color": "#27ae60",
+"lang": "bg",
+"greet": "Добре дошъл, пътнико. Какво те води в царството?",
+"greet_tr": "Hoş geldin yolcu. Seni çarlığa ne getirdi?",
+"voice": "sel_bg_0",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "sirp",
+"name": "Sırp Krallığı",
+"ruler": "Milutin",
+"color": "#b71540",
+"lang": "sr",
+"greet": "Добро дошао, путниче. Шта тражиш у краљевини?",
+"greet_tr": "Hoş geldin yolcu. Krallıkta ne arıyorsun?",
+"voice": "sel_sr_0",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "macar",
+"name": "Macaristan Krallığı",
+"ruler": "III. Andras",
+"color": "#e55039",
+"lang": "hu",
+"greet": "Isten hozott, vándor. Mi járatban vagy a királyságban?",
+"greet_tr": "Hoş geldin gezgin. Krallıkta ne işin var?",
+"voice": "sel_hu_0",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "venedik",
+"name": "Venedik Cumhuriyeti",
+"ruler": "Doç Gradenigo",
+"color": "#c0392b",
+"lang": "it",
+"greet": "Benvenuto, straniero. Cosa porti ai mercanti di Venezia?",
+"greet_tr": "Hoş geldin yabancı. Venedik tüccarlarına ne getirdin?",
+"voice": "sel_it_0",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "ceneviz",
+"name": "Ceneviz Cumhuriyeti",
+"ruler": "Ceneviz konsülü",
+"color": "#ecf0f1",
+"lang": "it",
+"greet": "Benvenuto, straniero. Genova commercia con tutti.",
+"greet_tr": "Hoş geldin yabancı. Ceneviz herkesle ticaret yapar.",
+"voice": "sel_it_1",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "kibris",
+"name": "Kıbrıs Krallığı",
+"ruler": "II. Henri",
+"color": "#f6b93b",
+"lang": "fr",
+"greet": "Soyez le bienvenu, étranger, au royaume de Chypre.",
+"greet_tr": "Kıbrıs krallığına hoş geldin, yabancı.",
+"voice": "sel_fr_0",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "hospitalier",
+"name": "Hospitalier Şövalyeleri",
+"ruler": "Üstat Villaret",
+"color": "#eb2f06",
+"lang": "fr",
+"greet": "Soyez le bienvenu, étranger. Que Dieu vous garde.",
+"greet_tr": "Hoş geldin yabancı. Tanrı seni korusun.",
+"voice": "sel_fr_1",
+"outfit": "byzantine",
+"rel": -1
+},
+{
+"id": "altinorda",
+"name": "Altın Orda",
+"ruler": "Toktu Han",
+"color": "#f39c12",
+"lang": "tr",
+"greet": "Hoş keldiñ, batır! Ulug Han'ın yurtuna hoş keldiñ.",
+"greet_tr": "Hoş geldin yiğit! Büyük Han'ın yurduna hoş geldin.",
+"voice": "sel_tr_10",
+"outfit": "sipahi",
+"rel": 0
+}
+],
+"cities": [
+{
+"name": "Söğüt",
+"lon": 30.18,
+"lat": 40.02,
+"faction": "kayi",
+"kind": "oba",
+"size": 3
+},
+{
+"name": "Domaniç Yaylası",
+"lon": 29.62,
+"lat": 39.8,
+"faction": "kayi",
+"kind": "oba",
+"size": 1
+},
+{
+"name": "Karacahisar",
+"lon": 30.55,
+"lat": 39.73,
+"faction": "bizans",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Bilecik",
+"lon": 29.98,
+"lat": 40.15,
+"faction": "bizans",
+"kind": "hisar",
+"size": 2
+},
+{
+"name": "İnegöl",
+"lon": 29.51,
+"lat": 40.08,
+"faction": "bizans",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Yarhisar",
+"lon": 29.7,
+"lat": 40.22,
+"faction": "bizans",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Harmankaya",
+"lon": 30.32,
+"lat": 40.3,
+"faction": "bizans",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Yenişehir",
+"lon": 29.64,
+"lat": 40.33,
+"faction": "bizans",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Bursa",
+"lon": 29.06,
+"lat": 40.19,
+"faction": "bizans",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "İznik",
+"lon": 29.72,
+"lat": 40.43,
+"faction": "bizans",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "İzmit",
+"lon": 29.92,
+"lat": 40.77,
+"faction": "bizans",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Konstantinopolis",
+"lon": 28.97,
+"lat": 41.01,
+"faction": "bizans",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Edirne",
+"lon": 26.56,
+"lat": 41.68,
+"faction": "bizans",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Selanik",
+"lon": 22.94,
+"lat": 40.64,
+"faction": "bizans",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Gelibolu",
+"lon": 26.67,
+"lat": 40.41,
+"faction": "bizans",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Filadelfiya",
+"lon": 28.51,
+"lat": 38.35,
+"faction": "bizans",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Rodos",
+"lon": 28.22,
+"lat": 36.43,
+"faction": "bizans",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Mistra",
+"lon": 22.37,
+"lat": 37.07,
+"faction": "bizans",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Kütahya",
+"lon": 29.98,
+"lat": 39.42,
+"faction": "germiyan",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Balıkesir",
+"lon": 27.88,
+"lat": 39.65,
+"faction": "karesi",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Bergama",
+"lon": 27.18,
+"lat": 39.12,
+"faction": "karesi",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Milas",
+"lon": 27.78,
+"lat": 37.31,
+"faction": "mentese",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Muğla",
+"lon": 28.36,
+"lat": 37.21,
+"faction": "mentese",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Eğirdir",
+"lon": 30.85,
+"lat": 37.87,
+"faction": "hamid",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Isparta",
+"lon": 30.55,
+"lat": 37.76,
+"faction": "hamid",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Beyşehir",
+"lon": 31.72,
+"lat": 37.68,
+"faction": "esref",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Larende",
+"lon": 33.21,
+"lat": 37.18,
+"faction": "karaman",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Ermenek",
+"lon": 32.89,
+"lat": 36.64,
+"faction": "karaman",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Kastamonu",
+"lon": 33.78,
+"lat": 41.38,
+"faction": "candar",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Ladik",
+"lon": 29.09,
+"lat": 37.78,
+"faction": "inanc",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Karahisar",
+"lon": 30.54,
+"lat": 38.76,
+"faction": "sahibata",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Konya",
+"lon": 32.49,
+"lat": 37.87,
+"faction": "selcuk",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Aksaray",
+"lon": 34.03,
+"lat": 38.37,
+"faction": "selcuk",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Tebriz",
+"lon": 46.29,
+"lat": 38.08,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Bağdat",
+"lon": 44.36,
+"lat": 33.31,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Erzurum",
+"lon": 41.27,
+"lat": 39.9,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Sivas",
+"lon": 37.02,
+"lat": 39.75,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Kayseri",
+"lon": 35.48,
+"lat": 38.73,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Musul",
+"lon": 43.13,
+"lat": 36.34,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Ankara",
+"lon": 32.86,
+"lat": 39.93,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Amasya",
+"lon": 35.83,
+"lat": 40.65,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Erzincan",
+"lon": 39.49,
+"lat": 39.75,
+"faction": "ilhanli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Trabzon",
+"lon": 39.72,
+"lat": 41.0,
+"faction": "trabzon",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Arta",
+"lon": 20.99,
+"lat": 39.16,
+"faction": "epir",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Kahire",
+"lon": 31.24,
+"lat": 30.04,
+"faction": "memluk",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "İskenderiye",
+"lon": 29.92,
+"lat": 31.2,
+"faction": "memluk",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Şam",
+"lon": 36.29,
+"lat": 33.51,
+"faction": "memluk",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Halep",
+"lon": 37.16,
+"lat": 36.2,
+"faction": "memluk",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Kudüs",
+"lon": 35.23,
+"lat": 31.78,
+"faction": "memluk",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Trablusşam",
+"lon": 35.84,
+"lat": 34.43,
+"faction": "memluk",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Sis",
+"lon": 35.82,
+"lat": 37.45,
+"faction": "kilikya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Tarsus",
+"lon": 34.89,
+"lat": 36.92,
+"faction": "kilikya",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Ayas",
+"lon": 35.78,
+"lat": 36.77,
+"faction": "kilikya",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Adana",
+"lon": 35.32,
+"lat": 37.0,
+"faction": "kilikya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Tiflis",
+"lon": 44.79,
+"lat": 41.72,
+"faction": "gurcu",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Kutaisi",
+"lon": 42.7,
+"lat": 42.27,
+"faction": "gurcu",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Tırnova",
+"lon": 25.63,
+"lat": 43.08,
+"faction": "bulgar",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Vidin",
+"lon": 22.88,
+"lat": 43.99,
+"faction": "bulgar",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Sofya",
+"lon": 23.32,
+"lat": 42.7,
+"faction": "bulgar",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Üsküp",
+"lon": 21.43,
+"lat": 42.0,
+"faction": "sirp",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Prizren",
+"lon": 20.74,
+"lat": 42.21,
+"faction": "sirp",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Ras",
+"lon": 20.5,
+"lat": 43.1,
+"faction": "sirp",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Budin",
+"lon": 19.04,
+"lat": 47.5,
+"faction": "macar",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Estergon",
+"lon": 18.74,
+"lat": 47.79,
+"faction": "macar",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Belgrad",
+"lon": 20.46,
+"lat": 44.82,
+"faction": "macar",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Venedik",
+"lon": 12.33,
+"lat": 45.44,
+"faction": "venedik",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Kandiye",
+"lon": 25.13,
+"lat": 35.34,
+"faction": "venedik",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Eğriboz",
+"lon": 23.6,
+"lat": 38.46,
+"faction": "venedik",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Modon",
+"lon": 21.71,
+"lat": 36.8,
+"faction": "venedik",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Ragusa",
+"lon": 18.09,
+"lat": 42.65,
+"faction": "venedik",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Galata",
+"lon": 29.0,
+"lat": 41.06,
+"faction": "ceneviz",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Kefe",
+"lon": 35.38,
+"lat": 45.03,
+"faction": "ceneviz",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Foça",
+"lon": 26.75,
+"lat": 38.67,
+"faction": "ceneviz",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Lefkoşa",
+"lon": 33.36,
+"lat": 35.18,
+"faction": "kibris",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Mağusa",
+"lon": 33.94,
+"lat": 35.12,
+"faction": "kibris",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Limasol",
+"lon": 33.04,
+"lat": 34.68,
+"faction": "hospitalier",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Saray",
+"lon": 47.8,
+"lat": 46.6,
+"faction": "altinorda",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Solhat",
+"lon": 35.05,
+"lat": 45.05,
+"faction": "altinorda",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Azak",
+"lon": 39.42,
+"lat": 47.1,
+"faction": "altinorda",
+"kind": "koy",
+"size": 1
+}
+]
+}

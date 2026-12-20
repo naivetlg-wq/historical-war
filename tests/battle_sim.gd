@@ -13,6 +13,8 @@ func _ready() -> void:
 				shots.append(float(x))
 		if a.begins_with("--dir="):
 			shot_dir = a.substr(6)
+	if OS.get_environment("PB") != "":
+		GameState.pending_battle = {"city": 2, "city_name": "Karacahisar", "faction": "bizans", "faction_name": "Bizans İmparatorluğu", "outfit": "byzantine", "lang": "el", "enemy": 45, "ally": 30, "archers": 10}
 	b = load("res://scenes/battle.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(b)
 	await get_tree().process_frame

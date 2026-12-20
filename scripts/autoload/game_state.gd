@@ -43,5 +43,48 @@ func apply_audio() -> void:
 		AudioServer.set_bus_volume_db(i, linear_to_db(max(v, 0.0001)))
 
 
+# ------------------------------------------------------------------ sefer (büyük harita) durumu
+const SEFER := "user://sefer.json"
+var sefer := {}            # boşsa yeni oyun
+var pending_battle := {}   # haritadan savaşa giderken
+var battle_result := {}    # savaştan haritaya dönerken
+
+
+func new_sefer() -> void:
+	sefer = {
+		"day": 1, "gold": 120, "troops": 18, "archers": 6, "food": 40,
+		"pos": [], "owners": {}, "fame": 0, "visited": {},
+	}
+
+
+func load_sefer() -> bool:
+	if not FileAccess.file_exists(SEFER):
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SEFER))
+	if d is Dictionary and d.has("day"):
+		sefer = d
+		return true
+	return false
+
+
+func save_sefer() -> void:
+	var f := FileAccess.open(SEFER, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(sefer))
+
+
+func season_of(day: int) -> int:
+	# 0 ilkbahar, 1 yaz, 2 sonbahar, 3 kış (her mevsim 30 gün, oyun ilkbaharda başlar)
+	return ((day - 1) / 30) % 4
+
+
+func season_name(day: int) -> String:
+	return ["İlkbahar", "Yaz", "Sonbahar", "Kış"][season_of(day)]
+
+
+func year_of(day: int) -> int:
+	return 1299 + (day - 1) / 120
+
+
 func current_rank() -> Dictionary:
 	return {}

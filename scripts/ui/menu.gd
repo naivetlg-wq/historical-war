@@ -69,7 +69,7 @@ func _build_ui() -> void:
 	var settings := UI.button("AYARLAR", 32, Vector2(380, 76))
 	settings.pressed.connect(_open_settings)
 	_main_box.add_child(settings)
-	var ver := UI.label("Deneme sürümü 0.2  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
+	var ver := UI.label("Deneme sürümü 0.3  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.position = Vector2(90, -46)
 	_root.add_child(ver)
@@ -95,6 +95,25 @@ func _start_story() -> void:
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
 	box.add_child(UI.label("HİKÂYE", 34, UI.CREAM, true, true))
+	var has_save := FileAccess.file_exists(GameState.SEFER)
+	var sefer := UI.button("SEFERE DEVAM ET" if has_save else "SEFER HARİTASI · 1299", 26, Vector2(488, 80))
+	sefer.add_theme_color_override("font_color", UI.GOLD)
+	sefer.pressed.connect(func():
+		Sfx.click()
+		Sfx.stop_world()
+		GameState.sefer = {}
+		get_tree().change_scene_to_file("res://scenes/campaign.tscn"))
+	box.add_child(sefer)
+	if has_save:
+		var yeni := UI.button("YENİ SEFER", 20, Vector2(488, 56))
+		yeni.pressed.connect(func():
+			Sfx.click()
+			Sfx.stop_world()
+			GameState.new_sefer()
+			GameState.save_sefer()
+			get_tree().change_scene_to_file("res://scenes/campaign.tscn"))
+		box.add_child(yeni)
+	box.add_child(UI.label("Denemeler", 18, Color(1, 1, 1, 0.6), true))
 	for ch in [["BÖLÜM I", "Sahil Gözcüsü", "res://scenes/game.tscn"], ["BÖLÜM II", "Kumsaldaki Çarpışma", "res://scenes/battle.tscn"]]:
 		var b := UI.button("%s  –  %s" % [ch[0], ch[1]], 24, Vector2(488, 70))
 		var path: String = ch[2]

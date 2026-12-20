@@ -35,6 +35,14 @@ var _start_counts := [0, 0]
 var _charge_cd := {}
 var _brace_cd := 0.0
 var _rng := RandomNumberGenerator.new()
+var pb := {}                   # haritadan gelen savaş bilgisi (boşsa hikâye bölümü)
+var reserve := [{}, {}]        # takviye: tür -> kalan sayı
+var field_cap := 30
+var enemy_outfit := "byzantine"
+var enemy_name := "Bizans"
+var enemy_lang := "el"
+var _next_seed := 10
+var _reinf_t := 0.0
 var ai_drive := false          # test: kahramanı betik sürer
 var hero_kills := 0
 var _marked := {}              # can çubuğu görünen askerler
@@ -48,6 +56,15 @@ var _slash_mat: StandardMaterial3D
 
 func _ready() -> void:
 	_rng.seed = 1071
+	pb = GameState.pending_battle
+	GameState.pending_battle = {}
+	field_cap = [20, 30, 40][clampi(int(GameState.settings.quality), 0, 2)]
+	if not pb.is_empty():
+		enemy_outfit = str(pb.outfit)
+		if enemy_outfit == "turk_medieval":
+			enemy_outfit = "sipahi"      # karşı Türkmen beyliği bizimkilerle karışmasın
+		enemy_name = str(pb.faction_name).split(" ")[0]
+		enemy_lang = str(pb.lang)
 	world = World.new()
 	add_child(world)
 	world.build(int(GameState.settings.quality))
@@ -78,42 +95,106 @@ func _ready() -> void:
 	_show_intro()
 
 
+func _army(team: int) -> Dictionary:
+	if pb.is_empty():
+		return {"spear": 4, "inf": 8, "archer": 6} if team == 0 else {"spear": 10, "inf": 6, "archer": 6}
+	if team == 0:
+		var melee: int = maxi(2, int(pb.ally))
+		return {"spear": melee / 3, "inf": melee - melee / 3, "archer": int(pb.archers)}
+	var n: int = int(pb.enemy)
+	var ar: int = int(n * (0.4 if enemy_lang in ["tr", "fa"] else 0.25))
+	var sp: int = int(n * (0.25 if enemy_lang in ["tr", "fa"] else 0.4))
+	return {"spear": sp, "inf": n - ar - sp, "archer": ar}
+
+
 func _spawn_armies() -> void:
-	# ön safta mızrakçılar, arkasında kılıçlılar, en arkada okçular
-	var ally := [["spear", 4], ["inf", 8], ["archer", 6]]
-	var enemy := [["spear", 10], ["inf", 6], ["archer", 6]]
-	var seed_ := 10
+	# ön safta mızrakçılar, arkasında kılıçlılar, en arkada okçular; sığmayanlar takviye olarak bekler
 	for team in 2:
-		var list: Array = ally if team == 0 else enemy
-		var outfit := "turk_medieval" if team == 0 else "byzantine"
-		var melee_i := 0
-		var arch_i := 0
+		var army := _army(team)
+		var total := 0
+		for k in army:
+			total += int(army[k])
+		var ratio: float = minf(1.0, float(field_cap) / maxf(1.0, float(total)))
 		var n := 0
-		for pair in list:
-			for i in int(pair[1]):
-				var u := Unit.new()
-				add_child(u)
-				seed_ += 1
-				u.setup(self, team, pair[0], outfit, seed_)
-				if pair[0] == "archer":
-					_slot_cache[u] = arch_i
-					arch_i += 1
-				else:
-					_slot_cache[u] = melee_i
-					melee_i += 1
-				# her askerin saftaki küçük, doğal kayması (cetvelle dizilmiş gibi durmasın)
-				_jitter[u] = Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.14, 0.14))
+		for kind in ["spear", "inf", "archer"]:
+			var cnt: int = int(army.get(kind, 0))
+			var now: int = cnt if ratio >= 1.0 else int(ceil(cnt * ratio))
+			reserve[team][kind] = cnt - now
+			for i in now:
+				var u := _spawn_unit(team, kind)
 				var f: Vector3 = facings[team]
 				var p: Vector3 = anchors[team] + formation_offset(u)
 				p.y = world.height_at(p.x, p.z)
 				u.global_position = p
 				u.facing = atan2(-f.x, -f.z) + _rng.randf_range(-0.12, 0.12)
 				u.rotation.y = u.facing
-				units.append(u)
 				n += 1
-		_melee_count[team] = melee_i
-		_archer_count[team] = arch_i
 		_start_counts[team] = n
+
+
+func _spawn_unit(team: int, kind: String) -> Unit:
+	var u := Unit.new()
+	add_child(u)
+	_next_seed += 1
+	u.setup(self, team, kind, "turk_medieval" if team == 0 else enemy_outfit, _next_seed)
+	if kind == "archer":
+		_slot_cache[u] = _archer_count[team]
+		_archer_count[team] += 1
+	else:
+		_slot_cache[u] = _melee_count[team]
+		_melee_count[team] += 1
+	# her askerin saftaki küçük, doğal kayması (cetvelle dizilmiş gibi durmasın)
+	_jitter[u] = Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.14, 0.14))
+	units.append(u)
+	return u
+
+
+func reserve_left(team: int) -> int:
+	var t := 0
+	for k in reserve[team]:
+		t += int(reserve[team][k])
+	return t
+
+
+## Sahada asker azalınca yedekler kendi kenarından birlik halinde gelir
+func _reinforce(delta: float) -> void:
+	_reinf_t -= delta
+	if _reinf_t > 0.0:
+		return
+	_reinf_t = 1.0
+	for team in 2:
+		if reserve_left(team) == 0:
+			continue
+		var active := 0
+		for u in units:
+			if u.team == team and u.alive and u.state != Unit.S.FLEE:
+				active += 1
+		if active >= int(field_cap * 0.6):
+			continue
+		var want: int = mini(8, field_cap - active)
+		var came := 0
+		var back: Vector3 = rallies[team]
+		var f: Vector3 = (anchors[team] - back)
+		f.y = 0.0
+		f = f.normalized() if f.length() > 0.1 else facings[team]
+		var side := Vector3(-f.z, 0, f.x)
+		for kind in ["spear", "inf", "archer"]:
+			while came < want and int(reserve[team][kind]) > 0:
+				reserve[team][kind] = int(reserve[team][kind]) - 1
+				var u := _spawn_unit(team, kind)
+				var p: Vector3 = back + side * ((came % 4) - 1.5) * 0.9 - f * (came / 4) * 1.2
+				p.y = world.height_at(p.x, p.z)
+				u.global_position = p
+				u.facing = atan2(-f.x, -f.z)
+				u.rotation.y = u.facing
+				u.morale = 85.0
+				came += 1
+		if came > 0:
+			if team == 0:
+				Sfx.play("war_horn", -10.0)
+				_pop(_hit_label, "TAKVİYE GELDİ (+%d)" % came, Color(0.6, 1.0, 0.6))
+			else:
+				_pop(_hit_label, "DÜŞMANA TAKVİYE GELDİ", Color(1.0, 0.6, 0.5))
 
 
 ## Sıkı, doğal saf düzeni: omuz omuza (~0.86 m), saflar arası ~1.2 m,
@@ -526,7 +607,7 @@ func _on_hero_died() -> void:
 func on_unit_down(u: Unit, dead: bool) -> void:
 	for o in units:
 		if o != u and o.alive and o.team == u.team and o.global_position.distance_to(u.global_position) < 10.0:
-			o.morale -= 9.0 if dead else 5.0
+			o.morale -= 5.0 if dead else 3.0
 	if u.team == 0:
 		if not dead:
 			voice(0, "asker_3", u.global_position, 5.0)
@@ -576,6 +657,8 @@ func voice_drag(u: Unit) -> void:
 func voice(team: int, name: String, at: Vector3, cooldown: float) -> void:
 	if ended and name != "bey_7":
 		return
+	if team == 1 and enemy_lang != "el":
+		return     # diğer dillerin savaş sesleri sonraki aşamada
 	var key := name
 	if _voice_cd.get(key, -100.0) > _t:
 		return
@@ -758,7 +841,7 @@ func _make_hud() -> void:
 	_hp_bar.add_theme_stylebox_override("background", bg)
 	top.add_child(_hp_bar)
 	_count_label = UI.label("", 22, UI.CREAM, true)
-	_count_label.custom_minimum_size = Vector2(330, 0)
+	_count_label.custom_minimum_size = Vector2(430, 0)
 	top.add_child(_count_label)
 	_kill_label = UI.label("Kılıcınla düşen: 0", 22, UI.GOLD, true)
 	_kill_label.pivot_offset = Vector2(90, 12)
@@ -797,10 +880,17 @@ func _show_intro() -> void:
 	box.position = Vector2(-430, -210)
 	box.add_theme_constant_override("separation", 16)
 	p.add_child(box)
-	for l in [UI.label("BÖLÜM II", 22, UI.GOLD, true, true), UI.label("KUMSALDAKİ ÇARPIŞMA", 48, UI.CREAM, true, true)]:
+	var sub := "BÖLÜM II"
+	var head := "KUMSALDAKİ ÇARPIŞMA"
+	var body := "Bizans birliği kıyıya çıktı. Alp, yanındaki akıncılarla onları denize dökmeli.\n\nAskerlerine emir ver: SALDIR, SAVUN, TAKİP, OKÇULAR, GERİ ÇEKİL. Onlar da kendi akıllarıyla siper alır, yaralıyı kurtarır, kanattan dolanır.\nDikkat: Bizans mızrakları atına karşı duvar örer, onları yandan vur."
+	if not pb.is_empty():
+		sub = "SEFER"
+		head = "%s ÖNÜNDE" % str(pb.city_name).to_upper()
+		body = "%s askerleri karşında: %d kişi. Senin yanında %d asker ve %d okçu var.\n\nSahaya aynı anda en fazla %d asker çıkar; düşenlerin yerine yedekler gelir. Kazanırsan %s senin olur." % [str(pb.faction_name), int(pb.enemy), int(pb.ally), int(pb.archers), field_cap, str(pb.city_name)]
+	for l in [UI.label(sub, 22, UI.GOLD, true, true), UI.label(head, 48, UI.CREAM, true, true)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
-	var t := UI.label("Bizans birliği kıyıya çıktı. Alp, yanındaki akıncılarla onları denize dökmeli.\n\nAskerlerine emir ver: SALDIR, SAVUN, TAKİP, OKÇULAR, GERİ ÇEKİL. Onlar da kendi akıllarıyla siper alır, yaralıyı kurtarır, kanattan dolanır.\nDikkat: Bizans mızrakları atına karşı duvar örer, onları yandan vur.", 20, Color(0.95, 0.92, 0.86), true)
+	var t := UI.label(body, 20, Color(0.95, 0.92, 0.86), true)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
@@ -851,6 +941,17 @@ func _to_menu() -> void:
 	Sfx.click()
 	get_tree().paused = false
 	Sfx.stop_world()
+	if not pb.is_empty() and not ended:
+		# haritadan gelinmişse: geri çekilme sayılır
+		var dead_inf := 0
+		var dead_arch := 0
+		for u in units:
+			if u.team == 0 and u.state == Unit.S.DEAD:
+				if u.kind == "archer": dead_arch += 1
+				else: dead_inf += 1
+		GameState.battle_result = {"win": false, "city": int(pb.city), "lost_inf": dead_inf, "lost_arch": dead_arch}
+		get_tree().change_scene_to_file("res://scenes/campaign.tscn")
+		return
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 
@@ -879,11 +980,29 @@ func _end(win: bool) -> void:
 	var title := UI.label("ZAFER" if win else "BOZGUN", 60, UI.CREAM, true, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var t := UI.label(("Bizans birliği kıyıdan atıldı." if win else "Akıncılar dağıldı. Kıyı bu sefer Bizans'ta kaldı.") +
-		"\nDüşen düşman: %d   •   Kaybımız: %d\n\nDeneme bölümü – hikâye devam edecek." % [kills, lost], 22, Color(0.95, 0.92, 0.86), true)
+	var msg := ("Bizans birliği kıyıdan atıldı." if win else "Akıncılar dağıldı. Kıyı bu sefer Bizans'ta kaldı.")
+	if not pb.is_empty():
+		msg = ("%s düştü! Sancağımız surlarda dalgalanıyor." % pb.city_name) if win else ("%s önünde bozguna uğradık." % pb.city_name)
+	var t := UI.label(msg + "\nDüşen düşman: %d   •   Kaybımız: %d" % [kills, lost], 22, Color(0.95, 0.92, 0.86), true)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
+	if not pb.is_empty():
+		var dead_inf := 0
+		var dead_arch := 0
+		for u in units:
+			if u.team == 0 and u.state == Unit.S.DEAD:
+				if u.kind == "archer": dead_arch += 1
+				else: dead_inf += 1
+		GameState.battle_result = {"win": win, "city": int(pb.city), "lost_inf": dead_inf, "lost_arch": dead_arch}
+		var back := UI.button("SEFER HARİTASINA DÖN", 24, Vector2(380, 66))
+		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		back.pressed.connect(func():
+			Sfx.click()
+			Sfx.stop_world()
+			get_tree().change_scene_to_file("res://scenes/campaign.tscn"))
+		box.add_child(back)
+		return
 	var again := UI.button("TEKRAR SAVAŞ", 24, Vector2(320, 62))
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	again.pressed.connect(func(): Sfx.click(); Sfx.stop_world(); get_tree().reload_current_scene())
@@ -920,8 +1039,9 @@ func _process(delta: float) -> void:
 			if u.alive and u.state != Unit.S.FLEE:
 				if u.team == 0: a += 1
 				else: b += 1
-		_count_label.text = "Akıncılar: %d   •   Bizans: %d" % [a, b]
-		if b == 0:
+		_count_label.text = "Akıncılar: %d (+%d)   •   %s: %d (+%d)" % [a, reserve_left(0), enemy_name, b, reserve_left(1)]
+		_reinforce(delta)
+		if b == 0 and reserve_left(1) == 0:
 			_end(true)
 		elif a == 0 and not hero_alive():
 			_end(false)
