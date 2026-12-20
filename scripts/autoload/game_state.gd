@@ -55,10 +55,11 @@ func new_sefer() -> void:
 		"day": 1, "gold": 150, "food": 40,
 		"army": {"atli": 6, "yaya": 8, "mizrakli": 4, "okcu": 6},
 		"hero": {"name": "Alptekin", "level": 1, "xp": 0, "points": 0,
-			"guc": 1, "liderlik": 1, "binicilik": 1,
+			"guc": 1, "liderlik": 1, "binicilik": 1, "kilic": 1, "ikna": 1, "onur": 10,
 			"gear": {"silah": 0, "zirh": 1, "kalkan": 1, "at": 0}},
 		"pos": [], "owners": {}, "fame": 0, "visited": {}, "rel": {}, "allies": [],
 		"tech_seen": [], "prisoners": 0, "parties": [], "quest": {},
+		"lords": [], "wars": [], "unrest": {}, "garrison": {}, "merc": {}, "vet": {}, "extra_factions": [], "events_done": [], "rebellions": [],
 	}
 
 
@@ -93,9 +94,12 @@ func save_sefer() -> void:
 		f.store_string(JSON.stringify(sefer))
 
 
+## Zaman sıkıştırılmış: 1299'dan 1850'ye uzanan hikâye. Bir yıl 8 gün, her mevsim 2 gün.
+const DAYS_PER_YEAR := 8
+
 func season_of(day: int) -> int:
-	# 0 ilkbahar, 1 yaz, 2 sonbahar, 3 kış (her mevsim 15 gün, oyun ilkbaharda başlar)
-	return ((day - 1) / 15) % 4
+	# 0 ilkbahar, 1 yaz, 2 sonbahar, 3 kış
+	return ((day - 1) / 2) % 4
 
 
 func season_name(day: int) -> String:
@@ -103,24 +107,24 @@ func season_name(day: int) -> String:
 
 
 func year_of(day: int) -> int:
-	return 1299 + (day - 1) / 60
+	return mini(1850, 1299 + (day - 1) / DAYS_PER_YEAR)
 
 
 ## Kahramanın savaş gücü: teçhizat + özellikler
 func hero_stats() -> Dictionary:
 	var h: Dictionary = sefer.hero
 	var g: Dictionary = h.gear
-	var out := {"dmg": 1.0 + 0.06 * (int(h.guc) - 1), "hp": 0.0, "speed": 1.0 + 0.03 * (int(h.binicilik) - 1), "block": 0.0}
+	var out := {"dmg": 1.0 + 0.06 * (int(h.guc) - 1) + 0.05 * (int(h.get("kilic", 1)) - 1), "hp": 0.0, "speed": 1.0 + 0.03 * (int(h.binicilik) - 1), "block": 0.02 * (int(h.get("kilic", 1)) - 1)}
 	out.dmg *= float(GameData.GEAR.silah[int(g.silah)][3].dmg)
 	out.hp += float(GameData.GEAR.zirh[int(g.zirh)][3].hp) + 15.0 * (int(h.guc) - 1)
-	out.block = float(GameData.GEAR.kalkan[int(g.kalkan)][3].block)
+	out.block += float(GameData.GEAR.kalkan[int(g.kalkan)][3].block)
 	out.speed *= float(GameData.GEAR.at[int(g.at)][3].speed)
 	return out
 
 
 ## Ordunun alabileceği en çok asker
 func army_cap() -> int:
-	return 30 + 8 * (int(sefer.hero.liderlik) - 1) + int(sefer.fame) / 4
+	return 30 + 8 * (int(sefer.hero.liderlik) - 1) + int(sefer.fame) / 4 + maxi(0, int(sefer.hero.get("onur", 10))) / 2
 
 
 func current_rank() -> Dictionary:

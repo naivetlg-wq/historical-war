@@ -372,6 +372,77 @@ func _make_cities() -> void:
 		c.label = l
 
 
+## Sonradan doğan devletler (isyancılar, taht davacıları)
+func add_faction(f: Dictionary) -> void:
+	if faction_index.has(f.id):
+		return
+	factions.append(f)
+	faction_index[f.id] = factions.size() - 1
+
+
+# ------------------------------------------------------------------ ülke adları (uzaklaşınca topraklarının üstünde)
+var _country_labels := {}
+var _zoom_dist := 32.0
+
+func update_country_labels() -> void:
+	var sums := {}
+	for c in cities:
+		var o: String = c.owner
+		if o == "":
+			continue
+		var w: float = 1.0 + float(c.size)
+		if not sums.has(o):
+			sums[o] = [Vector3.ZERO, 0.0, 0]
+		sums[o][0] += c.pos * w
+		sums[o][1] += w
+		sums[o][2] += 1
+	var font: Font = load("res://assets/fonts/Cinzel.ttf") if ResourceLoader.exists("res://assets/fonts/Cinzel.ttf") else null
+	for fid in _country_labels.keys():
+		if not sums.has(fid):
+			(_country_labels[fid] as Label3D).queue_free()
+			_country_labels.erase(fid)
+	for fid in sums:
+		var l: Label3D = _country_labels.get(fid)
+		if l == null:
+			l = Label3D.new()
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.fixed_size = false
+			l.font_size = 96
+			if font:
+				l.font = font
+			l.outline_size = 18
+			l.outline_modulate = Color(0.05, 0.03, 0.02, 0.8)
+			l.render_priority = 2
+			add_child(l)
+			_country_labels[fid] = l
+		var f := faction(fid)
+		var nm: String = str(f.name)
+		l.text = nm.to_upper()
+		var n: int = sums[fid][2]
+		l.pixel_size = clampf(0.035 + 0.012 * n, 0.04, 0.12)
+		var col := faction_color(fid).lightened(0.45)
+		l.modulate = Color(col.r, col.g, col.b, l.modulate.a)
+		var p: Vector3 = sums[fid][0] / float(sums[fid][1])
+		l.position = Vector3(p.x, height_at(p.x, p.z) + 6.0, p.z)
+	set_zoom(_zoom_dist)
+
+
+## Kamera uzaklığına göre: uzaktan ülke adları, yakından şehir adları
+func set_zoom(dist: float) -> void:
+	_zoom_dist = dist
+	var ca := clampf((dist - 55.0) / 35.0, 0.0, 1.0)
+	for fid in _country_labels:
+		var l: Label3D = _country_labels[fid]
+		l.visible = ca > 0.01
+		l.modulate.a = ca
+		l.outline_modulate.a = 0.8 * ca
+	for c in cities:
+		if c.has("label"):
+			var lim: float = 70.0 if int(c.size) <= 1 else (110.0 if int(c.size) == 2 else 170.0)
+			(c.label as Label3D).visible = dist < lim
+
+
 ## Devlet renk paletini şehir sahiplerine göre yeniden yazar (sınırlar anında değişir)
 func refresh_owners() -> void:
 	palette_img.fill(Color(0, 0, 0, 0))
@@ -382,6 +453,7 @@ func refresh_owners() -> void:
 		if c.has("flag"):
 			(c.flag as MeshInstance3D).material_override = _mat(col)
 	palette_tex.update(palette_img)
+	update_country_labels()
 
 
 # ------------------------------------------------------------------ yol bulma

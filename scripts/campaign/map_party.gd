@@ -18,6 +18,9 @@ var _horse: Horse
 var _body: Humanoid
 var _label: Label3D
 var _rng := RandomNumberGenerator.new()
+var lord: Dictionary = {}        # komutan/hükümdar/isyancı ise kaydı
+var goal_fn: Callable            # komutanın hedefini dünya seçer
+var siege_city := -1             # yürüdüğü düşman şehri
 
 
 func setup(m: CampaignMap, k: String, f: String, n: int, at: Vector3, id: int) -> void:
@@ -77,11 +80,25 @@ func setup(m: CampaignMap, k: String, f: String, n: int, at: Vector3, id: int) -
 	add_child(_label)
 
 
+func set_lord(l: Dictionary, fn: Callable) -> void:
+	lord = l
+	goal_fn = fn
+	title = str(l.name)
+	speed = 3.6 if str(l.rank) == "hukumdar" else 4.0
+	if str(l.rank) == "hukumdar":
+		scale = Vector3.ONE * 0.62
+	refresh_label()
+
+
 func _make_title() -> String:
 	match kind:
 		"kervan":
 			return "Tüccar kervanı"
 		"eskiya":
+			if size >= 45:
+				return "Dağ eşkıyası reisi"
+			if size >= 25:
+				return "Haydut sürüsü"
 			return "Eşkıya çetesi"
 		_:
 			var n: String = str(map.faction(faction).name)
@@ -99,11 +116,23 @@ func set_near(v: bool) -> void:
 
 
 func refresh_label() -> void:
+	if not lord.is_empty():
+		size = int(lord.size)
+		var fn: String = str(map.faction(faction).name).split(" ")[0]
+		var tag: String = {"hukumdar": "hükümdar", "asi": "isyancı"}.get(str(lord.rank), fn)
+		_label.text = "%s · %s (%d)" % [title, tag if str(lord.rank) != "komutan" else fn, size]
+		return
 	_label.text = "%s (%d)" % [title, size]
 
 
 func _pick_target() -> void:
 	var dest := home
+	if not lord.is_empty() and goal_fn.is_valid():
+		var g: Dictionary = goal_fn.call(lord, position)
+		siege_city = int(g.siege)
+		path = map.find_path(position, g.pos)
+		path_i = 0
+		return
 	match kind:
 		"ordu":
 			var own: Array = []
@@ -144,7 +173,7 @@ func step(delta: float, player_pos: Vector3, chase: bool) -> void:
 		_wait -= delta
 		return
 	if path_i >= path.size():
-		_wait = _rng.randf_range(2.0, 6.0)
+		_wait = _rng.randf_range(2.0, 6.0) if siege_city < 0 else 0.5
 		_pick_target()
 		return
 	var target := path[path_i]
@@ -160,3 +189,6 @@ func step(delta: float, player_pos: Vector3, chase: bool) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-to2.x, -to2.z), clampf(delta * 6.0, 0.0, 1.0))
 	position.y = map.height_at(position.x, position.z)
 	_horse.set_run_speed(speed * 1.3)
+	if not lord.is_empty():
+		lord.x = position.x
+		lord.z = position.z

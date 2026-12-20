@@ -2,37 +2,89 @@ class_name GameData
 ## Sefer verileri: birlik türleri, tarihle açılan buluşlar, teçhizat, başkentler.
 
 ## Birlik türü -> [savaştaki tür, kıyafet, güç çarpanı, ad, fiyat, açılış yılı]
+## Birlik türü -> [savaştaki tür, kıyafet, güç çarpanı, ad, fiyat, açılış yılı, silah]
+## Savaştaki türler: inf (kılıç/balta/gürz), spear (mızrak), archer (yay), musket (tüfek),
+## cav (atlı kılıç/mızrak), hbow (atlı okçu)
 const UNITS := {
-	"yaya":     ["inf",    "turk_medieval", 1.0,  "Yaya",          8,  1299],
-	"mizrakli": ["spear",  "turk_medieval", 1.0,  "Mızraklı",      9,  1299],
-	"okcu":     ["archer", "turk_medieval", 1.0,  "Okçu",          10, 1299],
-	"atli":     ["cav",    "turk_medieval", 1.0,  "Akıncı (atlı)", 18, 1299],
-	"azap":     ["archer", "turk_medieval", 1.15, "Azap okçusu",   12, 1340],
-	"yeniceri": ["inf",    "yeniceri",      1.4,  "Yeniçeri",      25, 1363],
-	"sipahi":   ["cav",    "sipahi",        1.35, "Sipahi",        30, 1370],
-	"tufekci":  ["musket", "yeniceri",      1.0,  "Tüfekli yeniçeri", 32, 1430],
+	"yaya":     ["inf",    "turk_medieval", 1.0,  "Kılıçlı yaya",  8,  1299, "sword"],
+	"baltaci":  ["inf",    "turk_medieval", 1.1,  "Baltacı",       10, 1299, "axe"],
+	"mizrakli": ["spear",  "turk_medieval", 1.0,  "Mızraklı",      9,  1299, "spear"],
+	"okcu":     ["archer", "turk_medieval", 1.0,  "Okçu",          10, 1299, "bow"],
+	"atli":     ["cav",    "turk_medieval", 1.0,  "Akıncı (atlı)", 18, 1299, "saber"],
+	"atli_okcu":["hbow",   "turk_medieval", 1.0,  "Atlı okçu",     22, 1299, "bow"],
+	"gurzlu":   ["inf",    "sipahi",        1.3,  "Zırhlı gürzcü", 18, 1330, "mace"],
+	"azap":     ["archer", "turk_medieval", 1.15, "Azap okçusu",   12, 1340, "bow"],
+	"yeniceri": ["inf",    "yeniceri",      1.4,  "Yeniçeri",      25, 1363, "sword"],
+	"sipahi":   ["cav",    "sipahi",        1.35, "Sipahi",        30, 1370, "spear"],
+	"topcu":    ["cannon", "yeniceri",      1.0,  "Topçu (darbzen)", 60, 1385, ""],
+	"teberdar": ["spear",  "yeniceri",      1.3,  "Teberdar",      22, 1400, "halberd"],
+	"tufekci":  ["musket", "yeniceri",      1.0,  "Tüfekli yeniçeri", 32, 1430, "musket"],
+	"balyemez": ["cannon", "yeniceri",      1.6,  "Balyemez topu", 120, 1453, ""],
+	"deli":     ["cav",    "sipahi",        1.25, "Deli süvari",   26, 1480, "spear"],
+	"levent":   ["musket", "turk_medieval", 1.1,  "Levent tüfekçisi", 34, 1520, "musket"],
+	"sekban":   ["musket", "turk_medieval", 1.2,  "Sekban",        36, 1600, "musket"],
+	"humbaraci":["cannon", "yeniceri",      1.35, "Humbaracı (havan)", 90, 1730, ""],
+	"cakmakli": ["musket", "yeniceri",      1.35, "Çakmaklı tüfekli", 40, 1700, "musket"],
+	"nizam":    ["musket", "yeniceri",      1.5,  "Nizam-ı Cedid neferi", 45, 1793, "musket"],
+	"mansure":  ["musket", "yeniceri",      1.6,  "Asakir-i Mansure", 50, 1826, "musket"],
+	"suvari":   ["cav",    "sipahi",        1.5,  "Nizamiye süvarisi", 48, 1834, "saber"],
+	"sahra_topu":["cannon","yeniceri",      2.0,  "Sahra topu",    150, 1840, ""],
 }
-const ORDER := ["atli", "sipahi", "yaya", "yeniceri", "mizrakli", "okcu", "azap", "tufekci"]
+const ORDER := ["atli", "atli_okcu", "deli", "sipahi", "suvari", "yaya", "baltaci", "gurzlu", "yeniceri", "mizrakli", "teberdar",
+	"okcu", "azap", "tufekci", "levent", "sekban", "cakmakli", "nizam", "mansure", "topcu", "balyemez", "humbaraci", "sahra_topu"]
+
+## DENEME SÜRÜMÜ: bütün birlikler ve teçhizat baştan açık (oyuncu hepsini deneyebilsin)
+const TRIAL_ALL_OPEN := true
+
+## Düşman birlik türleri -> [savaştaki tür, güç, silah, ad (bizim orduya katılınca hangi türe döner)]
+const ENEMY_UNITS := {
+	"e_inf":    ["inf",    1.0,  "",         "yaya"],
+	"e_axe":    ["inf",    1.15, "axe",      "baltaci"],
+	"e_spear":  ["spear",  1.0,  "spear",    "mizrakli"],
+	"e_archer": ["archer", 1.0,  "bow",      "okcu"],
+	"e_xbow":   ["archer", 1.15, "crossbow", "okcu"],
+	"e_cav":    ["cav",    1.0,  "",         "atli"],
+	"e_knight": ["cav",    1.55, "spear",    "atli"],
+	"e_hbow":   ["hbow",   1.0,  "bow",      "atli_okcu"],
+	"e_musket": ["musket", 1.2,  "musket",   "tufekci"],
+	"e_cannon": ["cannon", 1.3,  "",         "topcu"],
+}
 
 ## Tarihle gelen buluşlar ve kurumlar (yıllar yaklaşık; oyun için sadeleştirilmiş)
 const TECH := [
-	{"year": 1299, "id": "baslangic", "title": "Kayı obası", "text": "Akıncı atlılar, yayalar, mızraklılar ve okçular ordunu oluşturur."},
+	{"year": 1299, "id": "baslangic", "title": "Kayı obası", "text": "Akıncı atlılar, atlı okçular, yayalar, baltacılar, mızraklılar ve okçular ordunu oluşturur."},
 	{"year": 1326, "id": "akce", "title": "İlk akçe", "text": "Kendi paranı bastın sayılır: şehirlerden gelen gelir artar."},
-	{"year": 1330, "id": "zincir", "title": "Zincir zırh ustaları", "text": "Pazarlarda zincir zırh satılmaya başladı."},
+	{"year": 1330, "id": "zincir", "title": "Zincir zırh ustaları", "text": "Pazarlarda zincir zırh ve şamşir satılmaya başladı. Zırhlı gürzcüler yazılabilir."},
 	{"year": 1340, "id": "azap", "title": "Azaplar", "text": "Hafif zırhlı, okçu yaya birlikler: AZAP yazabilirsin."},
-	{"year": 1363, "id": "yeniceri", "title": "Yeniçeri Ocağı", "text": "Devlete bağlı daimî piyade: kendi şehirlerinde YENİÇERİ yazabilirsin."},
+	{"year": 1363, "id": "yeniceri", "title": "Yeniçeri Ocağı", "text": "Devlete bağlı daimî piyade: YENİÇERİ yazabilirsin."},
 	{"year": 1370, "id": "sipahi", "title": "Tımarlı sipahiler", "text": "Toprak karşılığı savaşan ağır atlılar: SİPAHİ yazabilirsin."},
-	{"year": 1385, "id": "barut", "title": "Barut ve ilk toplar", "text": "Balkanlar'da toplar görülmeye başladı. Hisar kuşatmaları kolaylaşır."},
+	{"year": 1385, "id": "barut", "title": "Barut ve ilk toplar", "text": "Darbzen topları ordulara girdi: TOPÇU yazabilirsin. Savaşta topların kanatlara dizilir."},
+	{"year": 1400, "id": "teber", "title": "Teberdarlar", "text": "Uzun saplı teberli muhafızlar: TEBERDAR yazabilirsin."},
 	{"year": 1430, "id": "tufek", "title": "Fitilli tüfek", "text": "Ateşli silahlar yaygınlaştı: TÜFEKLİ YENİÇERİ yazabilirsin."},
-	{"year": 1453, "id": "buyuk_top", "title": "Büyük toplar", "text": "Dev toplar dökülüyor; en güçlü surlar bile yıkılabilir."},
+	{"year": 1453, "id": "buyuk_top", "title": "Balyemez toplar", "text": "Dev toplar dökülüyor; en güçlü surlar bile yıkılabilir. BALYEMEZ yazabilirsin."},
+	{"year": 1480, "id": "deli", "title": "Deliler", "text": "Sınır boylarının gözü kara süvarileri: DELİ yazabilirsin."},
+	{"year": 1500, "id": "yatagan", "title": "Yatağan", "text": "Kısa, kavisli yatağan pazarlarda."},
+	{"year": 1520, "id": "levent", "title": "Levent tüfekçileri", "text": "Denizci tüfekçiler: LEVENT yazabilirsin."},
+	{"year": 1600, "id": "sekban", "title": "Sekbanlar", "text": "Paralı tüfekli birlikler: SEKBAN yazabilirsin."},
+	{"year": 1700, "id": "cakmak", "title": "Çakmaklı tüfek", "text": "Fitil yerine çakmak taşı: daha hızlı dolan tüfekler. ÇAKMAKLI TÜFEKLİ yazabilirsin."},
+	{"year": 1730, "id": "humbara", "title": "Humbaracı Ocağı", "text": "Havan topları ve humbaralar: HUMBARACI yazabilirsin."},
+	{"year": 1793, "id": "nizam", "title": "Nizam-ı Cedid", "text": "Avrupa usulü talimli piyade: NİZAM-I CEDİD NEFERİ yazabilirsin."},
+	{"year": 1826, "id": "mansure", "title": "Asakir-i Mansure", "text": "Yeni düzen ordu: ASAKİR-İ MANSURE yazabilirsin."},
+	{"year": 1834, "id": "suvari", "title": "Nizamiye süvarisi", "text": "Talimli düzenli süvari: SÜVARİ yazabilirsin."},
+	{"year": 1840, "id": "sahra", "title": "Sahra topları", "text": "Hafif, çabuk kurulan toplar: SAHRA TOPU yazabilirsin."},
+	{"year": 1850, "id": "son", "title": "1850", "text": "Hikâyenin sonuna geldin. Kurduğun devlet tarihe geçti."},
 ]
 
 ## Kahraman teçhizatı: [ad, fiyat, açılış yılı, etki]
 const GEAR := {
-	"silah": [["Kılıç", 0, 1299, {"dmg": 1.0}], ["Pala", 60, 1299, {"dmg": 1.15}], ["Şamşir", 140, 1330, {"dmg": 1.3}], ["Gaddare", 260, 1400, {"dmg": 1.45}]],
-	"zirh": [["Keçe kaftan", 0, 1299, {"hp": 0}], ["Pul zırh", 80, 1299, {"hp": 60}], ["Zincir zırh", 170, 1330, {"hp": 110}], ["Çukal zırh", 320, 1400, {"hp": 170}]],
-	"kalkan": [["Kalkansız", 0, 1299, {"block": 0.0}], ["Ağaç kalkan", 30, 1299, {"block": 0.1}], ["Kalkan (demir umbolu)", 90, 1299, {"block": 0.2}]],
-	"at": [["Türkmen atı", 0, 1299, {"speed": 1.0}], ["Kır at", 90, 1299, {"speed": 1.08}], ["Arap atı", 220, 1299, {"speed": 1.18}]],
+	"silah": [["Kılıç", 0, 1299, {"dmg": 1.0}], ["Pala", 60, 1299, {"dmg": 1.15}], ["Şamşir", 140, 1330, {"dmg": 1.3}], ["Gaddare", 260, 1400, {"dmg": 1.45}],
+		["Yatağan", 340, 1500, {"dmg": 1.55}], ["Kara kılıç", 420, 1600, {"dmg": 1.65}], ["Mahmudî kılıç", 520, 1800, {"dmg": 1.8}]],
+	"zirh": [["Keçe kaftan", 0, 1299, {"hp": 0}], ["Pul zırh", 80, 1299, {"hp": 60}], ["Zincir zırh", 170, 1330, {"hp": 110}], ["Çukal zırh", 320, 1400, {"hp": 170}],
+		["Krug zırh (levha)", 450, 1500, {"hp": 220}], ["Çelik göğüslük", 560, 1600, {"hp": 250}], ["Nizam üniforması + göğüslük", 600, 1800, {"hp": 270}]],
+	"kalkan": [["Kalkansız", 0, 1299, {"block": 0.0}], ["Ağaç kalkan", 30, 1299, {"block": 0.1}], ["Kalkan (demir umbolu)", 90, 1299, {"block": 0.2}],
+		["Kubbeli kalkan", 180, 1450, {"block": 0.28}], ["Gümüş kakmalı kalkan", 300, 1550, {"block": 0.34}]],
+	"at": [["Türkmen atı", 0, 1299, {"speed": 1.0}], ["Kır at", 90, 1299, {"speed": 1.08}], ["Arap atı", 220, 1299, {"speed": 1.18}],
+		["Macar süvari atı", 300, 1600, {"speed": 1.22}], ["Arap safkanı", 420, 1750, {"speed": 1.28}]],
 }
 
 ## Her devletin başkenti: hükümdarla burada görüşülür
@@ -50,7 +102,11 @@ const BATTLE_VOICE := {"tr": "sav_tr", "fa": "sav_fa", "ar": "sav_ar", "hy": "sa
 
 
 static func unlocked(type: String, year: int) -> bool:
-	return year >= int(UNITS[type][5])
+	return TRIAL_ALL_OPEN or year >= int(UNITS[type][5])
+
+
+static func gear_open(item: Array, year: int) -> bool:
+	return TRIAL_ALL_OPEN or year >= int(item[2])
 
 
 static func army_total(army: Dictionary) -> int:
@@ -69,20 +125,135 @@ static func army_text(army: Dictionary) -> String:
 
 
 ## Düşman ordusunun bileşimi (dile/devlete göre tarihî ağırlık)
-static func enemy_mix(lang: String, n: int) -> Dictionary:
-	var cav := 0.15
-	var ar := 0.25
-	var sp := 0.35
+static func enemy_mix(lang: String, n: int, year := 1299) -> Dictionary:
+	# her dilin/devletin tarihî ordusu: tür -> oran (kalan kılıçlı yaya)
+	var w: Dictionary = {"e_cav": 0.15, "e_archer": 0.25, "e_spear": 0.35}
 	match lang:
-		"tr", "fa":          # Türkmen ve Moğol: atlı ve okçu ağırlıklı
-			cav = 0.35; ar = 0.35; sp = 0.1
-		"ar":                # Memlük: ağır atlı okçu
-			cav = 0.4; ar = 0.25; sp = 0.15
-		"fr", "it", "hu":    # Latin ve Macar: şövalye hücumu, arbaletçi
-			cav = 0.25; ar = 0.25; sp = 0.25
-		"el", "bg", "sr", "hy", "ka":
-			cav = 0.15; ar = 0.25; sp = 0.4
-	var c := int(round(n * cav))
-	var a := int(round(n * ar))
-	var s := int(round(n * sp))
-	return {"e_cav": c, "e_archer": a, "e_spear": s, "e_inf": maxi(0, n - c - a - s)}
+		"tr":                # Türkmen beylikleri: atlı okçu ağırlıklı
+			w = {"e_hbow": 0.25, "e_cav": 0.15, "e_archer": 0.25, "e_spear": 0.1}
+		"fa":                # İlhanlı (Moğol): atlı okçu ordusu
+			w = {"e_hbow": 0.4, "e_cav": 0.15, "e_archer": 0.15, "e_spear": 0.1}
+		"ar":                # Memlük: ağır atlı, atlı okçu
+			w = {"e_hbow": 0.2, "e_knight": 0.15, "e_cav": 0.1, "e_archer": 0.2, "e_spear": 0.15}
+		"fr", "hu":          # Latin şövalyeleri, Macar atlıları
+			w = {"e_knight": 0.2, "e_cav": 0.1, "e_xbow": 0.2, "e_spear": 0.25}
+		"it":                # Venedik ve Ceneviz: arbaletçi denizciler
+			w = {"e_knight": 0.08, "e_xbow": 0.35, "e_spear": 0.3}
+		"el":                # Bizans: mızraklı, okçu, ağır atlı, Varang baltacıları
+			w = {"e_cav": 0.12, "e_knight": 0.06, "e_archer": 0.22, "e_spear": 0.35, "e_axe": 0.1}
+		"bg", "sr":
+			w = {"e_cav": 0.12, "e_knight": 0.06, "e_archer": 0.2, "e_spear": 0.35, "e_axe": 0.08}
+		"hy", "ka":
+			w = {"e_cav": 0.18, "e_archer": 0.25, "e_spear": 0.35, "e_axe": 0.06}
+	# zamanla düşman da tüfek ve top kullanır
+	if year >= 1430:
+		var m := clampf((year - 1430) / 200.0, 0.1, 0.45)
+		w["e_musket"] = m
+		for k in ["e_archer", "e_xbow", "e_hbow"]:
+			if w.has(k):
+				w[k] = float(w[k]) * (1.0 - m * 1.6)
+	if year >= 1400 and n >= 40:
+		w["e_cannon"] = 0.03
+	var out := {}
+	var used := 0
+	for k in w:
+		var c := int(round(n * float(w[k])))
+		out[k] = c
+		used += c
+	out["e_inf"] = maxi(0, n - used)
+	return out
+
+
+# ================================================================= KİŞİLER VE KONUŞMALAR
+## Devletin büyüklüğü: hükümdar ordusu ve komutan onurları
+const REALM := {
+	"bizans": [150, [90, 75, 60]], "ilhanli": [150, [90, 75, 60]], "memluk": [150, [90, 75, 60]],
+	"altinorda": [150, [90, 75, 60]], "macar": [150, [90, 75, 60]], "sirp": [150, [85, 70, 55]],
+	"bulgar": [100, [80, 60]], "karaman": [100, [80, 60]], "germiyan": [100, [80, 60]],
+	"venedik": [100, [80, 60]], "trabzon": [90, [75, 55]],
+}
+const REALM_SMALL := [60, [65]]
+
+## Komutan adları (dile göre)
+const LORD_NAMES := {
+	"tr": ["Umur Bey", "Saruhan Bey", "Hızır Bey", "Kara Timurtaş", "Aybek Bey", "Sungur Bey", "Turgut Alp", "Gündüz Alp", "Hasan Bey", "Aydın Bey", "Ilyas Bey", "Yahşi Bey", "Kutlu Bey", "Ertan Bey", "Kaya Alp", "Doğan Bey"],
+	"el": ["Mihail Kantakuzenos", "Aleksios Filanthropenos", "Yorgios Muzalon", "Andronikos Paleologos", "Teodoros Metohites", "Yohannes Vatatzes", "Nikeforos Hunos", "Manuel Tarhaniotes", "Aleksios Apokaukos", "Teodoros Sinadenos"],
+	"fa": ["Emir Çoban", "Kutluşah Noyan", "Sutay Noyan", "Emir İrencin", "Ali Padişah", "Emir Hüseyin", "Emir Mahmud", "Noyan Tuğan"],
+	"ar": ["Emir Salar", "Emir Karasungur", "Emir Tengiz", "Emir Aytemiş", "Emir Kavsun", "Emir Akkuş", "Emir Bektemur"],
+	"hy": ["Baron Oşin", "Baron Vasil", "Baron Konstantin", "Baron Levon", "Baron Smbat", "Baron Grigor"],
+	"ka": ["Eristavi Beka", "Eristavi Kvarkvare", "Mtavari Zakaria", "Eristavi Vahtang", "Eristavi Rati"],
+	"bg": ["Boyar Aldimir", "Voyvoda Momçil", "Boyar Şişman", "Boyar Radoslav", "Boyar Dragan"],
+	"sr": ["Voyvoda Vukaşin", "Knez Lazar", "Voyvoda Uglješa", "Çelnik Radiç", "Voyvoda Nikola", "Voyvoda Branko"],
+	"hu": ["Nádor Amadé Aba", "Ispán Máté Csák", "Ispán László Kán", "Vajda Tamás", "Ispán Miklós"],
+	"it": ["Kaptan Marco Dandolo", "Kaptan Benedetto Zaccaria", "Kaptan Pietro Gradenigo", "Konsolos Lanfranco Doria", "Kaptan Andrea Morosini"],
+	"fr": ["Şövalye Jean de Lusignan", "Şövalye Guy d'Ibelin", "Şövalye Foulques de Villaret", "Şövalye Raymond de Béziers", "Şövalye Hugues de Brienne"],
+}
+const FIRST_NAMES := {
+	"tr": ["Ahmed", "Mehmed", "Hasan", "Yusuf", "Ali", "İbrahim", "Mustafa", "Halil", "Davud", "Kasım", "Turgut", "Aydın"],
+	"el": ["Yorgios", "Nikolaos", "Konstantinos", "Mihail", "Yohannes", "Teodoros", "Dimitrios", "Manuel"],
+	"fa": ["Hasan", "Mahmud", "Rüstem", "Behram", "Ferruh", "Celal"],
+	"ar": ["Ahmed", "Muhammed", "Yusuf", "Halil", "Salih", "Ömer"],
+	"hy": ["Levon", "Hetum", "Vasil", "Grigor", "Smbat", "Toros"],
+	"ka": ["Giorgi", "Davit", "Bagrat", "Vahtang", "Zakaria"],
+	"bg": ["İvan", "Petır", "Todor", "Stefan", "Radoslav"],
+	"sr": ["Stefan", "Lazar", "Vuk", "Miloş", "Nikola", "Uroş"],
+	"hu": ["András", "István", "László", "Miklós", "János"],
+	"it": ["Marco", "Giovanni", "Pietro", "Andrea", "Nicolò"],
+	"fr": ["Jean", "Guy", "Hugues", "Pierre", "Guillaume"],
+}
+## Şehir yöneticisinin unvanı (dile göre)
+const GOVERNOR := {"tr": "Subaşı", "el": "Kefalis", "fa": "Daruga", "ar": "Vali", "hy": "Baron", "ka": "Eristavi",
+	"bg": "Boyar", "sr": "Knez", "hu": "Ispán", "it": "Podestà", "fr": "Bailli"}
+
+## İlişkiye göre ilk söz (kendi dilinde) ve Türkçesi. g: dost, n: tarafsız, h: düşman
+const GREET := {
+	"tr": {"g": ["Hoş geldin dostum! Sana nasıl yardımcı olabilirim?", ""], "n": ["Merhaba yolcu. Buyur, dinliyorum.", ""], "h": ["Ne işin var burada? Çabuk söyle, sonra defol git!", ""]},
+	"el": {"g": ["Καλώς ήρθες, φίλε μου! Πώς μπορώ να σε βοηθήσω;", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Χαίρε, οδοιπόρε. Λέγε, σε ακούω.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["Τι θέλεις εδώ; Πες γρήγορα και φύγε!", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"fa": {"g": ["خوش آمدی دوست من! چگونه می‌توانم کمکت کنم؟", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["سلام، ای مسافر. بگو، گوش می‌دهم.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["اینجا چه می‌خواهی؟ زود بگو و برو!", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"ar": {"g": ["أهلاً وسهلاً يا صديقي! كيف أستطيع أن أساعدك؟", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["السلام عليك أيها المسافر. تفضّل، أنا أسمعك.", "Selam sana yolcu. Buyur, dinliyorum."],
+		"h": ["ماذا تريد هنا؟ قل بسرعة ثم ارحل!", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"hy": {"g": ["Բարի գալուստ, բարեկամս։ Ինչո՞վ կարող եմ օգնել քեզ։", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Բարև, ճամփորդ։ Ասա, լսում եմ։", "Merhaba yolcu. Söyle, dinliyorum."],
+		"h": ["Ի՞նչ ես ուզում այստեղ։ Շուտ ասա ու հեռացիր։", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"ka": {"g": ["კეთილი იყოს შენი მობრძანება, მეგობარო! რით შემიძლია დაგეხმარო?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["გამარჯობა, მგზავრო. თქვი, გისმენ.", "Merhaba yolcu. Söyle, dinliyorum."],
+		"h": ["აქ რა გინდა? მალე თქვი და წადი!", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"bg": {"g": ["Добре дошъл, приятелю! С какво мога да ти помогна?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Здравей, пътнико. Казвай, слушам те.", "Merhaba yolcu. Söyle, dinliyorum."],
+		"h": ["Какво търсиш тук? Казвай бързо и се махай!", "Burada ne arıyorsun? Çabuk söyle ve git!"]},
+	"sr": {"g": ["Добро дошао, пријатељу! Како могу да ти помогнем?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Здраво, путниче. Говори, слушам те.", "Merhaba yolcu. Söyle, dinliyorum."],
+		"h": ["Шта тражиш овде? Реци брзо и губи се!", "Burada ne arıyorsun? Çabuk söyle ve git!"]},
+	"hu": {"g": ["Isten hozott, barátom! Miben segíthetek?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Üdv, vándor. Mondd, hallgatlak.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["Mit keresel itt? Mondd gyorsan, aztán takarodj!", "Burada ne arıyorsun? Çabuk söyle ve git!"]},
+	"it": {"g": ["Benvenuto, amico mio! Come posso aiutarti?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Salve, viandante. Parla, ti ascolto.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["Che cosa vuoi qui? Parla in fretta e vattene!", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"fr": {"g": ["Bienvenue, mon ami ! Comment puis-je t'aider ?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Salut, voyageur. Parle, je t'écoute.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["Que veux-tu ici ? Parle vite, puis va-t'en !", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+}
+
+## Tarihî olaylar: taht kavgaları, bölünmeler, iç savaşlar (yıl, devlet, isyancıların adı, lider, haber)
+const HISTORY := [
+	{"year": 1301, "fid": "macar", "name": "Csák Máté'nin adamları", "leader": "Ispán Máté Csák", "text": "Árpád hanedanı sona erdi! Macar beyleri tahta göz dikti; Csák Máté ayaklandı."},
+	{"year": 1309, "fid": "memluk", "name": "Baybars el-Caşnigir yanlıları", "leader": "Emir Baybars el-Caşnigir", "text": "Kahire'de emirler sultana karşı ayaklandı; Baybars el-Caşnigir tahtı istiyor."},
+	{"year": 1321, "fid": "bizans", "name": "Genç Andronikos yanlıları", "leader": "III. Andronikos", "text": "Bizans'ta taht kavgası! Genç Andronikos dedesine karşı ayaklandı.", "invite": true},
+	{"year": 1335, "fid": "ilhanli", "name": "Çobanoğulları", "leader": "Küçük Hasan", "text": "Ebu Said Han öldü; İlhanlı devleti parçalanıyor! Çobanoğulları kendi hanlarını ilan etti."},
+	{"year": 1341, "fid": "bizans", "name": "Kantakuzenos yanlıları", "leader": "Yuannis Kantakuzenos", "text": "Bizans yine iç savaşta! Kantakuzenos kendini imparator ilan etti ve Türk beylerinden yardım istiyor.", "invite": true},
+	{"year": 1355, "fid": "sirp", "name": "Mrnjavčević kardeşler", "leader": "Voyvoda Vukaşin", "text": "Çar Duşan öldü; Sırp İmparatorluğu bölünüyor! Vukaşin ve kardeşi güneyde kendi devletlerini kuruyor."},
+	{"year": 1359, "fid": "altinorda", "name": "Mamay'ın Ordası", "leader": "Emir Mamay", "text": "Altın Orda'da Büyük Karışıklık başladı; Mamay kendi hanını tahta çıkarıyor."},
+	{"year": 1371, "fid": "bulgar", "name": "Vidin Çarlığı", "leader": "İvan Sratsimir", "text": "Bulgaristan ikiye bölündü: Vidin ayrı çar seçti."},
+	{"year": 1376, "fid": "bizans", "name": "IV. Andronikos yanlıları", "leader": "IV. Andronikos", "text": "Bizans'ta oğul babaya karşı: IV. Andronikos tahtı ele geçirmek için ayaklandı.", "invite": true},
+	{"year": 1390, "fid": "bizans", "name": "VII. Yuannis yanlıları", "leader": "VII. Yuannis", "text": "Bizans'ta yeni taht kavgası: VII. Yuannis amcasına karşı ayaklandı."},
+	{"year": 1395, "fid": "karaman", "name": "Karaman beyzadeleri", "leader": "Mahmud Bey", "text": "Karaman'da kardeşler arasında beylik kavgası çıktı."},
+	{"year": 1410, "fid": "macar", "name": "Macar soyluları birliği", "leader": "Ispán Miklós", "text": "Macar soyluları krala karşı birleşti."},
+	{"year": 1440, "fid": "sirp", "name": "Sırp despotluk kavgası", "leader": "Voyvoda Branko", "text": "Sırp despotluğunda veraset kavgası."},
+	{"year": 1470, "fid": "memluk", "name": "Memlük emirleri", "leader": "Emir Akkuş", "text": "Memlük emirleri yeni sultan için birbirine girdi."},
+]

@@ -14,7 +14,7 @@ func _ready() -> void:
 		if a.begins_with("--dir="):
 			shot_dir = a.substr(6)
 	if OS.get_environment("PB") != "":
-		GameState.pending_battle = {"target": {"type": "city", "idx": 2}, "faction": "bizans", "faction_name": "Bizans İmparatorluğu", "outfit": OS.get_environment("OUTFIT") if OS.get_environment("OUTFIT") != "" else "byzantine", "lang": OS.get_environment("LANG2") if OS.get_environment("LANG2") != "" else "el", "enemy": 45, "army": {"atli": 8, "yaya": 10, "mizrakli": 6, "okcu": 6, "tufekci": 4, "yeniceri": 4}, "hero": {"dmg": 1.15, "hp": 60.0, "speed": 1.0, "block": 0.1}, "title": "Karacahisar önünde", "goal": "", "win_text": "Kazandık", "lose_text": "Kaybettik"}
+		GameState.pending_battle = {"target": {"type": "city", "idx": 2}, "faction": "bizans", "faction_name": "Bizans İmparatorluğu", "outfit": OS.get_environment("OUTFIT") if OS.get_environment("OUTFIT") != "" else "byzantine", "lang": OS.get_environment("LANG2") if OS.get_environment("LANG2") != "" else "el", "enemy": 45, "year": 1500, "army": {"topcu": 2, "balyemez": 1, "atli": 6, "atli_okcu": 5, "yaya": 6, "baltaci": 4, "gurzlu": 3, "mizrakli": 5, "teberdar": 3, "okcu": 6, "tufekci": 3, "yeniceri": 3}, "hero": {"dmg": 1.15, "hp": 60.0, "speed": 1.0, "block": 0.1}, "title": "Karacahisar önünde", "goal": "", "win_text": "Kazandık", "lose_text": "Kaybettik"}
 	b = load("res://scenes/battle.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(b)
 	await get_tree().process_frame

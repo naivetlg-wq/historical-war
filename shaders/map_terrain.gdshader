@@ -9,7 +9,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D coast_tex : filter_linear, repeat_disable;       // kıyı çizgisi (kademesiz kesim)
 uniform vec2 map_size = vec2(560.0, 280.0);
 uniform float snow = 0.0;          // 0 yaz ... 1 kış
-uniform float tint_amount = 0.11;
+uniform float tint_amount = 0.17;
 uniform vec2 region_px = vec2(1920.0, 960.0);
 
 varying vec3 wpos;
@@ -57,10 +57,13 @@ void fragment() {
 	float line_w = fwidth(ed) * 1.2 + 0.012;
 	float border = differ * owned * (1.0 - smoothstep(line_w * 0.4, line_w * 1.6, ed));
 	col = mix(col, mix(col, f.rgb, tint_amount), f.a);
-	// sınırın iki yanında renkli şerit
-	col = mix(col, mix(col, f.rgb, 0.3), differ * f.a * (1.0 - smoothstep(0.015, 0.06, ed)));
-	vec3 bc = mix(max(f.rgb, f2.rgb * f2.a), vec3(0.95, 0.9, 0.8), 0.45);
-	col = mix(col, bc, border * 0.6);
+	// belirgin sınır: iç tarafta devlet renginde şerit, ortada koyu çizgi, dışında ince açık hare
+	float band = differ * f.a * (1.0 - smoothstep(0.003, 0.04, ed));
+	col = mix(col, mix(col, f.rgb * 1.05, 0.62), band);
+	float core = differ * owned * (1.0 - smoothstep(line_w * 0.3, line_w * 0.85, ed));
+	float halo = clamp(differ * owned * (1.0 - smoothstep(line_w * 0.85, line_w * 1.9, ed)) - core, 0.0, 1.0);
+	col = mix(col, vec3(0.97, 0.93, 0.8), halo * 0.4);
+	col = mix(col, vec3(0.09, 0.07, 0.05), core * 0.88);
 	ALBEDO = col;
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.2;
