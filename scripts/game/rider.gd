@@ -4,6 +4,17 @@ extends Node3D
 ## Girdi: steer_dir (dünya XZ yönü, uzunluk 0..1 = hız isteği).
 
 signal hoof_step(pos: Vector3, speed: float)
+signal hurt(amount: float)
+signal died
+
+## Savaş: kahramanın canı, kılıç ve atlı çarpma
+var hp := 220.0
+var max_hp := 220.0
+var dead := false
+var _atk_cd := 0.0
+var battle: Node
+var alive: bool:
+	get: return not dead
 
 const MAX_SPEED := 13.0
 var world: World
@@ -15,6 +26,7 @@ var steer_dir := Vector2.ZERO
 var auto_path := false     # menüde kendi kendine sahil boyunca gider
 var _auto_t := 0.0
 var _dust: GPUParticles3D
+var dust_scale := 1.0
 var _splash: GPUParticles3D
 var _tracks: MultiMeshInstance3D
 var _track_i := 0
@@ -143,7 +155,7 @@ func _make_tracks() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var q := QuadMesh.new()
-	q.size = Vector2(0.55, 1.0)
+	q.size = Vector2(0.38, 0.62)
 	q.orientation = PlaneMesh.FACE_Y
 	mm.mesh = q
 	mm.instance_count = TRACKS
@@ -156,7 +168,7 @@ func _make_tracks() -> void:
 			var d := Vector2((x - 15.5) / 14.0, (y - 15.5) / 16.0).length()
 			var a: float = clamp(1.0 - d, 0.0, 1.0)
 			var rim: float = clamp(1.0 - absf(d - 0.85) * 6.0, 0.0, 1.0)
-			img.set_pixel(x, y, Color(0.5, 0.36, 0.22, a * 0.8) if d < 0.8 else Color(1.0, 0.95, 0.85, rim * 0.5))
+			img.set_pixel(x, y, Color(0.42, 0.3, 0.18, clamp(a * 1.6, 0.0, 0.85)) if d < 0.8 else Color(0.95, 0.88, 0.75, rim * 0.18))
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = ImageTexture.create_from_image(img)
@@ -182,9 +194,44 @@ func _print(at: Vector3) -> void:
 	mm.visible_instance_count = _placed
 
 
+# ------------------------------------------------------------------ savaş
+func is_cavalry() -> bool:
+	return true
+
+
+func take_hit(dmg: float, _from: Vector3) -> void:
+	if dead:
+		return
+	hp -= dmg
+	body.flinch(1.0 if randf() < 0.5 else -1.0)
+	hurt.emit(dmg)
+	if hp <= 0.0:
+		hp = 0.0
+		dead = true
+		speed = 0.0
+		horse.die(1.0)
+		body.die(true, 0.0)
+		_dust.emitting = false
+		died.emit()
+
+
+## Kılıç savurur; önündeki düşmanlara vurur
+func swing() -> void:
+	if dead or _atk_cd > 0.0:
+		return
+	_atk_cd = 0.55
+	body.play_attack()
+	if battle:
+		battle.hero_swing(self)
+
+
+func _process(delta: float) -> void:
+	_atk_cd -= delta
+
+
 # ------------------------------------------------------------------ sürüş
 func _physics_process(delta: float) -> void:
-	if world == null:
+	if world == null or dead:
 		return
 	var want := steer_dir
 	if auto_path:
@@ -231,7 +278,7 @@ func _physics_process(delta: float) -> void:
 	# toz, su, iz
 	var in_water := depth > 0.05
 	_dust.emitting = speed > 3.0 and not in_water
-	_dust.amount_ratio = clamp((speed - 2.0) / 9.0, 0.15, 1.0)
+	_dust.amount_ratio = clamp((speed - 2.0) / 9.0, 0.15, 1.0) * dust_scale
 	_splash.emitting = speed > 1.5 and in_water and depth < 1.2
 	_step_acc += speed * delta
 	if _step_acc > 0.55 and not in_water:

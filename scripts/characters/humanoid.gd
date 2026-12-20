@@ -1312,6 +1312,14 @@ func die(backward: bool = true, side: float = 0.0) -> void:
 	_death_side = side
 
 
+## Yaralı asker ayağa kalkar.
+func revive() -> void:
+	_dead = false
+	_death_t = 0.0
+	rotation.x = 0.0
+	rotation.z = 0.0
+
+
 ## Ciridi fırlatma hareketi.
 func play_throw() -> void:
 	throw_t = 0.0

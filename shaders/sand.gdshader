@@ -24,8 +24,8 @@ void fragment() {
 	float w = 1.0 - smoothstep(0.15, 1.1, wpos.y);
 	col = mix(col, wet, w * 0.85);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.95, 0.35, w);
-	SPECULAR = mix(0.25, 0.6, w);
+	ROUGHNESS = mix(0.95, 0.6, w);
+	SPECULAR = mix(0.25, 0.38, w);
 	// rüzgâr dalgacıkları (iki ölçek)
 	vec3 n1 = texture(ripple_normal, p * vec2(0.09, 0.22)).rgb;
 	vec3 n2 = texture(ripple_normal, p * 0.6).rgb;

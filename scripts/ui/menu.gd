@@ -69,7 +69,7 @@ func _build_ui() -> void:
 	var settings := UI.button("AYARLAR", 32, Vector2(380, 76))
 	settings.pressed.connect(_open_settings)
 	_main_box.add_child(settings)
-	var ver := UI.label("Deneme sürümü 0.1  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
+	var ver := UI.label("Deneme sürümü 0.2  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.position = Vector2(90, -46)
 	_root.add_child(ver)
@@ -80,9 +80,36 @@ func _build_ui() -> void:
 
 func _start_story() -> void:
 	Sfx.click()
-	Sfx.music("game")
-	Sfx.stop_world()
-	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	_main_box.visible = false
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.055, 0.035, 0.82)
+	sb.border_color = Color(UI.GOLD, 0.6); sb.set_border_width_all(2); sb.set_corner_radius_all(8)
+	sb.content_margin_left = 36; sb.content_margin_right = 36; sb.content_margin_top = 26; sb.content_margin_bottom = 26
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	panel.position = Vector2(80, -230)
+	panel.custom_minimum_size = Vector2(560, 0)
+	_root.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	box.add_child(UI.label("HİKÂYE", 34, UI.CREAM, true, true))
+	for ch in [["BÖLÜM I", "Sahil Gözcüsü", "res://scenes/game.tscn"], ["BÖLÜM II", "Kumsaldaki Çarpışma", "res://scenes/battle.tscn"]]:
+		var b := UI.button("%s  –  %s" % [ch[0], ch[1]], 24, Vector2(488, 70))
+		var path: String = ch[2]
+		b.pressed.connect(func():
+			Sfx.click()
+			Sfx.music("game")
+			Sfx.stop_world()
+			get_tree().change_scene_to_file(path))
+		box.add_child(b)
+	var back := UI.button("GERİ", 22, Vector2(488, 56))
+	back.pressed.connect(func():
+		Sfx.click()
+		panel.queue_free()
+		_main_box.visible = true)
+	box.add_child(back)
 
 
 # ------------------------------------------------------------------ ayarlar

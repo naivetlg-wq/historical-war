@@ -16,6 +16,8 @@ var quality := 2
 var sun: DirectionalLight3D
 var env: WorldEnvironment
 var tower_pos := Vector3.ZERO
+## Siper noktaları (kaya, ağaç, duvar): [Vector3 merkez, float yarıçap]
+var covers: Array = []
 
 
 func build(q: int) -> void:
@@ -328,9 +330,25 @@ func _make_rocks() -> void:
 		mi.rotation.y = rng.randf() * TAU
 		mi.position = Vector3(x, height_at(x, z) - s * 0.12, z)
 		add_child(mi)
+		covers.append([mi.position, s * 1.05])
 
 
 # ------------------------------------------------------------------ yapılar
+## Savaş alanına siper olacak kaya kümesi ekler
+func add_cover_rock(p: Vector3, s: float) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.64, 0.54, 0.43)
+	mat.roughness = 0.9
+	var mi := MeshInstance3D.new()
+	mi.mesh = _rock_mesh(int(p.x * 7.0 + p.z) % 97 + 5)
+	mi.material_override = mat
+	mi.scale = Vector3(s, s * 0.8, s)
+	mi.rotation.y = p.x
+	mi.position = Vector3(p.x, height_at(p.x, p.z) - s * 0.1, p.z)
+	add_child(mi)
+	covers.append([mi.position, s * 1.05])
+
+
 func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new(); bm.size = size
@@ -403,6 +421,8 @@ func _make_props() -> void:
 		var a := k * 0.9
 		var hgt := rng.randf_range(1.0, 4.5)
 		_box(rb, Vector3(5.0, hgt, 1.1), Vector3(cos(a) * 7.0, hgt * 0.5, sin(a) * 7.0), stone, Vector3(0, -a + PI / 2, rng.randf_range(-0.05, 0.05)))
+		if hgt > 1.4:
+			covers.append([rb.position + Vector3(cos(a) * 7.0, 0, sin(a) * 7.0), 2.0])
 	# kıyıya çekilmiş kayık
 	var bx := tx - 70.0
 	var bz := -95.0 + 28.0 * sin(bx * 0.011 + 0.6) + 11.0 * sin(bx * 0.031 + 2.0) + 4.0 * sin(bx * 0.08) + 5.0
@@ -421,6 +441,7 @@ func _make_props() -> void:
 		if coast_dist(x, z) < 20.0:
 			continue
 		_dead_tree(Vector3(x, height_at(x, z), z), rng, wood_d)
+		covers.append([Vector3(x, height_at(x, z), z), 0.6])
 
 
 func _tent(p: Vector3, rot: float, mat: Material) -> void:
