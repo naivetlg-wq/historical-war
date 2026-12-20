@@ -199,10 +199,13 @@ func is_cavalry() -> bool:
 	return true
 
 
+var _iframe := 0.0
+
 func take_hit(dmg: float, _from: Vector3) -> void:
-	if dead:
+	if dead or _iframe > 0.0:
 		return
-	hp -= dmg
+	_iframe = 0.4
+	hp -= dmg * 0.75      # pul zırh
 	body.flinch(1.0 if randf() < 0.5 else -1.0)
 	hurt.emit(dmg)
 	if hp <= 0.0:
@@ -227,6 +230,7 @@ func swing() -> void:
 
 func _process(delta: float) -> void:
 	_atk_cd -= delta
+	_iframe -= delta
 
 
 # ------------------------------------------------------------------ sürüş

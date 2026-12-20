@@ -21,6 +21,9 @@ var _t := 0.0
 var _enemy_t := 0.0
 var _voice_cd := {}
 var _slot_cache := {}
+var _jitter := {}
+var _melee_count := [0, 0]
+var _archer_count := [0, 0]
 var _arrows: Array = []        # [node, from, to, t, dur, shooter_team, target, hit_chance]
 var _arrow_mesh: Mesh
 var _arrow_mat: StandardMaterial3D
@@ -51,14 +54,14 @@ func _ready() -> void:
 	# savaş alanına siper kayaları
 	for p in [Vector3(-8, 0, 6), Vector3(9, 0, 2), Vector3(-15, 0, -10), Vector3(2, 0, -14), Vector3(16, 0, -6), Vector3(-2, 0, 14), Vector3(-20, 0, 4)]:
 		world.add_cover_rock(CENTER + p, _rng.randf_range(1.6, 2.6))
-	anchors = [CENTER + Vector3(0, 0, 26), CENTER + Vector3(0, 0, -30)]
+	anchors = [CENTER + Vector3(0, 0, 21), CENTER + Vector3(0, 0, -23)]
 	rallies = [CENTER + Vector3(0, 0, 50), CENTER + Vector3(0, 0, -46)]
 	hero = Rider.new()
 	add_child(hero)
 	hero.setup(world, "turk_medieval")
 	hero.battle = self
 	hero.dust_scale = 0.55
-	hero.place(CENTER + Vector3(0, 0, 34), 0.0)
+	hero.place(CENTER + Vector3(0, 0, 29), 0.0)
 	hero.died.connect(_on_hero_died)
 	hero.hurt.connect(_on_hero_hurt)
 	_spawn_armies()
@@ -76,12 +79,15 @@ func _ready() -> void:
 
 
 func _spawn_armies() -> void:
-	var ally := [["inf", 8], ["spear", 4], ["archer", 6]]
+	# ön safta mızrakçılar, arkasında kılıçlılar, en arkada okçular
+	var ally := [["spear", 4], ["inf", 8], ["archer", 6]]
 	var enemy := [["spear", 10], ["inf", 6], ["archer", 6]]
 	var seed_ := 10
 	for team in 2:
 		var list: Array = ally if team == 0 else enemy
 		var outfit := "turk_medieval" if team == 0 else "byzantine"
+		var melee_i := 0
+		var arch_i := 0
 		var n := 0
 		for pair in list:
 			for i in int(pair[1]):
@@ -89,20 +95,50 @@ func _spawn_armies() -> void:
 				add_child(u)
 				seed_ += 1
 				u.setup(self, team, pair[0], outfit, seed_)
-				var f: Vector3 = facings[team]
-				var side := Vector3(-f.z, 0, f.x)
-				var row := 0 if pair[0] != "archer" else 2
-				var p: Vector3 = anchors[team] + side * ((n % 9) - 4.0) * 1.9 - f * (row + (n / 9) * 1.5) * 1.8
 				if pair[0] == "archer":
-					p = anchors[team] + side * ((i % 6) - 2.5) * 2.2 - f * 6.0
+					_slot_cache[u] = arch_i
+					arch_i += 1
+				else:
+					_slot_cache[u] = melee_i
+					melee_i += 1
+				# her askerin saftaki küçük, doğal kayması (cetvelle dizilmiş gibi durmasın)
+				_jitter[u] = Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.14, 0.14))
+				var f: Vector3 = facings[team]
+				var p: Vector3 = anchors[team] + formation_offset(u)
 				p.y = world.height_at(p.x, p.z)
 				u.global_position = p
-				u.facing = atan2(-f.x, -f.z)
+				u.facing = atan2(-f.x, -f.z) + _rng.randf_range(-0.12, 0.12)
 				u.rotation.y = u.facing
 				units.append(u)
-				_slot_cache[u] = n
 				n += 1
+		_melee_count[team] = melee_i
+		_archer_count[team] = arch_i
 		_start_counts[team] = n
+
+
+## Sıkı, doğal saf düzeni: omuz omuza (~0.86 m), saflar arası ~1.2 m,
+## arka saf yarım adım kaydırılmış; okçular ayrı blok halinde 6 m geride.
+const FILE_W := 0.86
+const RANK_D := 1.2
+
+func formation_offset(u: Unit) -> Vector3:
+	var idx: int = _slot_cache.get(u, 0)
+	var f: Vector3 = facings[u.team]
+	var side := Vector3(-f.z, 0, f.x)
+	var jit: Vector2 = _jitter.get(u, Vector2.ZERO)
+	var archer := u.kind == "archer"
+	var total: int = _archer_count[u.team] if archer else _melee_count[u.team]
+	var cols: int = 6 if archer else 8
+	cols = max(1, min(cols, total))
+	var rank := idx / cols
+	var c := idx % cols
+	var in_rank: int = min(cols, total - rank * cols)
+	var w := FILE_W * (1.3 if archer else 1.0)
+	var x := (c - (in_rank - 1) * 0.5) * w
+	if rank % 2 == 1:
+		x += w * 0.5 * (1.0 if c < in_rank - 1 or in_rank == cols else -1.0)
+	var depth := rank * RANK_D + (6.0 if archer else 0.0)
+	return side * (x + jit.x) - f * (depth + jit.y)
 
 
 # ------------------------------------------------------------------ Unit'in sorduğu şeyler
@@ -202,8 +238,8 @@ func separation(u: Unit) -> Vector3:
 		var d: Vector3 = u.global_position - o.global_position
 		d.y = 0.0
 		var l: float = d.length()
-		if l < 1.1 and l > 0.001:
-			push += d / l * (1.1 - l)
+		if l < 0.7 and l > 0.001:
+			push += d / l * (0.7 - l)
 	if hero:
 		var dh := u.global_position - hero.global_position
 		dh.y = 0.0
@@ -333,15 +369,21 @@ func hero_swing(r: Rider) -> void:
 		var fwd := -r.global_transform.basis.z
 		var hits := 0
 		var kills := 0
+		# bir savuruş en yakın iki düşmana değer
+		var cands: Array = []
 		for u in units:
 			if u.team == 1 and u.alive:
 				var d: Vector3 = u.global_position - r.global_position
 				d.y = 0.0
 				if d.length() < 3.9 and fwd.dot(d.normalized()) > -0.35:
-					u.take_hit(_rng.randf_range(38.0, 52.0), r.global_position)
-					hits += 1
-					if not u.alive:
-						kills += 1
+					cands.append([d.length(), u])
+		cands.sort_custom(func(a, b): return a[0] < b[0])
+		for i in min(2, cands.size()):
+			var u: Unit = cands[i][1]
+			u.take_hit(_rng.randf_range(38.0, 52.0) * (1.0 if i == 0 else 0.6), r.global_position)
+			hits += 1
+			if not u.alive:
+				kills += 1
 		if hits > 0:
 			Sfx.play("sword_hit", -6.0, _rng.randf_range(0.92, 1.08))
 			Sfx.play("hit_flesh", -9.0, _rng.randf_range(0.9, 1.1))
@@ -575,7 +617,14 @@ func give_order(o: String) -> void:
 	if to_enemy.length() > 1.0:
 		f = to_enemy.normalized()
 	facings[0] = f
-	anchors[0] = hero.global_position + f * 4.0
+	# birlik merkezi: askerlerin şu anki ortası (emirle herkes yerinden fırlamasın)
+	var c := Vector3.ZERO
+	var n := 0
+	for u in units:
+		if u.team == 0 and u.alive and u.kind != "archer":
+			c += u.global_position
+			n += 1
+	anchors[0] = c / n + f * 1.5 if n > 0 else hero.global_position + f * 4.0
 	var line: String = {"attack": "bey_1", "defend": "bey_2", "follow": "bey_3", "fire": "bey_4", "retreat": "bey_5"}[o]
 	_voice_cd["team0"] = -100.0
 	voice(0, line, hero.global_position, 0.5)
@@ -610,6 +659,34 @@ func _enemy_ai(delta: float) -> void:
 	_chatter(delta)
 	if strength_ratio(1) < 0.3:
 		orders[1] = "retreat"
+
+
+## Saldırı emrinde birlik merkezi düşmana doğru yürür; askerler bu merkeze göre safta kalır
+func _march(team: int, delta: float) -> void:
+	if orders[team] != "attack":
+		return
+	var ec := enemy_center(team)
+	var to: Vector3 = ec - anchors[team]
+	to.y = 0.0
+	var dist := to.length()
+	if dist < 9.0:
+		return
+	var dir := to / dist
+	var f: Vector3 = facings[team]
+	facings[team] = f.slerp(dir, clamp(delta * 0.6, 0.0, 1.0)).normalized()
+	# arkada kalanlar varsa yavaşla (saf dağılmasın)
+	var lag := 0.0
+	var n := 0
+	for u in units:
+		if u.team == team and u.alive and u.kind != "archer" and u.state == Unit.S.MOVE:
+			var l: float = u.global_position.distance_to(anchors[team] + formation_offset(u))
+			if l < 6.0:          # çok geride kalan tek tük askeri bekleme
+				lag += l
+				n += 1
+	if n > 0:
+		lag /= n
+	var spd: float = 2.8 * clamp(1.5 - lag / 2.5, 0.55, 1.0)
+	anchors[team] += dir * spd * delta
 
 
 ## Çarpışma sırasında askerler bağırır: bizimkiler Türkçe, Bizanslılar Rumca (daha seyrek)
@@ -681,6 +758,7 @@ func _make_hud() -> void:
 	_hp_bar.add_theme_stylebox_override("background", bg)
 	top.add_child(_hp_bar)
 	_count_label = UI.label("", 22, UI.CREAM, true)
+	_count_label.custom_minimum_size = Vector2(330, 0)
 	top.add_child(_count_label)
 	_kill_label = UI.label("Kılıcınla düşen: 0", 22, UI.GOLD, true)
 	_kill_label.pivot_offset = Vector2(90, 12)
@@ -832,6 +910,8 @@ func _process(delta: float) -> void:
 		_hp_bar.value = hero.hp
 		Sfx.update_world(hero)
 	if started and not ended:
+		_march(0, delta)
+		_march(1, delta)
 		_enemy_ai(delta)
 		_hero_contact(delta)
 		var a := 0

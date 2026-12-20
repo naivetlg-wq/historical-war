@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 			if u.team == 1 and u.alive:
 				var d = h.global_position.distance_to(u.global_position)
 				if d < bd: bd = d; e = u
-		if t > 6.0 and e:
+		if t > float(OS.get_environment("HERO_T") if OS.get_environment("HERO_T") != "" else "6") and e:
 			var to = e.global_position - h.global_position
 			h.steer_dir = Vector2(to.x, to.z).normalized() * (1.0 if bd > 4 else 0.3)
 			if bd < 3.5: h.swing()
@@ -47,13 +47,13 @@ func _process(delta: float) -> void:
 	if t > 4.0 and b.orders[0] != "attack" and int(t) == 4:
 		b.give_order("fire")
 	var s := int(t)
-	if s != last and s % 3 == 0:
+	if s != last and (s % 3 == 0 or s >= 10):
 		last = s
 		var st := {}
 		for u in b.units:
 			var k = "%d_%s" % [u.team, Unit.S.keys()[u.state]]
 			st[k] = st.get(k, 0) + 1
-		print("t=%d hk=%d hero=%d ord=%s/%s %s" % [s, b.hero_kills, int(h.hp), b.orders[0], b.orders[1], str(st)])
+		print("AD=%.1f " % b.anchors[0].distance_to(b.anchors[1]), "t=%d hk=%d hero=%d ord=%s/%s %s" % [s, b.hero_kills, int(h.hp), b.orders[0], b.orders[1], str(st)])
 	if shots.size() > 0 and t >= shots[0]:
 		shots.pop_front()
 		await RenderingServer.frame_post_draw

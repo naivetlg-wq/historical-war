@@ -178,10 +178,10 @@ func _decide() -> void:
 		return
 	match order:
 		"retreat":
-			slot = battle.rally_point(team) + _formation_offset(2.0)
+			slot = battle.rally_point(team) + battle.formation_offset(self)
 			state = S.MOVE
 		"defend", "fire":
-			slot = battle.anchor(team) + _formation_offset(1.8)
+			slot = battle.anchor(team) + battle.formation_offset(self)
 			state = S.MELEE if (enemy and d < 7.0) else S.MOVE
 		"follow":
 			if team == 0 and battle.hero_alive():
@@ -189,20 +189,25 @@ func _decide() -> void:
 			state = S.MELEE if (enemy and d < 6.0) else S.MOVE
 		_:  # attack
 			if enemy:
-				if under_fire > 0.0 and d > 18.0 and _find_cover(enemy.global_position):
-					state = S.COVER
-					return
-				var side := Vector3(enemy.global_position.z - global_position.z, 0, -(enemy.global_position.x - global_position.x)).normalized()
-				var off: Vector3 = side * flank * clamp((d - 8.0) * 0.5, 0.0, 12.0)
-				slot = enemy.global_position + off
-				state = S.MOVE if d > 2.6 else S.MELEE
+				# son 15 metrede saf hücuma kalkar
+				var near_front: bool = battle.anchor(team).distance_to(enemy.global_position) < 15.0
+				if d < 12.0 or near_front:
+					# saflar temas etti: herkes kendi rakibine
+					var side := Vector3(enemy.global_position.z - global_position.z, 0, -(enemy.global_position.x - global_position.x)).normalized()
+					var off: Vector3 = side * flank * clamp((d - 4.0) * 0.5, 0.0, 6.0)
+					slot = enemy.global_position + off
+					state = S.MOVE if d > 2.6 else S.MELEE
+				else:
+					# safı bozmadan ilerle
+					slot = battle.anchor(team) + battle.formation_offset(self)
+					state = S.MOVE
 			else:
 				state = S.HOLD
 
 
 func _decide_archer(order: String, enemy: Node3D, d: float) -> void:
 	if order == "retreat":
-		slot = battle.rally_point(team) + _formation_offset(2.4)
+		slot = battle.rally_point(team) + battle.formation_offset(self)
 		state = S.MOVE
 		return
 	if enemy == null:
@@ -225,11 +230,12 @@ func _decide_archer(order: String, enemy: Node3D, d: float) -> void:
 	# menzile yaklaş
 	match order:
 		"defend":
-			slot = battle.anchor(team) + _formation_offset(2.2) + battle.facing_dir(team) * -5.0
+			slot = battle.anchor(team) + battle.formation_offset(self)
 		"follow":
 			slot = battle.hero_pos() + _wedge_offset() * 1.3 if battle.hero_alive() else global_position
 		_:
-			slot = global_position + (enemy.global_position - global_position).normalized() * (d - max_r + 4.0)
+			# okçular kendi bloğunda, piyadenin arkasında yürür
+			slot = battle.anchor(team) + battle.formation_offset(self)
 	state = S.MOVE
 
 
@@ -272,7 +278,7 @@ func _wedge_offset() -> Vector3:
 	var side := Vector3(-f.z, 0, f.x)
 	var rank := idx / 2 + 1
 	var s := -1.0 if idx % 2 == 0 else 1.0
-	return -f * (3.0 + rank * 2.2) + side * s * rank * 1.6
+	return -f * (3.0 + rank * 1.5) + side * s * rank * 1.1
 
 
 # ------------------------------------------------------------------ hareket ve eylem
@@ -283,7 +289,12 @@ func _act(delta: float) -> void:
 		S.MOVE:
 			goal = slot
 			var dd := Vector2(slot.x - global_position.x, slot.z - global_position.z).length()
-			want_speed = RUN if dd > 6.0 else (WALK if dd > 0.6 else 0.0)
+			if dd > 3.5:
+				want_speed = RUN
+			elif dd > 0.3:
+				want_speed = clamp(dd * 1.3, 0.6, WALK + 0.4)
+			else:
+				want_speed = 0.0
 		S.COVER:
 			goal = cover_pos
 			var dd2 := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
@@ -350,6 +361,9 @@ func _act(delta: float) -> void:
 				_face_to(global_position + dirv, delta)
 	elif target and state in [S.SHOOT, S.MELEE, S.COVER]:
 		_face_to(target.global_position, delta)
+	elif state in [S.HOLD, S.MOVE]:
+		# safta dururken birliğin yönüne bak
+		_face_to(global_position + battle.facing_dir(team), delta * 0.5)
 	body.set_run_speed(speed)
 
 
@@ -367,7 +381,7 @@ func _melee() -> void:
 	body.play_attack()
 	battle.sfx_at("sword_swing", global_position, -8.0, _rng.randf_range(0.9, 1.1))
 	var t := target
-	var dmg := _rng.randf_range(18.0, 28.0) * (1.5 if braced and t and t.is_cavalry() else 1.0)
+	var dmg := _rng.randf_range(18.0, 28.0) * (1.25 if braced and t and t.is_cavalry() else 1.0)
 	get_tree().create_timer(0.32, false).timeout.connect(func():
 		if is_instance_valid(t) and is_instance_valid(self) and alive and global_position.distance_to(t.global_position) < 3.0:
 			if _rng.randf() < (0.72 if team == 0 else 0.62):
