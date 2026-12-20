@@ -84,7 +84,7 @@ func height_at(x: float, z: float) -> float:
 
 
 func is_land(x: float, z: float) -> bool:
-	return height_at(x, z) > 0.05
+	return height_at(x, z) > 0.15
 
 
 func cell_of(p: Vector3) -> Vector2i:
@@ -129,6 +129,7 @@ func _make_terrain() -> void:
 	var reg: Texture2D = load("res://assets/map/regions.png")
 	mat.set_shader_parameter("region_tex", reg)
 	mat.set_shader_parameter("edge_tex", load("res://assets/map/edges.png"))
+	mat.set_shader_parameter("coast_tex", load("res://assets/map/coast.png"))
 	mat.set_shader_parameter("noise_tex", World.noise_tex(256, 0.02, 5))
 	mat.set_shader_parameter("map_size", size)
 	palette_img = Image.create(256, 1, false, Image.FORMAT_RGBA8)
@@ -179,14 +180,13 @@ func _chunk(x0: int, z0: int, x1: int, z1: int) -> void:
 
 
 func _make_water() -> void:
-	var img := Image.create_from_data(gw, gh, false, Image.FORMAT_RF, heights.to_byte_array())
 	var pm := PlaneMesh.new()
 	pm.size = size * 1.6
 	pm.subdivide_width = 4
 	pm.subdivide_depth = 2
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/map_water.gdshader")
-	mat.set_shader_parameter("height_tex", ImageTexture.create_from_image(img))
+	mat.set_shader_parameter("coast_tex", load("res://assets/map/coast.png"))
 	mat.set_shader_parameter("noise_tex", World.noise_tex(256, 0.03, 9))
 	mat.set_shader_parameter("map_size", size)
 	var mi := MeshInstance3D.new()
@@ -394,7 +394,7 @@ func _make_astar() -> void:
 	for z in gh:
 		for x in gw:
 			var h := heights[z * gw + x]
-			if h < 0.05:
+			if h < 0.15:
 				astar.set_point_solid(Vector2i(x, z), true)
 			else:
 				var sl := absf(_h(x + 1, z) - _h(x - 1, z)) + absf(_h(x, z + 1) - _h(x, z - 1))

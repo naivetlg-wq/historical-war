@@ -6,6 +6,7 @@ uniform sampler2D region_tex : filter_nearest, repeat_disable;     // R: en yak�
 uniform sampler2D edge_tex : filter_linear, repeat_disable;        // iki bölge arasındaki sınıra uzaklık
 uniform sampler2D palette_tex : filter_nearest, repeat_disable;    // bölge -> devlet rengi (a: sahipli mi)
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D coast_tex : filter_linear, repeat_disable;       // kıyı çizgisi (kademesiz kesim)
 uniform vec2 map_size = vec2(560.0, 280.0);
 uniform float snow = 0.0;          // 0 yaz ... 1 kış
 uniform float tint_amount = 0.11;
@@ -25,7 +26,14 @@ vec4 pal(float r) {
 
 void fragment() {
 	vec2 uv = (wpos.xz + map_size * 0.5) / map_size;
+	float sd = texture(coast_tex, uv).r - 0.5;
+	if (sd < 0.0) {
+		discard;     // kıyıyı ızgara yerine düzgün çizgiden kes
+	}
 	vec3 col = texture(albedo_tex, uv).rgb;
+	// kıyı şeridi: ıslak kum
+	col = mix(col, vec3(0.78, 0.7, 0.55), (1.0 - smoothstep(0.004, 0.03, sd)) * 0.55);
+	col = mix(col, col * 0.75, 1.0 - smoothstep(0.0, 0.006, sd));
 	// boya dokusu: hafif lekeler
 	float n = texture(noise_tex, wpos.xz * 0.045).r;
 	float n2 = texture(noise_tex, wpos.xz * 0.21).r;

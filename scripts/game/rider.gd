@@ -200,11 +200,16 @@ func is_cavalry() -> bool:
 
 
 var _iframe := 0.0
+var speed_mul := 1.0
+var block := 0.0
 
 func take_hit(dmg: float, _from: Vector3) -> void:
 	if dead or _iframe > 0.0:
 		return
 	_iframe = 0.4
+	if randf() < block:
+		Sfx.play("shield_hit", -6.0)
+		return
 	hp -= dmg * 0.75      # pul zırh
 	body.flinch(1.0 if randf() < 0.5 else -1.0)
 	hurt.emit(dmg)
@@ -244,7 +249,7 @@ func _physics_process(delta: float) -> void:
 		var to := Vector2(target.x - position.x, target.z - position.z)
 		want = to.normalized() * 0.62
 	var mag: float = clamp(want.length(), 0.0, 1.0)
-	var target_speed: float = mag * MAX_SPEED
+	var target_speed: float = mag * MAX_SPEED * speed_mul
 	var depth := -world.height_at(position.x, position.z)
 	if depth > 0.15:
 		target_speed *= clamp(1.0 - depth * 0.45, 0.25, 1.0)

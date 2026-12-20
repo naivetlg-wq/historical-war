@@ -24,6 +24,7 @@ var _slot_cache := {}
 var _jitter := {}
 var _melee_count := [0, 0]
 var _archer_count := [0, 0]
+var _cav_count := [0, 0]
 var _arrows: Array = []        # [node, from, to, t, dur, shooter_team, target, hit_chance]
 var _arrow_mesh: Mesh
 var _arrow_mat: StandardMaterial3D
@@ -45,6 +46,7 @@ var _next_seed := 10
 var _reinf_t := 0.0
 var ai_drive := false          # test: kahramanı betik sürer
 var hero_kills := 0
+var hero_dmg := 1.0
 var _marked := {}              # can çubuğu görünen askerler
 var _bars: Control
 var _kill_label: Label
@@ -78,6 +80,13 @@ func _ready() -> void:
 	hero.setup(world, "turk_medieval")
 	hero.battle = self
 	hero.dust_scale = 0.55
+	if not pb.is_empty() and pb.has("hero"):
+		var hs: Dictionary = pb.hero
+		hero.max_hp += float(hs.get("hp", 0))
+		hero.hp = hero.max_hp
+		hero.speed_mul = float(hs.get("speed", 1.0))
+		hero_dmg = float(hs.get("dmg", 1.0))
+		hero.block = float(hs.get("block", 0.0))
 	hero.place(CENTER + Vector3(0, 0, 29), 0.0)
 	hero.died.connect(_on_hero_died)
 	hero.hurt.connect(_on_hero_hurt)
@@ -95,20 +104,28 @@ func _ready() -> void:
 	_show_intro()
 
 
+## Ordu: tür adı -> sayı (bizim için GameData.UNITS, düşman için e_* türleri)
 func _army(team: int) -> Dictionary:
 	if pb.is_empty():
-		return {"spear": 4, "inf": 8, "archer": 6} if team == 0 else {"spear": 10, "inf": 6, "archer": 6}
+		return {"mizrakli": 4, "yaya": 8, "okcu": 6, "atli": 4} if team == 0 else {"e_spear": 10, "e_inf": 6, "e_archer": 6, "e_cav": 2}
 	if team == 0:
-		var melee: int = maxi(2, int(pb.ally))
-		return {"spear": melee / 3, "inf": melee - melee / 3, "archer": int(pb.archers)}
-	var n: int = int(pb.enemy)
-	var ar: int = int(n * (0.4 if enemy_lang in ["tr", "fa"] else 0.25))
-	var sp: int = int(n * (0.25 if enemy_lang in ["tr", "fa"] else 0.4))
-	return {"spear": sp, "inf": n - ar - sp, "archer": ar}
+		return pb.army
+	return GameData.enemy_mix(enemy_lang, int(pb.enemy))
 
+
+## tür adı -> [savaştaki tür, kıyafet, güç]
+func _type_info(team: int, t: String) -> Array:
+	if team == 0:
+		var u: Array = GameData.UNITS.get(t, GameData.UNITS["yaya"])
+		return [u[0], u[1], float(u[2])]
+	var k: String = {"e_cav": "cav", "e_archer": "archer", "e_spear": "spear", "e_inf": "inf"}.get(t, "inf")
+	return [k, enemy_outfit, 1.0]
+
+
+const SPAWN_ORDER := ["mizrakli", "e_spear", "yaya", "yeniceri", "e_inf", "atli", "sipahi", "e_cav", "okcu", "azap", "tufekci", "e_archer"]
 
 func _spawn_armies() -> void:
-	# ön safta mızrakçılar, arkasında kılıçlılar, en arkada okçular; sığmayanlar takviye olarak bekler
+	# ön safta mızrakçılar, arkasında kılıçlılar, kanatta atlılar, en arkada okçular; sığmayanlar takviye olarak bekler
 	for team in 2:
 		var army := _army(team)
 		var total := 0
@@ -116,12 +133,14 @@ func _spawn_armies() -> void:
 			total += int(army[k])
 		var ratio: float = minf(1.0, float(field_cap) / maxf(1.0, float(total)))
 		var n := 0
-		for kind in ["spear", "inf", "archer"]:
-			var cnt: int = int(army.get(kind, 0))
+		for t in SPAWN_ORDER:
+			var cnt: int = int(army.get(t, 0))
+			if cnt <= 0:
+				continue
 			var now: int = cnt if ratio >= 1.0 else int(ceil(cnt * ratio))
-			reserve[team][kind] = cnt - now
+			reserve[team][t] = cnt - now
 			for i in now:
-				var u := _spawn_unit(team, kind)
+				var u := _spawn_unit(team, t)
 				var f: Vector3 = facings[team]
 				var p: Vector3 = anchors[team] + formation_offset(u)
 				p.y = world.height_at(p.x, p.z)
@@ -132,14 +151,19 @@ func _spawn_armies() -> void:
 		_start_counts[team] = n
 
 
-func _spawn_unit(team: int, kind: String) -> Unit:
+func _spawn_unit(team: int, t: String) -> Unit:
+	var info := _type_info(team, t)
 	var u := Unit.new()
 	add_child(u)
 	_next_seed += 1
-	u.setup(self, team, kind, "turk_medieval" if team == 0 else enemy_outfit, _next_seed)
-	if kind == "archer":
+	u.setup(self, team, info[0], info[1], _next_seed, info[2])
+	u.unit_type = t
+	if u.is_ranged():
 		_slot_cache[u] = _archer_count[team]
 		_archer_count[team] += 1
+	elif u.kind == "cav":
+		_slot_cache[u] = _cav_count[team]
+		_cav_count[team] += 1
 	else:
 		_slot_cache[u] = _melee_count[team]
 		_melee_count[team] += 1
@@ -178,8 +202,8 @@ func _reinforce(delta: float) -> void:
 		f.y = 0.0
 		f = f.normalized() if f.length() > 0.1 else facings[team]
 		var side := Vector3(-f.z, 0, f.x)
-		for kind in ["spear", "inf", "archer"]:
-			while came < want and int(reserve[team][kind]) > 0:
+		for kind in SPAWN_ORDER:
+			while came < want and int(reserve[team].get(kind, 0)) > 0:
 				reserve[team][kind] = int(reserve[team][kind]) - 1
 				var u := _spawn_unit(team, kind)
 				var p: Vector3 = back + side * ((came % 4) - 1.5) * 0.9 - f * (came / 4) * 1.2
@@ -207,7 +231,12 @@ func formation_offset(u: Unit) -> Vector3:
 	var f: Vector3 = facings[u.team]
 	var side := Vector3(-f.z, 0, f.x)
 	var jit: Vector2 = _jitter.get(u, Vector2.ZERO)
-	var archer := u.kind == "archer"
+	if u.kind == "cav":
+		# atlılar sağ kanatta, iki sıra halinde
+		var mcols: int = clampi(_melee_count[u.team], 1, 8)
+		var x0: float = mcols * FILE_W * 0.5 + 3.5
+		return side * (x0 + (idx % 6) * 1.5 + jit.x) - f * ((idx / 6) * 2.2 + jit.y)
+	var archer := u.is_ranged()
 	var total: int = _archer_count[u.team] if archer else _melee_count[u.team]
 	var cols: int = 6 if archer else 8
 	cols = max(1, min(cols, total))
@@ -372,6 +401,50 @@ func _make_arrow_assets() -> void:
 	_slash_mat.albedo_color = Color(1, 1, 1, 0.9)
 
 
+## Düşmanın kendi dilindeki savaş sesi (0 saldır, 1 safı tut, 2 okçular, 3 "geliyorlar", 4 geri çekil, 5 yaralı/dua)
+func ev(i: int) -> String:
+	if enemy_lang == "el":
+		return "biz_%d" % i
+	var pre: String = GameData.BATTLE_VOICE.get(enemy_lang, "sav_tr")
+	return "%s_%d" % [pre, [0, 1, 2, 0, 3, 4][i]]
+
+
+## Tüfek: anında isabet ya da ıska, duman ve sert ses
+func fire_bullet(shooter: Unit, from: Vector3, target: Node3D) -> void:
+	sfx_at("w_dn_tufek", from, -2.0, _rng.randf_range(0.95, 1.05))
+	var d := from.distance_to(target.global_position)
+	var chance: float = clampf(0.6 - d * 0.008, 0.25, 0.55)
+	if _behind_cover(shooter.global_position, target.global_position):
+		chance *= 0.4
+	if _rng.randf() < chance and is_instance_valid(target) and target.alive:
+		target.take_hit(_rng.randf_range(40.0, 55.0), from)
+	# barut dumanı
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = 10
+	p.lifetime = 1.6
+	var qm := QuadMesh.new(); qm.size = Vector2(0.5, 0.5)
+	p.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.85, 0.85, 0.82, 0.5)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	p.material_override = m
+	p.direction = (target.global_position - from).normalized()
+	p.spread = 20.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.5
+	p.gravity = Vector3(0, 0.3, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.6
+	add_child(p)
+	p.global_position = from
+	p.emitting = true
+	get_tree().create_timer(2.0, false).timeout.connect(p.queue_free)
+
+
 func fire_arrow(shooter: Unit, from: Vector3, target: Node3D) -> void:
 	var to := target.global_position + Vector3(_rng.randf_range(-0.7, 0.7), 1.1, _rng.randf_range(-0.7, 0.7))
 	var dist := from.distance_to(to)
@@ -388,7 +461,7 @@ func fire_arrow(shooter: Unit, from: Vector3, target: Node3D) -> void:
 	_arrows.append([mi, from, to, 0.0, dist / 38.0, shooter.team, target, chance])
 	sfx_at("w_turk_yayi" if shooter.team == 0 else "w_ta_yay", from, -6.0, _rng.randf_range(0.92, 1.08))
 	if shooter.team == 1 and _rng.randf() < 0.15:
-		voice(1, "biz_2", shooter.global_position, 6.0)
+		voice(1, ev(2), shooter.global_position, 6.0)
 
 
 func _behind_cover(a: Vector3, b: Vector3) -> bool:
@@ -461,7 +534,7 @@ func hero_swing(r: Rider) -> void:
 		cands.sort_custom(func(a, b): return a[0] < b[0])
 		for i in min(2, cands.size()):
 			var u: Unit = cands[i][1]
-			u.take_hit(_rng.randf_range(38.0, 52.0) * (1.0 if i == 0 else 0.6), r.global_position)
+			u.take_hit(_rng.randf_range(38.0, 52.0) * (1.0 if i == 0 else 0.6) * hero_dmg, r.global_position)
 			hits += 1
 			if not u.alive:
 				kills += 1
@@ -614,7 +687,7 @@ func on_unit_down(u: Unit, dead: bool) -> void:
 			get_tree().create_timer(1.2, false).timeout.connect(func(): voice(0, "asker_4", u.global_position, 8.0))
 	else:
 		if dead and _rng.randf() < 0.3:
-			voice(1, "biz_5", u.global_position, 7.0)
+			voice(1, ev(5), u.global_position, 7.0)
 		elif _rng.randf() < 0.5:
 			voice(0, "v_turk_old_kill", hero.global_position, 6.0)
 
@@ -637,13 +710,13 @@ func voice_flee(u: Unit) -> void:
 				_voice_cd["team0"] = -100.0
 				voice(0, "bey_6", hero.global_position, 15.0))
 	else:
-		voice(1, "biz_4", u.global_position, 9.0)
+		voice(1, ev(4), u.global_position, 9.0)
 		get_tree().create_timer(1.5, false).timeout.connect(func(): voice(0, "asker_9", hero.global_position, 10.0))
 
 
 func voice_brace(u: Unit) -> void:
 	if u.team == 1:
-		voice(1, "biz_1", u.global_position, 8.0)
+		voice(1, ev(1), u.global_position, 8.0)
 	else:
 		voice(0, "asker_5", u.global_position, 10.0)
 
@@ -657,8 +730,6 @@ func voice_drag(u: Unit) -> void:
 func voice(team: int, name: String, at: Vector3, cooldown: float) -> void:
 	if ended and name != "bey_7":
 		return
-	if team == 1 and enemy_lang != "el":
-		return     # diğer dillerin savaş sesleri sonraki aşamada
 	var key := name
 	if _voice_cd.get(key, -100.0) > _t:
 		return
@@ -730,9 +801,9 @@ func _enemy_ai(delta: float) -> void:
 	if orders[1] == "defend" and (dh < 40.0 or _enemy_t > 30.0 or orders[0] == "fire"):
 		if _enemy_t > 8.0:
 			orders[1] = "attack"
-			voice(1, "biz_0", anchors[1], 20.0)
+			voice(1, ev(0), anchors[1], 20.0)
 	if hero_alive() and hero.speed > 8.0 and dh < 45.0:
-		voice(1, "biz_3", anchors[1], 25.0)
+		voice(1, ev(3), anchors[1], 25.0)
 	# düşman yönü: bize bakar
 	var c := enemy_center(1)
 	var f: Vector3 = c - anchors[1]
@@ -793,9 +864,9 @@ func _chatter(delta: float) -> void:
 			lines = ["v_turk_old_ok", "asker_1"]
 		voice(0, lines[_rng.randi() % lines.size()], u.global_position, 7.0)
 	elif _rng.randf() < 0.55:
-		var glines := ["biz_1", "biz_0", "biz_3"]
+		var glines := [ev(1), ev(0), ev(3)]
 		if u.kind == "archer":
-			glines = ["biz_2"]
+			glines = [ev(2)]
 		voice(1, glines[_rng.randi() % glines.size()], u.global_position, 8.0)
 
 
@@ -885,8 +956,8 @@ func _show_intro() -> void:
 	var body := "Bizans birliği kıyıya çıktı. Alp, yanındaki akıncılarla onları denize dökmeli.\n\nAskerlerine emir ver: SALDIR, SAVUN, TAKİP, OKÇULAR, GERİ ÇEKİL. Onlar da kendi akıllarıyla siper alır, yaralıyı kurtarır, kanattan dolanır.\nDikkat: Bizans mızrakları atına karşı duvar örer, onları yandan vur."
 	if not pb.is_empty():
 		sub = "SEFER"
-		head = "%s ÖNÜNDE" % str(pb.city_name).to_upper()
-		body = "%s askerleri karşında: %d kişi. Senin yanında %d asker ve %d okçu var.\n\nSahaya aynı anda en fazla %d asker çıkar; düşenlerin yerine yedekler gelir. Kazanırsan %s senin olur." % [str(pb.faction_name), int(pb.enemy), int(pb.ally), int(pb.archers), field_cap, str(pb.city_name)]
+		head = str(pb.title).to_upper()
+		body = "%s: %d asker. Senin ordun: %s.\n\nSahaya aynı anda en fazla %d asker çıkar; düşenlerin yerine yedekler gelir. %s" % [str(pb.faction_name), int(pb.enemy), GameData.army_text(pb.army), field_cap, str(pb.get("goal", ""))]
 	for l in [UI.label(sub, 22, UI.GOLD, true, true), UI.label(head, 48, UI.CREAM, true, true)]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
@@ -910,7 +981,7 @@ func _begin() -> void:
 	_voice_cd["team0"] = -100.0
 	voice(0, "bey_0", hero.global_position, 1.0)
 	get_tree().create_timer(2.0, false).timeout.connect(func(): give_order("attack"))
-	get_tree().create_timer(3.5, false).timeout.connect(func(): voice(1, "biz_3", anchors[1], 20.0))
+	get_tree().create_timer(3.5, false).timeout.connect(func(): voice(1, ev(3), anchors[1], 20.0))
 
 
 func _pause() -> void:
@@ -943,13 +1014,7 @@ func _to_menu() -> void:
 	Sfx.stop_world()
 	if not pb.is_empty() and not ended:
 		# haritadan gelinmişse: geri çekilme sayılır
-		var dead_inf := 0
-		var dead_arch := 0
-		for u in units:
-			if u.team == 0 and u.state == Unit.S.DEAD:
-				if u.kind == "archer": dead_arch += 1
-				else: dead_inf += 1
-		GameState.battle_result = {"win": false, "city": int(pb.city), "lost_inf": dead_inf, "lost_arch": dead_arch}
+		GameState.battle_result = _result(false)
 		get_tree().change_scene_to_file("res://scenes/campaign.tscn")
 		return
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
@@ -982,19 +1047,16 @@ func _end(win: bool) -> void:
 	box.add_child(title)
 	var msg := ("Bizans birliği kıyıdan atıldı." if win else "Akıncılar dağıldı. Kıyı bu sefer Bizans'ta kaldı.")
 	if not pb.is_empty():
-		msg = ("%s düştü! Sancağımız surlarda dalgalanıyor." % pb.city_name) if win else ("%s önünde bozguna uğradık." % pb.city_name)
+		msg = str(pb.win_text) if win else str(pb.lose_text)
 	var t := UI.label(msg + "\nDüşen düşman: %d   •   Kaybımız: %d" % [kills, lost], 22, Color(0.95, 0.92, 0.86), true)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
 	if not pb.is_empty():
-		var dead_inf := 0
-		var dead_arch := 0
-		for u in units:
-			if u.team == 0 and u.state == Unit.S.DEAD:
-				if u.kind == "archer": dead_arch += 1
-				else: dead_inf += 1
-		GameState.battle_result = {"win": win, "city": int(pb.city), "lost_inf": dead_inf, "lost_arch": dead_arch}
+		var res := _result(win)
+		GameState.battle_result = res
+		if win:
+			_after_battle_choices(box, res)
 		var back := UI.button("SEFER HARİTASINA DÖN", 24, Vector2(380, 66))
 		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		back.pressed.connect(func():
@@ -1011,6 +1073,63 @@ func _end(win: bool) -> void:
 	m.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	m.pressed.connect(_to_menu)
 	box.add_child(m)
+
+
+## Savaş sonucu: türe göre kayıplar, esirler, öldürülenler
+func _result(win: bool) -> Dictionary:
+	var lost := {}
+	var prisoners := {}
+	var kills := 0
+	for u in units:
+		if u.team == 0 and u.state == Unit.S.DEAD:
+			lost[u.unit_type] = int(lost.get(u.unit_type, 0)) + 1
+		elif u.team == 1:
+			if u.state == Unit.S.DEAD:
+				kills += 1
+			elif u.state == Unit.S.WOUNDED and win:
+				var ours: String = {"e_cav": "atli", "e_archer": "okcu", "e_spear": "mizrakli", "e_inf": "yaya"}.get(u.unit_type, "yaya")
+				prisoners[ours] = int(prisoners.get(ours, 0)) + 1
+	return {"win": win, "target": pb.get("target", {}), "lost": lost, "prisoners": prisoners,
+		"kills": kills, "hero_kills": hero_kills, "prisoner_action": "fidye", "plunder": false}
+
+
+## Zaferden sonra: esirleri ne yapacağız, şehri yağmalayacak mıyız
+func _after_battle_choices(box: VBoxContainer, res: Dictionary) -> void:
+	var pcount := 0
+	for k in res.prisoners:
+		pcount += int(res.prisoners[k])
+	var info := UI.label("", 19, UI.GOLD, true)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var refresh := func():
+		var a: String = {"kat": "Esirler orduna katılacak.", "fidye": "Esirler fidye için tutulacak (+%d altın)." % (pcount * 6), "birak": "Esirler serbest bırakılacak (+şöhret)."}[res.prisoner_action]
+		var b: String = ""
+		if str(res.target.get("type", "")) == "city":
+			b = "  Şehir yağmalanacak (+altın, +erzak; halk ve komşular sana kızar)." if res.plunder else "  Şehir korunacak (+şöhret)."
+		info.text = a + b
+	if pcount > 0:
+		box.add_child(UI.label("Esir düşen düşman askeri: %d" % pcount, 22, UI.CREAM, true))
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 10)
+		box.add_child(row)
+		for pair in [["ORDUYA KAT", "kat"], ["FİDYE İSTE", "fidye"], ["SERBEST BIRAK", "birak"]]:
+			var b := UI.button(pair[0], 19, Vector2(220, 58))
+			var v: String = pair[1]
+			b.pressed.connect(func(): Sfx.click(); res.prisoner_action = v; refresh.call())
+			row.add_child(b)
+	if str(res.target.get("type", "")) == "city":
+		var row2 := HBoxContainer.new()
+		row2.alignment = BoxContainer.ALIGNMENT_CENTER
+		row2.add_theme_constant_override("separation", 10)
+		box.add_child(row2)
+		for pair in [["YAĞMALA", true], ["ŞEHRİ KORU", false]]:
+			var b := UI.button(pair[0], 19, Vector2(220, 58))
+			var v: bool = pair[1]
+			b.pressed.connect(func(): Sfx.click(); res.plunder = v; refresh.call())
+			row2.add_child(b)
+	box.add_child(info)
+	refresh.call()
 
 
 # ------------------------------------------------------------------ döngü

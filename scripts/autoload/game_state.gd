@@ -52,8 +52,13 @@ var battle_result := {}    # savaştan haritaya dönerken
 
 func new_sefer() -> void:
 	sefer = {
-		"day": 1, "gold": 120, "troops": 18, "archers": 6, "food": 40,
-		"pos": [], "owners": {}, "fame": 0, "visited": {},
+		"day": 1, "gold": 150, "food": 40,
+		"army": {"atli": 6, "yaya": 8, "mizrakli": 4, "okcu": 6},
+		"hero": {"name": "Alptekin", "level": 1, "xp": 0, "points": 0,
+			"guc": 1, "liderlik": 1, "binicilik": 1,
+			"gear": {"silah": 0, "zirh": 1, "kalkan": 1, "at": 0}},
+		"pos": [], "owners": {}, "fame": 0, "visited": {}, "rel": {}, "allies": [],
+		"tech_seen": [], "prisoners": 0, "parties": [], "quest": {},
 	}
 
 
@@ -63,8 +68,23 @@ func load_sefer() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SEFER))
 	if d is Dictionary and d.has("day"):
 		sefer = d
+		_migrate()
 		return true
 	return false
+
+
+## Eski kayıtları yeni düzene çevirir
+func _migrate() -> void:
+	if not sefer.has("army"):
+		sefer.army = {"yaya": int(sefer.get("troops", 12)), "okcu": int(sefer.get("archers", 4)), "atli": 4}
+	if not sefer.has("hero"):
+		sefer.hero = {"name": "Alptekin", "level": 1, "xp": 0, "points": 0, "guc": 1, "liderlik": 1, "binicilik": 1,
+			"gear": {"silah": 0, "zirh": 1, "kalkan": 1, "at": 0}}
+	for k in ["rel", "quest"]:
+		if not sefer.has(k): sefer[k] = {}
+	for k in ["allies", "tech_seen", "parties"]:
+		if not sefer.has(k): sefer[k] = []
+	if not sefer.has("prisoners"): sefer.prisoners = 0
 
 
 func save_sefer() -> void:
@@ -74,8 +94,8 @@ func save_sefer() -> void:
 
 
 func season_of(day: int) -> int:
-	# 0 ilkbahar, 1 yaz, 2 sonbahar, 3 kış (her mevsim 30 gün, oyun ilkbaharda başlar)
-	return ((day - 1) / 30) % 4
+	# 0 ilkbahar, 1 yaz, 2 sonbahar, 3 kış (her mevsim 15 gün, oyun ilkbaharda başlar)
+	return ((day - 1) / 15) % 4
 
 
 func season_name(day: int) -> String:
@@ -83,7 +103,24 @@ func season_name(day: int) -> String:
 
 
 func year_of(day: int) -> int:
-	return 1299 + (day - 1) / 120
+	return 1299 + (day - 1) / 60
+
+
+## Kahramanın savaş gücü: teçhizat + özellikler
+func hero_stats() -> Dictionary:
+	var h: Dictionary = sefer.hero
+	var g: Dictionary = h.gear
+	var out := {"dmg": 1.0 + 0.06 * (int(h.guc) - 1), "hp": 0.0, "speed": 1.0 + 0.03 * (int(h.binicilik) - 1), "block": 0.0}
+	out.dmg *= float(GameData.GEAR.silah[int(g.silah)][3].dmg)
+	out.hp += float(GameData.GEAR.zirh[int(g.zirh)][3].hp) + 15.0 * (int(h.guc) - 1)
+	out.block = float(GameData.GEAR.kalkan[int(g.kalkan)][3].block)
+	out.speed *= float(GameData.GEAR.at[int(g.at)][3].speed)
+	return out
+
+
+## Ordunun alabileceği en çok asker
+func army_cap() -> int:
+	return 30 + 8 * (int(sefer.hero.liderlik) - 1) + int(sefer.fame) / 4
 
 
 func current_rank() -> Dictionary:
