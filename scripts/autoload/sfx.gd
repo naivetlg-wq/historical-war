@@ -28,7 +28,10 @@ func _stream(n: String, looped := false) -> AudioStream:
 		return _cache[key]
 	var p := "res://assets/audio/%s.ogg" % n
 	if not ResourceLoader.exists(p):
-		return null
+		p = "res://assets/audio/%s.wav" % n
+		if not ResourceLoader.exists(p):
+			push_warning("ses yok: " + n)
+			return null
 	var s: AudioStream = load(p)
 	if looped and s is AudioStreamOggVorbis:
 		s = s.duplicate()

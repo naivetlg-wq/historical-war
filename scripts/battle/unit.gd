@@ -67,6 +67,8 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		return
 	hp -= dmg
 	morale -= dmg * 0.25
+	battle.blood(global_position + Vector3(0, 1.2, 0), from)
+	battle.mark(self)
 	body.flinch(signf((from - global_position).cross(Vector3.UP).dot(global_transform.basis.z)))
 	battle.sfx_at("hit_flesh" if _rng.randf() < 0.6 else "hit_armor", global_position, -4.0)
 	if hp <= 0.0:

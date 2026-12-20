@@ -34,6 +34,13 @@ var _brace_cd := 0.0
 var _rng := RandomNumberGenerator.new()
 var ai_drive := false          # test: kahramanı betik sürer
 var hero_kills := 0
+var _marked := {}              # can çubuğu görünen askerler
+var _bars: Control
+var _kill_label: Label
+var _hit_label: Label
+var _blood_mat: StandardMaterial3D
+var _blood_mesh: QuadMesh
+var _slash_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -223,6 +230,28 @@ func _make_arrow_assets() -> void:
 	_arrow_mesh = cm
 	_arrow_mat = StandardMaterial3D.new()
 	_arrow_mat.albedo_color = Color(0.35, 0.25, 0.15)
+	_blood_mesh = QuadMesh.new()
+	_blood_mesh.size = Vector2(0.09, 0.09)
+	_blood_mat = StandardMaterial3D.new()
+	_blood_mat.albedo_color = Color(0.55, 0.04, 0.03)
+	_blood_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_blood_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# kesik izi: hilal şeklinde, ortası parlak
+	var img := Image.create(128, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 128:
+			var v := Vector2((x - 64.0) / 64.0, (y - 64.0) / 60.0)
+			var r := v.length()
+			var band: float = clamp(1.0 - absf(r - 0.82) / 0.12, 0.0, 1.0)
+			var ends: float = clamp(1.0 - absf(v.x) * 1.1, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 0.97, 0.9, band * ends))
+	_slash_mat = StandardMaterial3D.new()
+	_slash_mat.albedo_texture = ImageTexture.create_from_image(img)
+	_slash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_slash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_slash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_slash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_slash_mat.albedo_color = Color(1, 1, 1, 0.9)
 
 
 func fire_arrow(shooter: Unit, from: Vector3, target: Node3D) -> void:
@@ -295,21 +324,114 @@ func _update_arrows(delta: float) -> void:
 
 # ------------------------------------------------------------------ kahraman
 func hero_swing(r: Rider) -> void:
-	sfx_at("sword_swing", r.global_position, -2.0, _rng.randf_range(0.9, 1.05))
-	var fwd := -r.global_transform.basis.z
-	get_tree().create_timer(0.25, false).timeout.connect(func():
-		var hit_any := false
+	sfx_at("sword_swing", r.global_position, 0.0, _rng.randf_range(0.9, 1.05))
+	_slash(r)
+	get_tree().create_timer(0.22, false).timeout.connect(func():
+		if not is_instance_valid(r) or r.dead:
+			return
+		var fwd := -r.global_transform.basis.z
+		var hits := 0
+		var kills := 0
 		for u in units:
 			if u.team == 1 and u.alive:
 				var d: Vector3 = u.global_position - r.global_position
 				d.y = 0.0
-				if d.length() < 3.4 and fwd.dot(d.normalized()) > -0.2:
+				if d.length() < 3.9 and fwd.dot(d.normalized()) > -0.35:
 					u.take_hit(_rng.randf_range(38.0, 52.0), r.global_position)
-					hit_any = true
+					hits += 1
 					if not u.alive:
-						hero_kills += 1
-		if hit_any:
-			sfx_at("sword_hit", r.global_position, -2.0, _rng.randf_range(0.9, 1.1)))
+						kills += 1
+		if hits > 0:
+			Sfx.play("sword_hit", 2.0, _rng.randf_range(0.92, 1.08))
+			Sfx.play("hit_flesh", 0.0, _rng.randf_range(0.9, 1.1))
+			rig.shake = 0.55 if kills > 0 else 0.35
+			_pop(_hit_label, "İSABET!" if kills == 0 else "DÜŞMAN DÜŞTÜ!", Color(1.0, 0.85, 0.4) if kills == 0 else Color(1.0, 0.45, 0.3))
+			if kills > 0:
+				hero_kills += kills
+				_kill_label.text = "Kılıcınla düşen: %d" % hero_kills
+				_pop(_kill_label, "", Color.WHITE)
+				voice(0, "v_turk_old_kill", hero.global_position, 5.0)
+		else:
+			_pop(_hit_label, "ISKA", Color(0.85, 0.85, 0.85, 0.9)))
+
+
+func _pop(l: Label, text: String, col: Color) -> void:
+	if text != "":
+		l.text = text
+		l.modulate = col
+	l.modulate.a = 1.0
+	l.scale = Vector2(1.35, 1.35)
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.18)
+	if l == _hit_label:
+		tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.6)
+
+
+## Kılıç savrulunca atın önünde beyaz bir kesik izi belirir
+func _slash(r: Rider) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(4.2, 2.4)
+	q.orientation = PlaneMesh.FACE_Y
+	mi.mesh = q
+	mi.material_override = _slash_mat.duplicate()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var fwd := -r.global_transform.basis.z
+	mi.global_position = r.global_position + fwd * 1.8 + Vector3(0, 1.7, 0)
+	mi.rotation.y = r.rotation.y + (0.4 if _rng.randf() < 0.5 else -0.4)
+	var m: StandardMaterial3D = mi.material_override
+	var tw := mi.create_tween()
+	tw.tween_interval(0.12)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.22)
+	tw.tween_callback(mi.queue_free)
+
+
+## Vurulan yerde kan/toz sıçrar
+func blood(at: Vector3, from: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = 16
+	p.lifetime = 0.7
+	p.mesh = _blood_mesh
+	p.material_override = _blood_mat
+	var dir := at - from
+	dir.y = 0.0
+	p.direction = (dir.normalized() + Vector3(0, 0.8, 0)).normalized()
+	p.spread = 40.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 4.5
+	p.gravity = Vector3(0, -12, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.3
+	add_child(p)
+	p.global_position = at
+	p.emitting = true
+	get_tree().create_timer(1.2, false).timeout.connect(p.queue_free)
+
+
+func mark(u: Unit) -> void:
+	_marked[u] = _t + 3.0
+
+
+func _draw_bars() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for u in _marked.keys():
+		if not is_instance_valid(u) or _marked[u] < _t or u.state == Unit.S.DEAD:
+			_marked.erase(u)
+			continue
+		var wp: Vector3 = u.global_position + Vector3(0, 2.3, 0)
+		if cam.is_position_behind(wp):
+			continue
+		var sp := cam.unproject_position(wp)
+		var w := 46.0
+		var frac: float = clamp(u.hp / 100.0, 0.0, 1.0)
+		var col := Color(0.85, 0.15, 0.1) if u.team == 1 else Color(0.25, 0.7, 0.3)
+		_bars.draw_rect(Rect2(sp - Vector2(w / 2 + 1, 1), Vector2(w + 2, 7)), Color(0, 0, 0, 0.6))
+		_bars.draw_rect(Rect2(sp - Vector2(w / 2, 0), Vector2(w * frac, 5)), col)
 
 
 func _hero_contact(delta: float) -> void:
@@ -347,8 +469,10 @@ func _hero_contact(delta: float) -> void:
 
 
 func _on_hero_hurt(_a: float) -> void:
-	_hurt_flash.color.a = 0.35
-	sfx_at("player_hurt", hero.global_position, -4.0)
+	_hurt_flash.color.a = 0.4
+	rig.shake = 0.4
+	Sfx.play("player_hurt", 0.0, _rng.randf_range(0.95, 1.05))
+	Sfx.play("hit_armor", -2.0, _rng.randf_range(0.9, 1.1))
 
 
 func _on_hero_died() -> void:
@@ -483,8 +607,22 @@ func _make_hud() -> void:
 	_hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_hurt_flash)
+	_bars = Control.new()
+	_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bars.draw.connect(_draw_bars)
+	hud.add_child(_bars)
 	joy = Joystick.new()
 	hud.add_child(joy)
+	_hit_label = UI.label("", 40, UI.CREAM, true, true)
+	_hit_label.set_anchors_preset(Control.PRESET_CENTER)
+	_hit_label.position = Vector2(-200, -170)
+	_hit_label.custom_minimum_size = Vector2(400, 0)
+	_hit_label.pivot_offset = Vector2(200, 25)
+	_hit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hit_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hit_label.modulate.a = 0.0
+	hud.add_child(_hit_label)
 	# üst: can ve asker sayıları
 	var top := HBoxContainer.new()
 	top.position = Vector2(26, 20)
@@ -503,6 +641,9 @@ func _make_hud() -> void:
 	top.add_child(_hp_bar)
 	_count_label = UI.label("", 22, UI.CREAM, true)
 	top.add_child(_count_label)
+	_kill_label = UI.label("Kılıcınla düşen: 0", 22, UI.GOLD, true)
+	_kill_label.pivot_offset = Vector2(90, 12)
+	top.add_child(_kill_label)
 	var pb := UI.button("II", 26, Vector2(64, 64))
 	pb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pb.position = Vector2(-88, 18)
@@ -664,3 +805,4 @@ func _process(delta: float) -> void:
 		elif a == 0 and not hero_alive():
 			_end(false)
 	_update_arrows(delta)
+	_bars.queue_redraw()

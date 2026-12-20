@@ -10,6 +10,7 @@ var pitch := deg_to_rad(-52.0)
 var yaw := 0.0
 var auto_orbit := false
 var _pos := Vector3.ZERO
+var shake := 0.0
 var _attr: CameraAttributesPractical
 
 
@@ -65,4 +66,8 @@ func _process(delta: float) -> void:
 func _apply(_d: float) -> void:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	var look := _pos + Vector3(0, 1.0, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, -2.5)
-	cam.global_transform = Transform3D(b, look + b.z * distance)
+	var off := Vector3.ZERO
+	if shake > 0.0:
+		off = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.35
+		shake = max(0.0, shake - _d * 2.5)
+	cam.global_transform = Transform3D(b, look + b.z * distance + off)
