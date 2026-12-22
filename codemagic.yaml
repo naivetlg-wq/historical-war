@@ -1,0 +1,45 @@
+# AKINCI - iPhone derlemesi (Codemagic, yedek). Sonuç: imzasız Akinci.ipa -> Sideloadly ile yüklenir.
+workflows:
+  akinci-ios:
+    name: AKINCI iPhone
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        GODOT_VERSION: "4.7.2"
+    scripts:
+      - name: Godot ve iOS şablonları
+        script: |
+          set -e
+          V=$GODOT_VERSION
+          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_macos.universal.zip"
+          curl -sL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz"
+          unzip -q godot.zip
+          TDIR="$HOME/Library/Application Support/Godot/export_templates/${V}.stable"
+          mkdir -p "$TDIR"
+          unzip -q templates.tpz -d tpl
+          cp -R tpl/templates/* "$TDIR/"
+      - name: Xcode projesi oluştur
+        script: |
+          set -e
+          GODOT="$PWD/Godot.app/Contents/MacOS/Godot"
+          "$GODOT" --headless --path . --import || true
+          mkdir -p build/ios
+          "$GODOT" --headless --path . --export-release "iOS" build/ios/Akinci.ipa
+      - name: iPhone uygulamasını derle (imzasız)
+        script: |
+          set -eo pipefail
+          cd build/ios
+          PROJ=$(ls -d *.xcodeproj | head -1)
+          SCHEME=$(xcodebuild -list -json -project "$PROJ" | python3 -c "import json,sys; print(json.load(sys.stdin)['project']['schemes'][0])")
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" build > xcb.log 2>&1 || { tail -60 xcb.log; exit 1; }
+          APP=$(find dd/Build/Products -name "*.app" -type d -maxdepth 3 | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry ../../Akinci.ipa Payload
+          ls -la ../../Akinci.ipa
+    artifacts:
+      - Akinci.ipa
