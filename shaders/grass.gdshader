@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 // Kuru ot öbekleri: rüzgârda salınır, at yaklaşınca yana yatar.
 uniform vec3 player_pos = vec3(0.0, -100.0, 0.0);
+uniform vec3 tint = vec3(1.0);
 varying float tip;
 void vertex() {
 	tip = UV.y;
@@ -20,7 +21,7 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = clamp(COLOR.rgb * tint, vec3(0.0), vec3(1.0));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
 	BACKLIGHT = vec3(0.35, 0.28, 0.15);

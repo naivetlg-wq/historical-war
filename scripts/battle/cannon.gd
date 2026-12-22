@@ -172,8 +172,8 @@ func _update_balls(delta: float) -> void:
 
 
 func _explode(at: Vector3) -> void:
-	var r := 3.6 if not mortar else 4.6
-	battle.cannon_impact(self, at, r, (95.0 if not mortar else 80.0) * power)
+	var r := 3.0 if not mortar else 3.8
+	battle.cannon_impact(self, at, r, (62.0 if not mortar else 55.0) * power)
 	_impact_fx(at)
 	battle.sfx_at("cannon_fire", at, 4.0, _rng.randf_range(0.55, 0.7))
 

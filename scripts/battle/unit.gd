@@ -129,6 +129,20 @@ func _die(from: Vector3) -> void:
 		dragged_by = null
 
 
+var fled := false
+
+## Savaş alanından kaçıp gitti: sessizce kaybolur, sayılardan düşer
+func _vanish() -> void:
+	if fled:
+		return
+	fled = true
+	alive = false
+	state = S.DEAD
+	var tw := create_tween()
+	tw.tween_property(self, "scale", Vector3(0.01, 0.01, 0.01), 0.6)
+	tw.tween_callback(func(): visible = false)
+
+
 func _wound(from: Vector3) -> void:
 	state = S.WOUNDED
 	_bleed = _rng.randf_range(24.0, 34.0)
@@ -187,6 +201,9 @@ func _decide() -> void:
 	var ratio: float = battle.strength_ratio(team)
 	if ratio < 0.5:
 		morale -= 1.5
+	# siperdeki asker daha dirençli
+	if battle.trench and state in [S.SHOOT, S.HOLD] and body.position.y < -0.2:
+		morale = minf(100.0, morale + 1.2)
 	if state == S.FLEE:
 		if morale > 45.0 or (hero_near and morale > 30.0):
 			state = S.HOLD
@@ -271,8 +288,8 @@ func _decide_archer(order: String, enemy: Node3D, d: float) -> void:
 	if enemy == null:
 		state = S.HOLD
 		return
-	# yakına düşman gelirse geri çekil
-	if d < 7.0:
+	# yakına düşman gelirse geri çekil (siperdeki tüfekli yerinde kalıp ateş eder)
+	if d < 7.0 and not battle.trench:
 		var away := (global_position - enemy.global_position).normalized()
 		slot = global_position + away * 8.0
 		state = S.MOVE
@@ -280,6 +297,8 @@ func _decide_archer(order: String, enemy: Node3D, d: float) -> void:
 	var max_r := 52.0 if order == "fire" else 42.0
 	if kind == "musket":
 		max_r = 40.0 if order == "fire" else 34.0
+		if battle.trench:
+			max_r = 78.0
 	if d <= max_r:
 		# atış yerinde siper varsa ona geç
 		if under_fire > 0.0 and state != S.COVER and _find_cover(enemy.global_position, 6.0):
@@ -408,6 +427,12 @@ func _wedge_offset() -> Vector3:
 func _act(delta: float) -> void:
 	var goal := global_position
 	var want_speed := 0.0
+	# siperde: toprağın arkasına çömelir, ateş ederken başını uzatır
+	if horse == null and battle.trench:
+		var low: float = -0.42 if (state in [S.SHOOT, S.HOLD] and global_position.distance_to(battle.hold_point(self)) < 2.5) else 0.0
+		if state == S.SHOOT and body.reload_t < 0.0:
+			low = -0.18
+		body.position.y = move_toward(body.position.y, low, delta * 1.5)
 	match state:
 		S.MOVE:
 			goal = slot
@@ -446,10 +471,14 @@ func _act(delta: float) -> void:
 		S.SHOOT:
 			_shoot(delta)
 		S.FLEE:
-			var away := global_position - _flee_from
+			# kaçan asker kendi gerisine doğru koşar ve savaş alanından çıkınca kaybolur (denize, dağa dağılmaz)
+			var back: Vector3 = battle.rally_point(team) + battle.retreat_dir(team) * 60.0
+			var away := back - global_position
 			away.y = 0.0
 			goal = global_position + away.normalized() * 10.0
 			want_speed = RUN * 1.05
+			if global_position.distance_to(battle.CENTER) > 62.0:
+				_vanish()
 		S.DRAG:
 			if drag_target == null or not is_instance_valid(drag_target) or drag_target.state != S.WOUNDED:
 				drag_target = null
@@ -523,7 +552,7 @@ func _face_to(p: Vector3, delta: float) -> void:
 func _melee() -> void:
 	_atk_cd = _rng.randf_range(1.1, 1.7)
 	body.play_attack()
-	battle.sfx_at("sword_swing", global_position, -8.0, _rng.randf_range(0.9, 1.1))
+	battle.sfx_at("sword_swing", global_position, -16.0, _rng.randf_range(0.9, 1.1))
 	var t := target
 	var dmg := _rng.randf_range(18.0, 28.0) * (1.25 if braced and t and t.is_cavalry() else 1.0) * power
 	if _melee_mode:
@@ -534,9 +563,9 @@ func _melee() -> void:
 		if is_instance_valid(t) and is_instance_valid(self) and alive and global_position.distance_to(t.global_position) < 3.0:
 			if _rng.randf() < (0.70 if team == 0 else 0.66):
 				t.take_hit(dmg, global_position)
-				battle.sfx_at("sword_hit", t.global_position, -6.0, _rng.randf_range(0.9, 1.1))
+				battle.sfx_at("sword_hit", t.global_position, -14.0, _rng.randf_range(0.9, 1.1))
 			else:
-				battle.sfx_at("shield_hit", t.global_position, -8.0, _rng.randf_range(0.9, 1.1)))
+				battle.sfx_at("shield_hit", t.global_position, -15.0, _rng.randf_range(0.9, 1.1)))
 
 
 func _shoot(delta: float) -> void:

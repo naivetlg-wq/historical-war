@@ -39,6 +39,12 @@ var _capital_of := {}            # devlet -> başkent şehir sırası
 var world: WorldSim
 var _lord_party := {}            # komutan no -> MapParty
 var _news_q: Array = []
+var _ticker_clip: Control
+var _ticker_lbl: Label
+var _ticker_items: Array = []     # sırada bekleyen haber yazıları
+var _offers: Array = []           # elçi teklifleri: dokununca açılır
+var _offer_btn: Button
+var _greeted := {}                # bu ziyarette selam verenler (menüler arası gidip gelince tekrar konuşmasın)
 var _war_t := 0.0
 
 
@@ -134,6 +140,7 @@ func _make_marker() -> void:
 
 
 func go_to(p: Vector3, city := -1) -> void:
+	_greeted.clear()
 	path = map.find_path(party.position, p)
 	path_i = 0
 	goal_city = city
@@ -152,8 +159,7 @@ func _process(delta: float) -> void:
 	if panel == null:
 		_move(delta)
 		_update_parties(delta)
-		if not _news_q.is_empty():
-			_show_news(_news_q.pop_front())
+	_update_ticker(delta)
 	horse.set_run_speed(_speed * 1.6)
 	rider.position = Vector3(0, 0.72, 0.05) + horse.saddle_offset()
 	_marker.rotation.y += delta * 1.5
@@ -350,6 +356,38 @@ func _make_hud() -> void:
 		b.pressed.connect(pair[1])
 		col.add_child(b)
 	_toast = UI.label("", 24, UI.CREAM, true)
+	# altta kayan haber şeridi (oyunu durdurmaz)
+	var strip := PanelContainer.new()
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color(0.05, 0.04, 0.03, 0.62)
+	ssb.set_corner_radius_all(6)
+	ssb.content_margin_left = 10; ssb.content_margin_right = 10
+	strip.add_theme_stylebox_override("panel", ssb)
+	strip.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	strip.position = Vector2(16, -50)
+	strip.size = Vector2(900, 38)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(strip)
+	var shb := HBoxContainer.new()
+	shb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.add_child(shb)
+	var tag := UI.label("HABERLER", 15, UI.GOLD)
+	shb.add_child(tag)
+	_ticker_clip = Control.new()
+	_ticker_clip.clip_contents = true
+	_ticker_clip.custom_minimum_size = Vector2(640, 34)
+	_ticker_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shb.add_child(_ticker_clip)
+	_ticker_lbl = UI.label("", 17, Color(0.96, 0.92, 0.82))
+	_ticker_lbl.position = Vector2(640, 5)
+	_ticker_clip.add_child(_ticker_lbl)
+	_offer_btn = UI.button("TEKLİF", 15, Vector2(150, 34))
+	_offer_btn.visible = false
+	_offer_btn.pressed.connect(func():
+		if panel == null and not _offers.is_empty():
+			_show_news(_offers.pop_front())
+			_refresh_offer_btn())
+	shb.add_child(_offer_btn)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_toast.position = Vector2(-400, -90)
 	_toast.custom_minimum_size = Vector2(800, 0)
@@ -623,6 +661,11 @@ func _talk(person: Dictionary) -> Dictionary:
 	opts.add_theme_constant_override("h_separation", 10)
 	opts.add_theme_constant_override("v_separation", 10)
 	box.add_child(opts)
+	var gkey: String = str(person.get("greet_key", ""))
+	if gkey != "" and _greeted.has(gkey):
+		person.silent = true
+	elif gkey != "":
+		_greeted[gkey] = true
 	var v := _greet_voice(lang, tier, fid) if not person.get("silent", false) else ""
 	if v != "":
 		Sfx.play(v, 0.0)
@@ -672,7 +715,7 @@ func _arrive(ci: int) -> void:
 	if is_cap:
 		pname = str(f.ruler)
 		role = "Hükümdar"
-	var person := {"name": pname, "fid": c.owner, "seed": c.name.hash(), "lang": lang,
+	var person := {"name": pname, "fid": c.owner, "seed": c.name.hash(), "lang": lang, "greet_key": "city%d" % ci,
 		"title": "%s · %s · %s%s" % [role, c.name, kind_name, "" if own else " · " + str(f.name)],
 		"weapon": "" if c.kind in ["koy", "oba"] else "sword"}
 	if own:
@@ -783,17 +826,21 @@ func _recruit_panel(ci: int) -> void:
 	refresh.call()
 	if not willing:
 		_text(box, "Bu şehrin halkı sana henüz güvenmiyor. İlişkini düzelt (hediye, görev) ya da kendi topraklarından asker topla.", 19, Color(1, 0.75, 0.6))
+	# liste uzun: parmakla yukarı aşağı kaydırılır, düğmeler ekrana sığar
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(900, mini(440, 66 * ((types.size() + 1) / 2)))
+	sc.custom_minimum_size = Vector2(880, mini(400, 64 * ((types.size() + 1) / 2)))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	sc.scroll_deadzone = 12
 	box.add_child(sc)
 	var row := _grid(sc, 2)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for t in types:
 		var u: Array = GameData.UNITS[t]
 		var price: int = int(u[4])
 		var tt: String = t
 		var per: int = 1 if str(u[0]) == "cannon" else 3
-		_btn(row, "%s  +%d   (%d altın)" % [u[3], per, price * per], func():
+		var rb := _btn(row, "%s +%d  (%d altın)" % [u[3], per, price * per], func():
 			if not willing:
 				toast("Halk sana katılmak istemiyor.")
 				return
@@ -812,6 +859,9 @@ func _recruit_panel(ci: int) -> void:
 			toast("%d %s orduna katıldı." % [n, u[3]])
 			refresh.call()
 			_update_hud(), 420.0)
+		rb.add_theme_font_size_override("font_size", 16)
+		rb.clip_text = true
+		rb.custom_minimum_size = Vector2(420, 54)
 	_btn(box, "GERİ", func(): _close_panel(); _arrive(ci), 200.0)
 
 
@@ -871,7 +921,7 @@ func _diplomacy(fid: String, ci: int) -> void:
 		say = "Topraklarımı yakan %s Bey cesaret edip karşıma çıkmış. Söyle bakalım." % hero_name
 	elif fid in s.allies:
 		say = "Müttefikim %s Bey, hoş geldin. Sözümüz geçerli." % hero_name
-	var t := _talk({"name": str(f.ruler), "fid": fid, "seed": str(f.ruler).hash(), "weapon": "sword",
+	var t := _talk({"name": str(f.ruler), "fid": fid, "seed": str(f.ruler).hash(), "weapon": "sword", "greet_key": "ruler_" + fid,
 		"title": "%s hükümdarı · %s" % [str(f.name), map.cities[ci].name], "say": say})
 	var refresh := func(msg: String):
 		t.say.text = "“%s”" % msg
@@ -940,14 +990,40 @@ func _accept_merc(fid: String, pay: int, enemies: Array) -> void:
 	toast("%s için paralı askersin: %s ile savaştasın." % [str(map.faction(fid).name), ", ".join(enemies.map(func(e): return str(map.faction(e).name).split(" ")[0]))])
 
 
-## Savaştaki bir devletin elçisi seni yardıma çağırır
+## Savaştaki bir devletin elçisi seni yardıma çağırır: haber şeridinde görünür, TEKLİF düğmesine basınca açılır
 func offer_mercenary(fid: String, pay: int, enemies: Array) -> void:
-	_news_q.append({"type": "merc", "fid": fid, "pay": pay, "enemies": enemies})
+	_offers.append({"type": "merc", "fid": fid, "pay": pay, "enemies": enemies, "day": int(GameState.sefer.day)})
+	_ticker_items.append("%s elçisi seni paralı asker olarak çağırıyor (TEKLİF)" % str(map.faction(fid).name))
+	_refresh_offer_btn()
 
 
-## Haber kutusu (isyanlar, şehir düşmeleri); isyancı çağırırsa katılabilirsin
+## Haberler altta kayar; isyancılar seni çağırırsa teklif olarak saklanır
 func news(text: String, invite_fid: String) -> void:
-	_news_q.append({"type": "news", "text": text, "invite": invite_fid})
+	_ticker_items.append(text)
+	if invite_fid != "":
+		_offers.append({"type": "news", "text": text, "invite": invite_fid, "day": int(GameState.sefer.day)})
+		_ticker_items.append("%s seni yanına çağırıyor (TEKLİF)" % str(map.faction(invite_fid).name))
+		_refresh_offer_btn()
+
+
+func _refresh_offer_btn() -> void:
+	# eski teklifler 10 günde düşer
+	_offers = _offers.filter(func(o): return int(GameState.sefer.day) - int(o.get("day", 0)) <= 10)
+	_offer_btn.visible = not _offers.is_empty()
+	_offer_btn.text = "TEKLİF (%d)" % _offers.size()
+
+
+func _update_ticker(delta: float) -> void:
+	if _ticker_lbl == null:
+		return
+	if _ticker_lbl.text == "" or _ticker_lbl.position.x < -_ticker_lbl.size.x:
+		if _ticker_items.is_empty():
+			_ticker_lbl.text = ""
+			return
+		_ticker_lbl.text = str(_ticker_items.pop_front())
+		_ticker_lbl.reset_size()
+		_ticker_lbl.position.x = _ticker_clip.size.x
+	_ticker_lbl.position.x -= delta * (95.0 + 12.0 * _ticker_items.size())
 
 
 func _show_news(n: Dictionary) -> void:
@@ -1125,7 +1201,7 @@ func _update_parties(delta: float) -> void:
 			continue
 		var d := Vector2(mp.position.x - party.position.x, mp.position.z - party.position.z).length()
 		var hostile: bool = world.hostile(mp.faction, "kayi") and mp.kind != "kervan"
-		var chase: bool = hostile and d < 14.0 and mp.size >= my * 0.7 and _encounter_cd <= 0.0
+		var chase: bool = hostile and d < 14.0 and mp.size >= my * 1.25 and _encounter_cd <= 0.0
 		mp.step(delta, party.position, chase)
 		mp.set_near(d < 70.0 and cam_dist < 100.0 or d < 25.0)
 		# kuşatma: komutan düşman şehre vardı
@@ -1351,9 +1427,34 @@ func _start_battle(sp: Dictionary, watch: bool) -> void:
 		"enemy": int(sp.n), "enemy_army": sp.enemy_army, "army": s.army.duplicate(), "hero": GameState.hero_stats(),
 		"title": sp.title, "goal": sp.goal, "win_text": sp.win, "lose_text": sp.lose,
 		"watch": watch, "vet": _vet_levels(), "year": GameState.year_of(int(s.day)),
+		"biome": _battle_biome(party.position),
 	}
 	Sfx.stop_world()
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")
+
+
+## Savaş alanı: bulunduğun yere ve mevsime göre ova (yeşil, karlı, çöl, kuru bozkır) ya da sahil
+func _battle_biome(p: Vector3) -> String:
+	var lat: float = map.lat1 - (p.z + map.size.y * 0.5) / map.k
+	var ix := clampi(int(p.x + map.size.x * 0.5), 0, map.gw - 1)
+	var iz := clampi(int(p.z + map.size.y * 0.5), 0, map.gh - 1)
+	var g: float = map.green[iz * map.gw + ix] / 255.0
+	var h: float = map.height_at(p.x, p.z)
+	var season := GameState.season_of(int(GameState.sefer.day))
+	var sea := 0
+	for dx in [-3, 0, 3]:
+		for dz in [-3, 0, 3]:
+			if not map.is_land(p.x + dx, p.z + dz):
+				sea += 1
+	if g < 0.14 and lat < 36.5:
+		return "col"
+	if h > 5.0 or (season == 3 and (lat > 37.0 or h > 2.5)):
+		return "kar"
+	if sea >= 3:
+		return "sahil"
+	if g >= 0.45:
+		return "yesil"
+	return "bozkir" if season in [1, 2] or g < 0.3 else "yesil"
 
 
 ## Güçler: x bizim, y düşman

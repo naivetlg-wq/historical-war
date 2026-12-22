@@ -7,28 +7,28 @@ class_name GameData
 ## cav (atlı kılıç/mızrak), hbow (atlı okçu)
 const UNITS := {
 	"yaya":     ["inf",    "turk_medieval", 1.0,  "Kılıçlı yaya",  8,  1299, "sword"],
-	"baltaci":  ["inf",    "turk_medieval", 1.1,  "Baltacı",       10, 1299, "axe"],
-	"mizrakli": ["spear",  "turk_medieval", 1.0,  "Mızraklı",      9,  1299, "spear"],
-	"okcu":     ["archer", "turk_medieval", 1.0,  "Okçu",          10, 1299, "bow"],
-	"atli":     ["cav",    "turk_medieval", 1.0,  "Akıncı (atlı)", 18, 1299, "saber"],
-	"atli_okcu":["hbow",   "turk_medieval", 1.0,  "Atlı okçu",     22, 1299, "bow"],
-	"gurzlu":   ["inf",    "sipahi",        1.3,  "Zırhlı gürzcü", 18, 1330, "mace"],
-	"azap":     ["archer", "turk_medieval", 1.15, "Azap okçusu",   12, 1340, "bow"],
+	"baltaci":  ["inf",    "turk_ancient", 1.1,  "Baltacı",       10, 1299, "axe"],
+	"mizrakli": ["spear",  "turk_medieval+green", 1.0,  "Mızraklı",      9,  1299, "spear"],
+	"okcu":     ["archer", "turk_ancient+ochre", 1.0,  "Okçu",          10, 1299, "bow"],
+	"atli":     ["cav",    "turk_medieval+red", 1.0,  "Akıncı (atlı)", 18, 1299, "saber"],
+	"atli_okcu":["hbow",   "ghaznavid", 1.0,  "Atlı okçu",     22, 1299, "bow"],
+	"gurzlu":   ["inf",    "sipahi+brown",        1.3,  "Zırhlı gürzcü", 18, 1330, "mace"],
+	"azap":     ["archer", "turk_medieval+saffron", 1.15, "Azap okçusu",   12, 1340, "bow"],
 	"yeniceri": ["inf",    "yeniceri",      1.4,  "Yeniçeri",      25, 1363, "sword"],
 	"sipahi":   ["cav",    "sipahi",        1.35, "Sipahi",        30, 1370, "spear"],
-	"topcu":    ["cannon", "yeniceri",      1.0,  "Topçu (darbzen)", 60, 1385, ""],
-	"teberdar": ["spear",  "yeniceri",      1.3,  "Teberdar",      22, 1400, "halberd"],
-	"tufekci":  ["musket", "yeniceri",      1.0,  "Tüfekli yeniçeri", 32, 1430, "musket"],
-	"balyemez": ["cannon", "yeniceri",      1.6,  "Balyemez topu", 120, 1453, ""],
-	"deli":     ["cav",    "sipahi",        1.25, "Deli süvari",   26, 1480, "spear"],
-	"levent":   ["musket", "turk_medieval", 1.1,  "Levent tüfekçisi", 34, 1520, "musket"],
-	"sekban":   ["musket", "turk_medieval", 1.2,  "Sekban",        36, 1600, "musket"],
-	"humbaraci":["cannon", "yeniceri",      1.35, "Humbaracı (havan)", 90, 1730, ""],
-	"cakmakli": ["musket", "yeniceri",      1.35, "Çakmaklı tüfekli", 40, 1700, "musket"],
-	"nizam":    ["musket", "yeniceri",      1.5,  "Nizam-ı Cedid neferi", 45, 1793, "musket"],
-	"mansure":  ["musket", "yeniceri",      1.6,  "Asakir-i Mansure", 50, 1826, "musket"],
-	"suvari":   ["cav",    "sipahi",        1.5,  "Nizamiye süvarisi", 48, 1834, "saber"],
-	"sahra_topu":["cannon","yeniceri",      2.0,  "Sahra topu",    150, 1840, ""],
+	"topcu":    ["cannon", "yeniceri+red",      1.0,  "Topçu (darbzen)", 60, 1385, ""],
+	"teberdar": ["spear",  "yeniceri+green",      1.3,  "Teberdar",      22, 1400, "halberd"],
+	"tufekci":  ["musket", "yeniceri+teal",      1.0,  "Tüfekli yeniçeri", 32, 1430, "musket"],
+	"balyemez": ["cannon", "yeniceri+red",      1.6,  "Balyemez topu", 120, 1453, ""],
+	"deli":     ["cav",    "turk_ancient+saffron",        1.25, "Deli süvari",   26, 1480, "spear"],
+	"levent":   ["musket", "turk_medieval+blue", 1.1,  "Levent tüfekçisi", 34, 1520, "musket"],
+	"sekban":   ["musket", "turk_ancient+green", 1.2,  "Sekban",        36, 1600, "musket"],
+	"humbaraci":["cannon", "yeniceri+brown",      1.35, "Humbaracı (havan)", 90, 1730, ""],
+	"cakmakli": ["musket", "yeniceri+ochre",      1.35, "Çakmaklı tüfekli", 40, 1700, "musket"],
+	"nizam":    ["musket", "fr_line+red",      1.5,  "Nizam-ı Cedid neferi", 45, 1793, "musket"],
+	"mansure":  ["musket", "fr_line",      1.6,  "Asakir-i Mansure", 50, 1826, "musket"],
+	"suvari":   ["cav",    "fr_line+teal",        1.5,  "Nizamiye süvarisi", 48, 1834, "saber"],
+	"sahra_topu":["cannon","fr_line+brown",      2.0,  "Sahra topu",    150, 1840, ""],
 }
 const ORDER := ["atli", "atli_okcu", "deli", "sipahi", "suvari", "yaya", "baltaci", "gurzlu", "yeniceri", "mizrakli", "teberdar",
 	"okcu", "azap", "tufekci", "levent", "sekban", "cakmakli", "nizam", "mansure", "topcu", "balyemez", "humbaraci", "sahra_topu"]
@@ -154,6 +154,9 @@ static func enemy_mix(lang: String, n: int, year := 1299) -> Dictionary:
 				w[k] = float(w[k]) * (1.0 - m * 1.6)
 	if year >= 1400 and n >= 40:
 		w["e_cannon"] = 0.03
+	if year >= 1700:
+		# cephe savaşı çağı: tüfekli piyade ve toplar
+		w = {"e_musket": 0.62, "e_cav": 0.14, "e_spear": 0.06, "e_cannon": 0.05}
 	var out := {}
 	var used := 0
 	for k in w:
@@ -257,3 +260,33 @@ const HISTORY := [
 	{"year": 1440, "fid": "sirp", "name": "Sırp despotluk kavgası", "leader": "Voyvoda Branko", "text": "Sırp despotluğunda veraset kavgası."},
 	{"year": 1470, "fid": "memluk", "name": "Memlük emirleri", "leader": "Emir Akkuş", "text": "Memlük emirleri yeni sultan için birbirine girdi."},
 ]
+
+
+
+## Düşman askerinin kıyafeti: devletin diline, birlik türüne ve çağa göre
+const ENEMY_OUTFITS := {
+	"el": {"inf": "byzantine", "spear": "byzantine+red", "archer": "byzantine+green", "e_axe": "landsknecht+red", "cav": "byzantine+blue", "e_knight": "byzantine+brown", "hbow": "byzantine+ochre", "musket": "fr_line+red"},
+	"bg": {"inf": "byzantine+brown", "spear": "landsknecht+brown", "archer": "byzantine+green", "e_axe": "landsknecht", "cav": "byzantine+teal", "e_knight": "fr_knight+hre", "hbow": "turk_ancient+green", "musket": "fr_line+green"},
+	"sr": {"inf": "byzantine+red", "spear": "landsknecht+red", "archer": "byzantine+ochre", "e_axe": "landsknecht+brown", "cav": "byzantine+saffron", "e_knight": "fr_knight+hre", "hbow": "turk_ancient+red", "musket": "fr_line+red"},
+	"fa": {"inf": "sasanian", "spear": "sasanian+teal", "archer": "ghaznavid+ochre", "cav": "ghaznavid+purple", "e_knight": "sasanian+saffron", "hbow": "ghaznavid+brown", "musket": "safavid"},
+	"ar": {"inf": "umayyad", "spear": "umayyad+green", "archer": "safavid+ochre", "cav": "safavid", "e_knight": "sasanian+red", "hbow": "safavid+red", "musket": "safavid+green"},
+	"hy": {"inf": "byzantine+green", "spear": "landsknecht+teal", "archer": "byzantine+ochre", "e_axe": "landsknecht+green", "cav": "sasanian+green", "e_knight": "sasanian+purple", "hbow": "sasanian+brown", "musket": "fr_line+green"},
+	"ka": {"inf": "byzantine+teal", "spear": "landsknecht+teal", "archer": "byzantine+ochre", "e_axe": "landsknecht+red", "cav": "sasanian+red", "e_knight": "byzantine+brown", "hbow": "sasanian+teal", "musket": "fr_line+teal"},
+	"hu": {"inf": "landsknecht+blue", "spear": "landsknecht+red", "archer": "landsknecht", "e_xbow": "landsknecht", "cav": "turk_ancient+blue", "e_knight": "fr_knight+hre", "hbow": "turk_ancient+teal", "musket": "fr_line+white"},
+	"it": {"inf": "tercio", "spear": "landsknecht", "archer": "landsknecht+red", "e_xbow": "landsknecht+red", "cav": "fr_knight+cru", "e_knight": "fr_knight+cru", "hbow": "landsknecht+red", "musket": "fr_line+green"},
+	"fr": {"inf": "fr_knight+en", "spear": "landsknecht+blue", "archer": "landsknecht+blue", "e_xbow": "landsknecht+blue", "cav": "fr_knight", "e_knight": "fr_knight+cru", "hbow": "fr_knight", "musket": "fr_line"},
+	"tr": {"inf": "turk_ancient+green", "spear": "turk_medieval+brown", "archer": "turk_medieval+ochre", "e_axe": "turk_ancient+red", "cav": "sipahi+purple", "e_knight": "sipahi+green", "hbow": "turk_ancient+saffron", "musket": "yeniceri+green"},
+}
+
+
+static func enemy_outfit(lang: String, type: String, fallback: String, year := 1299) -> String:
+	var t: Dictionary = ENEMY_OUTFITS.get(lang, {})
+	if t.is_empty():
+		return fallback
+	if t.has(type):
+		return t[type]
+	var e: Array = ENEMY_UNITS.get(type, ENEMY_UNITS.e_inf)
+	var k: String = str(e[0])
+	if k == "cannon":
+		k = "musket" if year >= 1450 else "inf"
+	return str(t.get(k, t.get("inf", fallback)))

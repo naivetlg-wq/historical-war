@@ -66,6 +66,13 @@ var _attackers := {}           # hedef -> ona saldıran sayısı (herkes tek ki�
 var _att_t := 0.0
 var _minimap: Control
 var cannons: Array = []        # Cannon
+var trench := false            # 1700 sonrası: siperden tüfek ateşi, emirle hücum
+var _grid := {}                # yakın asker araması için ızgara (yavaşlamayı önler)
+var _cover_grid := {}
+var _mm_t := 0.0
+var _enemy_charge_t := 60.0
+var _smoke_mat: StandardMaterial3D
+var _smoke_mesh: QuadMesh
 var watch := false             # İZLE: kahramanı ve orduyu yapay zekâ yönetir
 var _watch_box: Control
 var _ai_t := 0.0
@@ -84,12 +91,27 @@ func _ready() -> void:
 		enemy_lang = str(pb.lang)
 	world = World.new()
 	add_child(world)
-	world.build(int(GameState.settings.quality))
-	# savaş alanına siper kayaları
-	for p in [Vector3(-8, 0, 6), Vector3(9, 0, 2), Vector3(-15, 0, -10), Vector3(2, 0, -14), Vector3(16, 0, -6), Vector3(-2, 0, 14), Vector3(-20, 0, 4)]:
-		world.add_cover_rock(CENTER + p, _rng.randf_range(1.6, 2.6))
-	anchors = [CENTER + Vector3(0, 0, 21), CENTER + Vector3(0, 0, -23)]
-	rallies = [CENTER + Vector3(0, 0, 50), CENTER + Vector3(0, 0, -46)]
+	world.build(int(GameState.settings.quality), str(pb.get("biome", "sahil")) if not pb.is_empty() else "sahil")
+	trench = not pb.is_empty() and int(pb.get("year", 1299)) >= 1700
+	if trench:
+		# cephe savaşı: iki siper hattı, arası açık alan
+		anchors = [CENTER + Vector3(0, 0, 32), CENTER + Vector3(0, 0, -34)]
+		rallies = [CENTER + Vector3(0, 0, 58), CENTER + Vector3(0, 0, -60)]
+		for p in [Vector3(-12, 0, 4), Vector3(10, 0, -3), Vector3(1, 0, 12), Vector3(-3, 0, -13)]:
+			world.add_cover_rock(CENTER + p, _rng.randf_range(1.2, 1.8))
+	else:
+		# savaş alanına siper kayaları
+		for p in [Vector3(-8, 0, 6), Vector3(9, 0, 2), Vector3(-15, 0, -10), Vector3(2, 0, -14), Vector3(16, 0, -6), Vector3(-2, 0, 14), Vector3(-20, 0, 4)]:
+			world.add_cover_rock(CENTER + p, _rng.randf_range(1.6, 2.6))
+		anchors = [CENTER + Vector3(0, 0, 21), CENTER + Vector3(0, 0, -23)]
+		rallies = [CENTER + Vector3(0, 0, 50), CENTER + Vector3(0, 0, -46)]
+	_smoke_mat = StandardMaterial3D.new()
+	_smoke_mat.albedo_color = Color(0.85, 0.85, 0.82, 0.5)
+	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_smoke_mesh = QuadMesh.new()
+	_smoke_mesh.size = Vector2(0.5, 0.5)
 	hero = Rider.new()
 	add_child(hero)
 	hero.setup(world, "turk_medieval")
@@ -143,11 +165,31 @@ func _type_info(team: int, t: String) -> Array:
 		var vet: int = int(pb.get("vet", {}).get(t, 0)) if not pb.is_empty() else 0
 		return [u[0], u[1], float(u[2]) * (1.0 + 0.07 * vet), str(u[6])]
 	var e: Array = GameData.ENEMY_UNITS.get(t, GameData.ENEMY_UNITS["e_inf"])
-	return [e[0], enemy_outfit, float(e[1]), str(e[2])]
+	var of: String = enemy_outfit
+	if not pb.is_empty() and enemy_name != "Eşkıyalar":
+		of = GameData.enemy_outfit(enemy_lang, t, enemy_outfit, int(pb.get("year", 1299)))
+	return [e[0], of, float(e[1]), str(e[2])]
 
 
 const SPAWN_ORDER := ["mizrakli", "teberdar", "e_spear", "yaya", "baltaci", "gurzlu", "yeniceri", "e_inf", "e_axe",
 	"atli", "sipahi", "atli_okcu", "e_cav", "e_knight", "e_hbow", "okcu", "azap", "tufekci", "e_archer", "e_xbow"]
+
+## Ordudaki bütün türler, saf sırasına göre (listede olmayan yeni türler de dahil)
+func _spawn_list(team: int, army: Dictionary) -> Array:
+	var pri := {"spear": 0, "inf": 1, "cav": 2, "hbow": 3, "musket": 4, "archer": 5, "cannon": 9}
+	if trench:
+		pri = {"musket": 0, "archer": 1, "spear": 2, "inf": 3, "cav": 4, "hbow": 5, "cannon": 9}
+	var keys: Array = army.keys()
+	keys.sort_custom(func(a, b):
+		var pa: int = pri.get(str(_type_info(team, a)[0]), 6)
+		var pb2: int = pri.get(str(_type_info(team, b)[0]), 6)
+		if pa != pb2:
+			return pa < pb2
+		var ia := SPAWN_ORDER.find(a)
+		var ib := SPAWN_ORDER.find(b)
+		return (ia if ia >= 0 else 99) < (ib if ib >= 0 else 99))
+	return keys
+
 
 func _spawn_armies() -> void:
 	# ön safta mızrakçılar, arkasında kılıçlılar, kanatta atlılar, en arkada okçular; sığmayanlar takviye olarak bekler
@@ -158,7 +200,7 @@ func _spawn_armies() -> void:
 			total += int(army[k])
 		var ratio: float = minf(1.0, float(field_cap) / maxf(1.0, float(total)))
 		var n := 0
-		for t in SPAWN_ORDER:
+		for t in _spawn_list(team, army):
 			var cnt: int = int(army.get(t, 0))
 			if cnt <= 0:
 				continue
@@ -177,6 +219,11 @@ func _spawn_armies() -> void:
 				n += 1
 		_start_counts[team] = n
 		_spawn_cannons(team, army)
+	if trench:
+		for t in 2:
+			var w: float = maxf(_archer_count[t], 12) * FILE_W * 1.25 + 8.0
+			world.add_trench(anchors[t] + facings[t] * 1.3, facings[t], w)
+	_build_cover_grid()
 
 
 ## Toplar ordunun kanatlarına (kahramanın sağına ve soluna) dizilir
@@ -212,10 +259,14 @@ func cannon_impact(c: Cannon, at: Vector3, r: float, dmg: float) -> void:
 			continue
 		var d: float = u.global_position.distance_to(at)
 		if d < r:
-			u.morale -= 10.0
-			u.take_hit(dmg * (1.15 - d / r), at)
+			u.morale -= 6.0 if not trench else 2.5
+			var k: float = 1.1 - d / r
+			# siperde çömelen asker toprağın arkasında daha az yaralanır
+			if trench and u.body.position.y < -0.2:
+				k *= 0.45
+			u.take_hit(dmg * k, at)
 		elif d < r * 2.5:
-			u.morale -= 4.0
+			u.morale -= 2.5 if not trench else 0.8
 	if hero_alive():
 		var dh := hero.global_position.distance_to(at)
 		if c.team == 1 and dh < r:
@@ -275,7 +326,7 @@ func _reinforce(delta: float) -> void:
 		f.y = 0.0
 		f = f.normalized() if f.length() > 0.1 else facings[team]
 		var side := Vector3(-f.z, 0, f.x)
-		for kind in SPAWN_ORDER:
+		for kind in _spawn_list(team, reserve[team]):
 			while came < want and int(reserve[team].get(kind, 0)) > 0:
 				reserve[team][kind] = int(reserve[team][kind]) - 1
 				var u := _spawn_unit(team, kind)
@@ -304,6 +355,22 @@ func formation_offset(u: Unit) -> Vector3:
 	var f: Vector3 = facings[u.team]
 	var side := Vector3(-f.z, 0, f.x)
 	var jit: Vector2 = _jitter.get(u, Vector2.ZERO)
+	if trench:
+		if u.is_cavalry():
+			# süvari yedekte: ekranın dışında, kanatlarda bekler; hücumda gelir
+			var sg := 1.0 if idx % 2 == 0 else -1.0
+			return side * sg * (58.0 + (idx / 2 % 5) * 2.2 + jit.x) - f * (16.0 + (idx / 10) * 2.5)
+		if u.is_ranged():
+			var tot: int = _archer_count[u.team]
+			var per := 30
+			var r := idx / per
+			var in_r: int = mini(per, tot - r * per)
+			return side * ((idx % per - (in_r - 1) * 0.5) * FILE_W * 1.25 + jit.x * 0.3) - f * (r * 1.5 + jit.y * 0.2)
+		var mt: int = _melee_count[u.team]
+		var pm := 14
+		var rm := idx / pm
+		var in_m: int = mini(pm, mt - rm * pm)
+		return side * ((idx % pm - (in_m - 1) * 0.5) * FILE_W * 1.1 + jit.x) - f * (3.8 + rm * RANK_D + jit.y)
 	if u.is_cavalry():
 		# atlılar sağ kanatta, iki sıra halinde
 		var mcols: int = clampi(_melee_count[u.team], 1, 8)
@@ -404,6 +471,13 @@ func rally_point(team: int) -> Vector3:
 	return rallies[team]
 
 
+## Takımın gerisi (kaçanlar bu yöne çekilir)
+func retreat_dir(team: int) -> Vector3:
+	var d: Vector3 = rallies[team] - CENTER
+	d.y = 0.0
+	return d.normalized() if d.length() > 0.1 else Vector3(0, 0, 1)
+
+
 func slot_index(u: Unit) -> int:
 	return _slot_cache.get(u, 0)
 
@@ -468,9 +542,43 @@ func spot_taken(p: Vector3, me: Unit) -> bool:
 	return false
 
 
+func _build_grid() -> void:
+	_grid.clear()
+	for o in units:
+		if o.state == Unit.S.DEAD:
+			continue
+		var k := Vector2i(floori(o.global_position.x / 2.0), floori(o.global_position.z / 2.0))
+		if _grid.has(k):
+			_grid[k].append(o)
+		else:
+			_grid[k] = [o]
+
+
+func _build_cover_grid() -> void:
+	_cover_grid.clear()
+	for c in world.covers:
+		var cp: Vector3 = c[0]
+		var r: float = c[1]
+		for gx in range(floori((cp.x - r) / 4.0), floori((cp.x + r) / 4.0) + 1):
+			for gz in range(floori((cp.z - r) / 4.0), floori((cp.z + r) / 4.0) + 1):
+				var k := Vector2i(gx, gz)
+				if _cover_grid.has(k):
+					_cover_grid[k].append(c)
+				else:
+					_cover_grid[k] = [c]
+
+
 func separation(u: Unit) -> Vector3:
 	var push := Vector3.ZERO
-	for o in units:
+	var gx := floori(u.global_position.x / 2.0)
+	var gz := floori(u.global_position.z / 2.0)
+	var near: Array = []
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			var cell = _grid.get(Vector2i(gx + dx, gz + dz))
+			if cell:
+				near.append_array(cell)
+	for o in near:
 		if o == u or o.state == Unit.S.DEAD:
 			continue
 		var d: Vector3 = u.global_position - o.global_position
@@ -488,7 +596,10 @@ func separation(u: Unit) -> Vector3:
 
 
 func push_out_of_cover(p: Vector3) -> Vector3:
-	for c in world.covers:
+	var cell = _cover_grid.get(Vector2i(floori(p.x / 4.0), floori(p.z / 4.0)))
+	if cell == null:
+		return p
+	for c in cell:
 		var cp: Vector3 = c[0]
 		var r: float = c[1] * 0.8
 		var d: Vector2 = Vector2(p.x - cp.x, p.z - cp.z)
@@ -542,7 +653,7 @@ func ev(i: int) -> String:
 func fire_bullet(shooter: Unit, from: Vector3, target: Node3D) -> void:
 	sfx_at("w_dn_tufek", from, -2.0, _rng.randf_range(0.95, 1.05))
 	var d := from.distance_to(target.global_position)
-	var chance: float = clampf(0.6 - d * 0.008, 0.25, 0.55)
+	var chance: float = clampf(0.6 - d * 0.008, 0.18 if trench else 0.25, 0.55)
 	if _behind_cover(shooter.global_position, target.global_position):
 		chance *= 0.4
 	if _rng.randf() < chance and is_instance_valid(target) and target.alive:
@@ -553,14 +664,8 @@ func fire_bullet(shooter: Unit, from: Vector3, target: Node3D) -> void:
 	p.explosiveness = 0.9
 	p.amount = 10
 	p.lifetime = 1.6
-	var qm := QuadMesh.new(); qm.size = Vector2(0.5, 0.5)
-	p.mesh = qm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.85, 0.85, 0.82, 0.5)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	p.material_override = m
+	p.mesh = _smoke_mesh
+	p.material_override = _smoke_mat
 	p.direction = (target.global_position - from).normalized()
 	p.spread = 20.0
 	p.initial_velocity_min = 0.6
@@ -644,7 +749,7 @@ func _update_arrows(delta: float) -> void:
 
 # ------------------------------------------------------------------ kahraman
 func hero_swing(r: Rider) -> void:
-	Sfx.play("sword_swing", -9.0, _rng.randf_range(0.9, 1.05))
+	Sfx.play("sword_swing", -15.0, _rng.randf_range(0.9, 1.05))
 	_slash(r)
 	get_tree().create_timer(0.22, false).timeout.connect(func():
 		if not is_instance_valid(r) or r.dead:
@@ -668,7 +773,7 @@ func hero_swing(r: Rider) -> void:
 			if not u.alive:
 				kills += 1
 		if hits > 0:
-			Sfx.play("sword_hit", -6.0, _rng.randf_range(0.92, 1.08))
+			Sfx.play("sword_hit", -13.0, _rng.randf_range(0.92, 1.08))
 			Sfx.play("hit_flesh", -9.0, _rng.randf_range(0.9, 1.1))
 			rig.shake = 0.55 if kills > 0 else 0.35
 			_pop(_hit_label, "İSABET!" if kills == 0 else "DÜŞMAN DÜŞTÜ!", Color(1.0, 0.85, 0.4) if kills == 0 else Color(1.0, 0.45, 0.3))
@@ -779,7 +884,7 @@ func _hero_contact(delta: float) -> void:
 				hero.take_hit(28.0, u.global_position)
 				hero.speed = 0.0
 				hero.horse.rear()
-				sfx_at("shield_hit", u.global_position, 0.0)
+				sfx_at("shield_hit", u.global_position, -8.0)
 				continue
 		# atla çarpma
 		if l < 1.9 and hero.speed > 7.0 and fwd.dot(d.normalized()) > 0.3:
@@ -934,6 +1039,10 @@ func give_order(o: String) -> void:
 		voice(0, "asker_0" if o != "attack" else "asker_1", hero.global_position + f * 6.0, 2.0))
 	if o == "attack" and sel_group in ["hepsi", "piyade", "atli"]:
 		Sfx.play("crowd_allah_allah", -9.0)
+		if trench:
+			Sfx.play("war_horn", -6.0)
+			if sel_group in ["hepsi", "atli"]:
+				_pop(_hit_label, "SÜVARİLER GELİYOR!", UI.GOLD)
 	_refresh_group_btns()
 
 
@@ -962,6 +1071,18 @@ func _refresh_group_btns() -> void:
 
 func _enemy_ai(delta: float) -> void:
 	_enemy_t += delta
+	if trench:
+		# düşman siperinden ateş eder; bir süre sonra ya da biz yaklaşınca hücuma kalkar
+		if orders[1] in ["defend", "fire"]:
+			orders[1] = "fire"
+			if _enemy_t > _enemy_charge_t or strength_ratio(1) > 1.8:
+				orders[1] = "attack"
+				voice(1, ev(0), anchors[1], 20.0)
+				Sfx.play("war_horn", -8.0)
+		_chatter(delta)
+		if strength_ratio(1) < 0.2:
+			orders[1] = "retreat"
+		return
 	var dh := hero.global_position.distance_to(anchors[1])
 	if orders[1] == "defend" and (dh < 40.0 or _enemy_t > 30.0 or orders[0] == "fire"):
 		if _enemy_t > 8.0:
@@ -1113,7 +1234,10 @@ func _make_hud() -> void:
 	row.position = Vector2(-400, -86)
 	row.add_theme_constant_override("separation", 6)
 	hud.add_child(row)
-	for pair in [["attack", "SALDIR"], ["defend", "SAVUN"], ["follow", "BENİ TAKİP ET"], ["fire", "OK AT"], ["melee", "KILIÇLA SALDIR"], ["retreat", "GERİ ÇEKİL"]]:
+	var order_labels := [["attack", "SALDIR"], ["defend", "SAVUN"], ["follow", "BENİ TAKİP ET"], ["fire", "OK AT"], ["melee", "KILIÇLA SALDIR"], ["retreat", "GERİ ÇEKİL"]]
+	if trench:
+		order_labels = [["attack", "HÜCUM!"], ["defend", "SİPERDE KAL"], ["follow", "BENİ TAKİP ET"], ["fire", "ATEŞ SERBEST"], ["melee", "SÜNGÜ HÜCUMU"], ["retreat", "SİPERE DÖN"]]
+	for pair in order_labels:
 		var b := UI.button(pair[1], 16, Vector2(128, 62))
 		var o: String = pair[0]
 		b.pressed.connect(func(): give_order(o))
@@ -1168,7 +1292,13 @@ func _begin() -> void:
 	Sfx.neigh()
 	_voice_cd["team0"] = -100.0
 	voice(0, "bey_0", hero.global_position, 1.0)
-	get_tree().create_timer(2.0, false).timeout.connect(func(): give_order("attack"))
+	if trench:
+		# siperde mevzilen, ateş serbest; HÜCUM emrini sen verirsin
+		_enemy_charge_t = _rng.randf_range(55.0, 80.0)
+		orders[1] = "fire"
+		get_tree().create_timer(1.5, false).timeout.connect(func(): give_order("fire"))
+	else:
+		get_tree().create_timer(2.0, false).timeout.connect(func(): give_order("attack"))
 	get_tree().create_timer(3.5, false).timeout.connect(func(): voice(1, ev(3), anchors[1], 20.0))
 
 
@@ -1212,7 +1342,11 @@ func _watch_ai(delta: float) -> void:
 	_ai_t -= delta
 	if _ai_t <= 0.0:
 		_ai_t = 6.0
-		if _t < 14.0:
+		if trench:
+			if _t > 35.0 and group_orders.piyade != "attack":
+				sel_group = "hepsi"
+				give_order("attack")
+		elif _t < 14.0:
 			sel_group = "okcu"
 			give_order("fire")
 			sel_group = "hepsi"
@@ -1261,6 +1395,15 @@ func _end(win: bool) -> void:
 	if ended:
 		return
 	ended = true
+	# emir düğmeleri bitiş ekranının üstüne binmesin
+	for b in _group_btns.values():
+		(b as Control).get_parent().visible = false
+		break
+	for b in _order_btns.values():
+		(b as Control).get_parent().visible = false
+		break
+	if _minimap:
+		_minimap.visible = false
 	if win:
 		_voice_cd["team0"] = -100.0
 		voice(0, "bey_7", hero.global_position, 1.0)
@@ -1276,7 +1419,7 @@ func _end(win: bool) -> void:
 	var lost := 0
 	var kills := 0
 	for u in units:
-		if not u.alive:
+		if not u.alive and not u.fled:
 			if u.team == 0: lost += 1
 			else: kills += 1
 	var title := UI.label("ZAFER" if win else "BOZGUN", 60, UI.CREAM, true, true)
@@ -1318,6 +1461,8 @@ func _result(win: bool) -> Dictionary:
 	var prisoners := {}
 	var kills := 0
 	for u in units:
+		if u.fled:
+			continue        # kaçan düşman ölmedi; kaçan askerimiz orduya geri döner
 		if u.team == 0 and u.state == Unit.S.DEAD:
 			lost[u.unit_type] = int(lost.get(u.unit_type, 0)) + 1
 		elif u.team == 1:
@@ -1410,6 +1555,9 @@ func _draw_minimap() -> void:
 # ------------------------------------------------------------------ döngü
 func _process(delta: float) -> void:
 	_t += delta
+	_build_grid()
+	if hero:
+		world.follow_snow(hero.global_position)
 	_hurt_flash.color.a = max(0.0, _hurt_flash.color.a - delta * 0.8)
 	if watch and started and not ended:
 		_watch_ai(delta)
@@ -1448,5 +1596,7 @@ func _process(delta: float) -> void:
 			_end(false)
 	_update_arrows(delta)
 	_bars.queue_redraw()
-	if _minimap:
+	_mm_t -= delta
+	if _minimap and _mm_t <= 0.0:
+		_mm_t = 0.12
 		_minimap.queue_redraw()

@@ -127,7 +127,8 @@ static func _style_for(outfit: String) -> String:
 
 # ================================================================= KURULUM
 func build(outfit: String, rng: RandomNumberGenerator, weapon_override: String = "") -> void:
-	_blade_style = _style_for(outfit)
+	outfit = outfit if _try_has_real(outfit) else outfit.split("+")[0]
+	_blade_style = _style_for(outfit.split("+")[0])
 	outfit_name = outfit
 	_phase = rng.randf() * TAU
 	_make_bones()
@@ -193,9 +194,16 @@ func _make_bones() -> void:
 
 
 # ================================================================= GERÇEKÇİ MODEL
+func _try_has_real(outfit: String) -> bool:
+	var k: String = outfit.split(":")[0].split("+")[0]
+	return REAL_MODELS.has(REAL_ALIAS.get(k, k)) and bool(GameState.settings.get("real_models", true))
+
+
 func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override: String) -> bool:
-	# "turk_ancient:2" gibi rütbe kodları da aynı gerçekçi modeli kullanır
-	var key := outfit.split(":")[0]
+	# "turk_ancient:2" gibi rütbe kodları da aynı gerçekçi modeli kullanır; "yeniceri+red" kumaş rengini değiştirir
+	var parts := outfit.split(":")[0].split("+")
+	var key: String = parts[0]
+	var col: String = parts[1] if parts.size() > 1 else ""
 	key = REAL_ALIAS.get(key, key)
 	if not REAL_MODELS.has(key) or not bool(GameState.settings.get("real_models", true)):
 		return false
@@ -207,9 +215,9 @@ func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override
 		return false
 	_real_root = ps.instantiate()
 	add_child(_real_root)
-	var swap: Dictionary = REAL_SWAP.get(outfit.split(":")[0], {})
-	if not swap.is_empty():
-		_apply_swap(_real_root, swap)
+	var swap: Dictionary = REAL_SWAP.get(parts[0], {})
+	if not swap.is_empty() or col != "":
+		_apply_swap(_real_root, swap, col)
 	_real_skel = _find_skeleton(_real_root)
 	if _real_skel == null:
 		_real_root.queue_free()
@@ -262,17 +270,36 @@ func _try_build_real(outfit: String, rng: RandomNumberGenerator, weapon_override
 static var _swap_cache: Dictionary = {}
 
 
-static func _apply_swap(root: Node, swap: Dictionary) -> void:
+## Birlik rengi: kaftan/cübbe kumaşı ya da şövalye üstlüğü başka renge döner
+static func _color_target(name: String, col: String) -> String:
+	if col == "":
+		return ""
+	var body := name.ends_with("_body")
+	if name.begins_with("kaftan") or name.begins_with("robe"):
+		if col == "red":
+			return "kaftan_body" if body else "kaftan"
+		if col == "white":
+			return "felt_white"
+		return "kaftan_%s%s" % [col, "_body" if body else ""]
+	if name.begins_with("surcoat_") and col in ["cru", "en", "hre", "fr"]:
+		return "surcoat_" + col
+	return ""
+
+
+static func _apply_swap(root: Node, swap: Dictionary, col := "") -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.mesh.get_surface_count():
 			var src := m.mesh.surface_get_material(i) as BaseMaterial3D
-			if src == null or not swap.has(src.resource_name):
+			if src == null:
 				continue
-			var key := "%s>%s" % [src.resource_name, swap[src.resource_name]]
+			var target: String = swap.get(src.resource_name, _color_target(src.resource_name, col))
+			if target == "" or target == src.resource_name:
+				continue
+			var key := "%s>%s" % [src.resource_name, target]
 			if not _swap_cache.has(key):
 				var d := src.duplicate() as BaseMaterial3D
-				var tp := "res://assets/models/soldiers/tex/%s_albedo.jpg" % swap[src.resource_name]
+				var tp := "res://assets/models/soldiers/tex/%s_albedo.jpg" % target
 				if ResourceLoader.exists(tp):
 					d.albedo_texture = load(tp)
 				_swap_cache[key] = d

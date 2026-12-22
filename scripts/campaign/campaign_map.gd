@@ -408,10 +408,10 @@ func update_country_labels() -> void:
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			l.no_depth_test = true
 			l.fixed_size = false
-			l.font_size = 96
+			l.font_size = 48
 			if font:
 				l.font = font
-			l.outline_size = 18
+			l.outline_size = 10
 			l.outline_modulate = Color(0.05, 0.03, 0.02, 0.8)
 			l.render_priority = 2
 			add_child(l)
@@ -420,16 +420,18 @@ func update_country_labels() -> void:
 		var nm: String = str(f.name)
 		l.text = nm.to_upper()
 		var n: int = sums[fid][2]
-		l.pixel_size = clampf(0.035 + 0.012 * n, 0.04, 0.12)
+		l.pixel_size = clampf(0.04 + 0.006 * n, 0.045, 0.085)
 		var col := faction_color(fid).lightened(0.45)
 		l.modulate = Color(col.r, col.g, col.b, l.modulate.a)
 		var p: Vector3 = sums[fid][0] / float(sums[fid][1])
 		l.position = Vector3(p.x, height_at(p.x, p.z) + 6.0, p.z)
-	set_zoom(_zoom_dist)
+	set_zoom(_zoom_dist, true)
 
 
 ## Kamera uzaklığına göre: uzaktan ülke adları, yakından şehir adları
-func set_zoom(dist: float) -> void:
+func set_zoom(dist: float, force := false) -> void:
+	if not force and absf(dist - _zoom_dist) < 1.5:
+		return
 	_zoom_dist = dist
 	var ca := clampf((dist - 55.0) / 35.0, 0.0, 1.0)
 	for fid in _country_labels:

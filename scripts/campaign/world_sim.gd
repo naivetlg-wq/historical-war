@@ -262,7 +262,7 @@ func daily() -> void:
 			start_rebellion(fid2)
 			return
 	# devletler arası savaş ve barış (yılda bir)
-	if day % GameState.DAYS_PER_YEAR == 0:
+	if day % (GameState.DAYS_PER_YEAR * 2) == 0:
 		_war_and_peace()
 	# paralı askerlik teklifi
 	if s.merc.is_empty() and day % 4 == 0 and rng.randf() < 0.1:
@@ -304,22 +304,31 @@ func _war_and_peace() -> void:
 			ids.append(f.id)
 	# barış
 	for w in s.wars.duplicate():
-		if rng.randf() < 0.22:
+		if rng.randf() < 0.3:
 			s.wars.erase(w)
 			if c.near_player_faction(w[0]) or c.near_player_faction(w[1]):
 				c.toast("%s ile %s barış yaptı." % [str(c.map.faction(w[0]).name), str(c.map.faction(w[1]).name)])
 	# yeni savaş
-	if rng.randf() < 0.6:
+	# savaş zor çıkar: komşu olmalı, ikisi de başka savaşta olmamalı ve saldıran güçlü olmalı
+	if rng.randf() < 0.2:
 		for t in 12:
 			var a: String = ids[rng.randi() % ids.size()]
 			var b: String = ids[rng.randi() % ids.size()]
-			if a != b and not hostile(a, b) and _neighbors(a, b):
+			if a != b and not hostile(a, b) and _neighbors(a, b) and wars_of(a).is_empty() and wars_of(b).size() <= 1 and _power(a) > _power(b) * 1.3:
 				s.wars.append([a, b])
 				c.news("Savaş çıktı: %s ile %s birbirine girdi!" % [str(c.map.faction(a).name), str(c.map.faction(b).name)], "")
 				break
 
 
 ## Savaştaki bir devlet seni paralı asker olarak çağırır
+func _power(fid: String) -> int:
+	var n := 0
+	for l in s.lords:
+		if str(l.fid) == fid:
+			n += int(l.size)
+	return n
+
+
 func _merc_offer() -> void:
 	var cands: Array = []
 	for f in c.map.factions:
@@ -357,7 +366,8 @@ func pick_lord_goal(l: Dictionary, from: Vector3) -> Dictionary:
 		var bd := 170.0
 		for i in c.map.cities.size():
 			var city: Dictionary = c.map.cities[i]
-			if city.owner in enemies:
+			# sadece gücünün yettiği şehre yürür
+			if city.owner in enemies and float(garrison(i)) * 1.4 < float(l.size):
 				var d := Vector2(city.pos.x - from.x, city.pos.z - from.z).length()
 				d += float(garrison(i)) * 0.25 - (25.0 if city.kind == "koy" else 0.0)
 				if d < bd:

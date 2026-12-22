@@ -14,7 +14,7 @@ func _ready() -> void:
 		if a.begins_with("--dir="):
 			shot_dir = a.substr(6)
 	if OS.get_environment("PB") != "":
-		GameState.pending_battle = {"target": {"type": "city", "idx": 2}, "faction": "bizans", "faction_name": "Bizans İmparatorluğu", "outfit": OS.get_environment("OUTFIT") if OS.get_environment("OUTFIT") != "" else "byzantine", "lang": OS.get_environment("LANG2") if OS.get_environment("LANG2") != "" else "el", "enemy": 45, "year": 1500, "army": {"topcu": 2, "balyemez": 1, "atli": 6, "atli_okcu": 5, "yaya": 6, "baltaci": 4, "gurzlu": 3, "mizrakli": 5, "teberdar": 3, "okcu": 6, "tufekci": 3, "yeniceri": 3}, "hero": {"dmg": 1.15, "hp": 60.0, "speed": 1.0, "block": 0.1}, "title": "Karacahisar önünde", "goal": "", "win_text": "Kazandık", "lose_text": "Kaybettik"}
+		GameState.pending_battle = {"target": {"type": "city", "idx": 2}, "faction": "bizans", "faction_name": "Bizans İmparatorluğu", "outfit": OS.get_environment("OUTFIT") if OS.get_environment("OUTFIT") != "" else "byzantine", "lang": OS.get_environment("LANG2") if OS.get_environment("LANG2") != "" else "el", "enemy": 45, "year": int(OS.get_environment("YEAR")) if OS.get_environment("YEAR") != "" else 1500, "biome": OS.get_environment("BIOME") if OS.get_environment("BIOME") != "" else "sahil", "army": {"nizam": 14, "suvari": 6, "sahra_topu": 2, "topcu": 2, "balyemez": 1, "atli": 6, "atli_okcu": 5, "yaya": 6, "baltaci": 4, "gurzlu": 3, "mizrakli": 5, "teberdar": 3, "okcu": 6, "tufekci": 3, "yeniceri": 3}, "hero": {"dmg": 1.15, "hp": 60.0, "speed": 1.0, "block": 0.1}, "title": "Karacahisar önünde", "goal": "", "win_text": "Kazandık", "lose_text": "Kaybettik"}
 	b = load("res://scenes/battle.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(b)
 	await get_tree().process_frame
@@ -55,11 +55,16 @@ func _process(delta: float) -> void:
 		for u in b.units:
 			var k = "%d_%s" % [u.team, Unit.S.keys()[u.state]]
 			st[k] = st.get(k, 0) + 1
-		print("AD=%.1f " % b.anchors[0].distance_to(b.anchors[1]), "t=%d hk=%d hero=%d ord=%s/%s %s" % [s, b.hero_kills, int(h.hp), b.orders[0], b.orders[1], str(st)])
+		print("ms=%.2f " % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0), "AD=%.1f " % b.anchors[0].distance_to(b.anchors[1]), "t=%d hk=%d hero=%d ord=%s/%s %s" % [s, b.hero_kills, int(h.hp), b.orders[0], b.orders[1], str(st)])
 	if shots.size() > 0 and t >= shots[0]:
 		shots.pop_front()
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/b_%03d.jpg" % [shot_dir, int(t * 10)], 0.88)
+	if OS.get_environment("CHARGE_T") != "" and t > float(OS.get_environment("CHARGE_T")) and not has_meta("charged"):
+		set_meta("charged", true)
+		b.sel_group = "hepsi"
+		b.give_order("attack")
+		print("CHARGE!")
 	if b.ended and t > 3.0 or t > 120.0 or (t > float(OS.get_environment("SIM_MAX")) if OS.get_environment("SIM_MAX") != "" else false):
 		print("END t=%d ended=%s" % [int(t), str(b.ended)])
 		get_tree().quit()

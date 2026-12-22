@@ -52,8 +52,8 @@ func _process(d: float) -> void:
 			for i in 300:
 				c._new_day()
 				if c.panel: c._close_panel()
-				if not c._news_q.is_empty():
-					var n = c._news_q.pop_front()
+				if not c._ticker_items.is_empty():
+					var n = {"text": c._ticker_items.pop_front()}
 					print("  NEWS day ", GameState.sefer.day, ": ", n.get("text", n.get("type")))
 			print("day ", GameState.sefer.day, " year ", GameState.year_of(GameState.sefer.day), " wars ", GameState.sefer.wars, " rebellions ", GameState.sefer.rebellions.size())
 		14:

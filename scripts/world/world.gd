@@ -18,10 +18,23 @@ var env: WorldEnvironment
 var tower_pos := Vector3.ZERO
 ## Siper noktaları (kaya, ağaç, duvar): [Vector3 merkez, float yarıçap]
 var covers: Array = []
+## Savaş alanının türü: sahil, yesil (ova), kar, col, bozkir
+var biome := "sahil"
+const BIOMES := {
+	"yesil": {"light": Color(0.5, 0.62, 0.3), "dark": Color(0.36, 0.48, 0.22), "grass": Vector3(0.62, 1.05, 0.48), "grass_n": 1.2,
+		"sky": Color(0.4, 0.6, 0.88), "hor": Color(0.82, 0.86, 0.82), "fog": Color(0.78, 0.84, 0.82), "sun": Color(1.0, 0.95, 0.86), "rock": Color(0.55, 0.53, 0.5)},
+	"kar": {"light": Color(0.88, 0.9, 0.94), "dark": Color(0.72, 0.76, 0.84), "grass": Vector3(0.95, 0.88, 0.78), "grass_n": 0.25,
+		"sky": Color(0.6, 0.68, 0.8), "hor": Color(0.88, 0.9, 0.93), "fog": Color(0.86, 0.88, 0.92), "sun": Color(0.92, 0.94, 1.0), "rock": Color(0.5, 0.5, 0.52)},
+	"col": {"light": Color(0.96, 0.8, 0.54), "dark": Color(0.86, 0.66, 0.4), "grass": Vector3(1.0, 0.92, 0.8), "grass_n": 0.08,
+		"sky": Color(0.45, 0.62, 0.85), "hor": Color(0.95, 0.86, 0.7), "fog": Color(0.96, 0.86, 0.68), "sun": Color(1.0, 0.92, 0.78), "rock": Color(0.7, 0.55, 0.4)},
+	"bozkir": {"light": Color(0.8, 0.7, 0.46), "dark": Color(0.62, 0.53, 0.33), "grass": Vector3(1.0, 1.0, 0.9), "grass_n": 0.8,
+		"sky": Color(0.45, 0.62, 0.85), "hor": Color(0.88, 0.84, 0.74), "fog": Color(0.9, 0.84, 0.7), "sun": Color(1.0, 0.92, 0.8), "rock": Color(0.62, 0.56, 0.48)},
+}
 
 
-func build(q: int) -> void:
+func build(q: int, biome_ := "sahil") -> void:
 	quality = q
+	biome = biome_ if (biome_ == "sahil" or BIOMES.has(biome_)) else "sahil"
 	_noise.seed = 1075
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 0.006
@@ -30,17 +43,25 @@ func build(q: int) -> void:
 	_ripple.frequency = 0.02
 	_make_heights()
 	_make_terrain()
-	_make_water()
+	if biome == "sahil":
+		_make_water()
 	_make_light()
 	_make_grass()
 	_make_rocks()
-	_make_props()
-	add_child(Gulls.new())
+	if biome == "sahil":
+		_make_props()
+		add_child(Gulls.new())
+	else:
+		_make_field_props()
+	if biome == "kar":
+		_make_snowfall()
 
 
 # ------------------------------------------------------------------ yükseklik
 ## Kıyıya (+ iç kesim) uzaklık: >0 kara, <0 deniz. Sahil kuzeye (-Z) bakar, kıvrımlı.
 func coast_dist(x: float, z: float) -> float:
+	if biome != "sahil":
+		return 1000.0
 	var line := -95.0 + 28.0 * sin(x * 0.011 + 0.6) + 11.0 * sin(x * 0.031 + 2.0) + 4.0 * sin(x * 0.08)
 	return z - line
 
@@ -50,6 +71,11 @@ func _raw_height(x: float, z: float) -> float:
 	# iç kesim: uzun, yumuşak kum tepeleri (rüzgâr yönünde uzamış)
 	var n := _noise.get_noise_2d(x * 0.8, z * 1.3)
 	var ridge := 1.0 - absf(_noise.get_noise_2d(x * 0.5 + 300.0, z * 0.9))
+	if biome != "sahil":
+		# ova: savaş yeri düz, kenarlara doğru yumuşak tepeler
+		var edge := smoothstep(70.0, 200.0, Vector2(x + 95.0, z + 66.0).length())
+		var amp := 1.6 if biome != "col" else 3.0
+		return 1.0 + n * amp + ridge * ridge * (1.4 if biome != "col" else 4.0) + edge * (n * 9.0 + ridge * 7.0)
 	var dunes := n * 6.0 + ridge * ridge * 9.0
 	var inland := smoothstep(6.0, 70.0, d)
 	var h := 0.6 + d * 0.045 + dunes * inland
@@ -126,6 +152,11 @@ func _make_terrain() -> void:
 	m.shader = load("res://shaders/sand.gdshader")
 	m.set_shader_parameter("ripple_normal", noise_tex(256, 0.03, 1, 6.0))
 	m.set_shader_parameter("variation", noise_tex(256, 0.02, 2))
+	if biome != "sahil":
+		var b: Dictionary = BIOMES[biome]
+		m.set_shader_parameter("sand_light", b.light)
+		m.set_shader_parameter("sand_dark", b.dark)
+		m.set_shader_parameter("wet", b.dark)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(mi)
@@ -164,7 +195,7 @@ func _make_light() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Gunes"
 	sun.rotation_degrees = Vector3(-30.0, 135.0, 0.0)
-	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_color = Color(1.0, 0.94, 0.84) if biome == "sahil" else BIOMES[biome].sun
 	sun.light_energy = 1.85
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
@@ -178,8 +209,8 @@ func _make_light() -> void:
 	var e := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.42, 0.62, 0.86)
-	sm.sky_horizon_color = Color(0.86, 0.84, 0.78)
+	sm.sky_top_color = Color(0.42, 0.62, 0.86) if biome == "sahil" else BIOMES[biome].sky
+	sm.sky_horizon_color = Color(0.86, 0.84, 0.78) if biome == "sahil" else BIOMES[biome].hor
 	sm.ground_bottom_color = Color(0.8, 0.68, 0.5)
 	sm.ground_horizon_color = Color(0.86, 0.8, 0.7)
 	sky.sky_material = sm
@@ -192,8 +223,8 @@ func _make_light() -> void:
 	e.tonemap_exposure = 1.05
 	e.tonemap_white = 1.4
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.92, 0.84, 0.72)
-	e.fog_density = 0.0028
+	e.fog_light_color = Color(0.92, 0.84, 0.72) if biome == "sahil" else BIOMES[biome].fog
+	e.fog_density = 0.0028 if biome != "kar" else 0.0038
 	e.fog_aerial_perspective = 0.3
 	e.fog_sun_scatter = 0.15
 	e.glow_enabled = quality >= 1
@@ -241,6 +272,8 @@ static func _grass_mesh() -> ArrayMesh:
 func _make_grass() -> void:
 	var counts := [2500, 6500, 11000]
 	var n: int = counts[quality]
+	if biome != "sahil":
+		n = int(n * float(BIOMES[biome].grass_n))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _grass_mesh()
@@ -256,7 +289,7 @@ func _make_grass() -> void:
 		if d < 6.0:
 			continue
 		# öbekler: kıyı boyunca bir şerit + iç kesimde lekeler
-		var shore_band := exp(-pow((d - 14.0) / 7.0, 2.0)) * 0.9
+		var shore_band := exp(-pow((d - 14.0) / 7.0, 2.0)) * 0.9 if biome == "sahil" else 0.45
 		var p := patch.get_noise_2d(x, z) * 0.5 + 0.5
 		if rng.randf() > max(shore_band, smoothstep(0.5, 0.72, p)):
 			continue
@@ -272,6 +305,8 @@ func _make_grass() -> void:
 	grass_mm.multimesh = mm
 	grass_mat = ShaderMaterial.new()
 	grass_mat.shader = load("res://shaders/grass.gdshader")
+	if biome != "sahil":
+		grass_mat.set_shader_parameter("tint", BIOMES[biome].grass)
 	grass_mm.material_override = grass_mat
 	grass_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(grass_mm)
@@ -312,7 +347,7 @@ static func _rock_mesh(seed_: int) -> ArrayMesh:
 
 func _make_rocks() -> void:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.64, 0.54, 0.43)
+	mat.albedo_color = Color(0.64, 0.54, 0.43) if biome == "sahil" else BIOMES[biome].rock
 	mat.roughness = 0.9
 	var rng := RandomNumberGenerator.new(); rng.seed = 12
 	var meshes := [_rock_mesh(1), _rock_mesh(2), _rock_mesh(3)]
@@ -442,6 +477,121 @@ func _make_props() -> void:
 			continue
 		_dead_tree(Vector3(x, height_at(x, z), z), rng, wood_d)
 		covers.append([Vector3(x, height_at(x, z), z), 0.6])
+
+
+## Ova savaş alanı: ağaçlar (yeşilde yapraklı, diğerlerinde kuru), kenarlarda
+func _make_field_props() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 41
+	var wood_d := _mat(Color(0.34, 0.24, 0.16))
+	var leaf := _mat(Color(0.26, 0.4, 0.17) if biome == "yesil" else Color(0.9, 0.92, 0.96))
+	for i in 26:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(80.0, 200.0)
+		var x := -95.0 + cos(a) * r
+		var z := -66.0 + sin(a) * r
+		var p := Vector3(x, height_at(x, z), z)
+		if biome == "yesil" or (biome == "kar" and i % 2 == 0):
+			var t := Node3D.new(); add_child(t)
+			t.position = p
+			var tr := MeshInstance3D.new()
+			var cm := CylinderMesh.new(); cm.top_radius = 0.18; cm.bottom_radius = 0.3; cm.height = 3.0; cm.radial_segments = 6
+			tr.mesh = cm; tr.material_override = wood_d; tr.position.y = 1.5
+			t.add_child(tr)
+			var cr := MeshInstance3D.new()
+			if biome == "kar":
+				var cn := CylinderMesh.new(); cn.top_radius = 0.0; cn.bottom_radius = 1.8; cn.height = 5.0; cn.radial_segments = 8
+				cr.mesh = cn; cr.position.y = 4.5
+				cr.material_override = _mat(Color(0.2, 0.3, 0.22))
+			else:
+				var sp := SphereMesh.new(); sp.radius = 2.2; sp.height = 3.6; sp.radial_segments = 8; sp.rings = 5
+				cr.mesh = sp; cr.position.y = 4.0
+				cr.material_override = leaf
+			t.add_child(cr)
+			covers.append([p, 0.6])
+		elif biome != "col" or i % 3 == 0:
+			_dead_tree(p, rng, wood_d)
+			covers.append([p, 0.6])
+
+
+func _make_snowfall() -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 900 if quality >= 1 else 400
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(90, 1, 90)
+	p.direction = Vector3(0.2, -1, 0.1)
+	p.spread = 15.0
+	p.gravity = Vector3(0, -0.6, 0)
+	p.initial_velocity_min = 1.2
+	p.initial_velocity_max = 2.2
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.0
+	var q := QuadMesh.new(); q.size = Vector2(0.09, 0.09)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = Cannon._soft_tex()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_color = Color(1, 1, 1, 0.85)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	q.material = m
+	p.mesh = q
+	p.position = Vector3(-95, 28, -66)
+	add_child(p)
+	snow = p
+
+
+var snow: CPUParticles3D
+
+## Kar yağışı kamerayla gelsin
+func follow_snow(p: Vector3) -> void:
+	if snow:
+		snow.global_position = Vector3(p.x, p.y + 24.0, p.z)
+
+
+## Siper hattı: toprak yığını, kum torbaları ve önde kazıklar
+func add_trench(center: Vector3, facing: Vector3, width: float) -> void:
+	var side := Vector3(-facing.z, 0, facing.x)
+	var dirt := _mat(Color(0.36, 0.28, 0.2) if biome != "kar" else Color(0.75, 0.75, 0.78), 0.95)
+	var bag := _mat(Color(0.66, 0.58, 0.42), 0.95)
+	var stake := _mat(Color(0.34, 0.24, 0.16))
+	var rock := _rock_mesh(7)
+	var n := int(width / 2.6) + 1
+	for i in n:
+		var t := (float(i) / maxf(n - 1, 1) - 0.5) * width
+		var p := center + side * t
+		p.y = height_at(p.x, p.z)
+		var mi := MeshInstance3D.new()
+		mi.mesh = rock
+		mi.material_override = dirt
+		mi.scale = Vector3(1.9, 0.55, 1.0)
+		mi.rotation.y = atan2(side.x, side.z) + PI * 0.5 + randf_range(-0.1, 0.1)
+		mi.position = p + Vector3(0, -0.05, 0)
+		add_child(mi)
+		# kum torbaları
+		if i % 2 == 0:
+			var b := MeshInstance3D.new()
+			var bm := BoxMesh.new(); bm.size = Vector3(1.6, 0.32, 0.55)
+			b.mesh = bm
+			b.material_override = bag
+			b.position = p + Vector3(0, 0.55, 0) - facing * 0.15
+			b.rotation.y = atan2(side.x, side.z) + PI * 0.5
+			add_child(b)
+		# önde çapraz kazıklar
+		if i % 3 == 1:
+			for k in [-1.0, 1.0]:
+				var s := MeshInstance3D.new()
+				var sm := CylinderMesh.new(); sm.top_radius = 0.02; sm.bottom_radius = 0.07; sm.height = 1.9; sm.radial_segments = 5
+				s.mesh = sm
+				s.material_override = stake
+				var sp: Vector3 = p + facing * 2.6 + side * float(k) * 0.35
+				sp.y = height_at(sp.x, sp.z) + 0.6
+				s.position = sp
+				s.rotation = Vector3(0, 0, 0)
+				s.rotate_object_local(Vector3.RIGHT, -0.8)
+				s.rotate(Vector3.UP, atan2(side.x, side.z) + k * 0.5)
+				add_child(s)
+		covers.append([p, 0.7])
 
 
 func _tent(p: Vector3, rot: float, mat: Material) -> void:
