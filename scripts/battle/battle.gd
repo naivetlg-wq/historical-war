@@ -161,7 +161,7 @@ func _army(team: int) -> Dictionary:
 ## tür adı -> [savaştaki tür, kıyafet, güç]
 func _type_info(team: int, t: String) -> Array:
 	if team == 0:
-		var u: Array = GameData.UNITS.get(t, GameData.UNITS["yaya"])
+		var u: Array = GameData.UNITS.get(t.trim_prefix("m_"), GameData.UNITS["yaya"])
 		var vet: int = int(pb.get("vet", {}).get(t, 0)) if not pb.is_empty() else 0
 		return [u[0], u[1], float(u[2]) * (1.0 + 0.07 * vet), str(u[6])]
 	var e: Array = GameData.ENEMY_UNITS.get(t, GameData.ENEMY_UNITS["e_inf"])
@@ -749,7 +749,7 @@ func _update_arrows(delta: float) -> void:
 
 # ------------------------------------------------------------------ kahraman
 func hero_swing(r: Rider) -> void:
-	Sfx.play("sword_swing", -15.0, _rng.randf_range(0.9, 1.05))
+	Sfx.play("sword_swing", -20.0, _rng.randf_range(0.9, 1.05))
 	_slash(r)
 	get_tree().create_timer(0.22, false).timeout.connect(func():
 		if not is_instance_valid(r) or r.dead:
@@ -773,15 +773,16 @@ func hero_swing(r: Rider) -> void:
 			if not u.alive:
 				kills += 1
 		if hits > 0:
-			Sfx.play("sword_hit", -13.0, _rng.randf_range(0.92, 1.08))
-			Sfx.play("hit_flesh", -9.0, _rng.randf_range(0.9, 1.1))
+			Sfx.play("sword_hit", -18.0, _rng.randf_range(0.92, 1.08))
+			Sfx.play("hit_flesh", -13.0, _rng.randf_range(0.9, 1.1))
 			rig.shake = 0.55 if kills > 0 else 0.35
 			_pop(_hit_label, "İSABET!" if kills == 0 else "DÜŞMAN DÜŞTÜ!", Color(1.0, 0.85, 0.4) if kills == 0 else Color(1.0, 0.45, 0.3))
 			if kills > 0:
 				hero_kills += kills
 				_kill_label.text = "Kılıcınla düşen: %d" % hero_kills
 				_pop(_kill_label, "", Color.WHITE)
-				voice(0, "v_turk_old_kill", hero.global_position, 5.0)
+				if _rng.randf() < 0.3:
+					voice(0, "v_turk_old_kill", hero.global_position, 25.0)
 		else:
 			_pop(_hit_label, "ISKA", Color(0.85, 0.85, 0.85, 0.9)))
 

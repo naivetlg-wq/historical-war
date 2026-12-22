@@ -34,47 +34,121 @@ func setup(b: Node, t: int, pw: float, outfit: String, seed_: int, type := "topc
 	var wood := StandardMaterial3D.new(); wood.albedo_color = WOOD; wood.roughness = 0.9
 	var bronze := StandardMaterial3D.new(); bronze.albedo_color = BRONZE; bronze.metallic = 0.7; bronze.roughness = 0.35
 	var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.15, 0.15, 0.15); iron.metallic = 0.6; iron.roughness = 0.5
-	# kundak
+	var big: bool = type in ["balyemez", "sahra_topu"]
+	var L: float = (2.3 if big else 1.8) if not mortar else 0.9
+	# kundak: iki yan tahta ve uzun kuyruk
+	for sx in [-0.2, 0.2]:
+		var ch := MeshInstance3D.new()
+		var cbm := BoxMesh.new(); cbm.size = Vector3(0.09, 0.42, 1.3)
+		ch.mesh = cbm
+		ch.material_override = wood
+		ch.position = Vector3(sx, 0.62, 0.1)
+		ch.rotation.x = -0.12
+		_carriage.add_child(ch)
 	var trail := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(0.45, 0.22, 2.2)
+	var bm := BoxMesh.new(); bm.size = Vector3(0.26, 0.16, 1.9)
 	trail.mesh = bm
 	trail.material_override = wood
-	trail.position = Vector3(0, 0.35, 0.55)
-	trail.rotation.x = -0.18
+	trail.position = Vector3(0, 0.3, 1.25)
+	trail.rotation.x = -0.28
 	_carriage.add_child(trail)
-	# tekerlekler
-	for sx in [-0.42, 0.42]:
-		var w := MeshInstance3D.new()
-		var cm := CylinderMesh.new(); cm.top_radius = 0.48; cm.bottom_radius = 0.48; cm.height = 0.1; cm.radial_segments = 14
-		w.mesh = cm
-		w.material_override = wood
-		w.rotation.z = PI * 0.5
-		w.position = Vector3(sx, 0.48, -0.1)
-		_carriage.add_child(w)
+	var axle := MeshInstance3D.new()
+	var am := CylinderMesh.new(); am.top_radius = 0.05; am.bottom_radius = 0.05; am.height = 1.05
+	axle.mesh = am
+	axle.material_override = iron
+	axle.rotation.z = PI * 0.5
+	axle.position = Vector3(0, 0.5, -0.1)
+	_carriage.add_child(axle)
+	# tekerlekler: demir çember, göbek ve parmaklar
+	for sx in [-0.46, 0.46]:
+		var wheel := Node3D.new()
+		wheel.position = Vector3(sx, 0.5, -0.1)
+		_carriage.add_child(wheel)
+		var rim := MeshInstance3D.new()
+		var tm := TorusMesh.new(); tm.inner_radius = 0.43; tm.outer_radius = 0.5; tm.rings = 20; tm.ring_segments = 6
+		rim.mesh = tm
+		rim.material_override = wood
+		rim.rotation.z = PI * 0.5
+		wheel.add_child(rim)
+		var tire := MeshInstance3D.new()
+		var tm2 := TorusMesh.new(); tm2.inner_radius = 0.49; tm2.outer_radius = 0.52; tm2.rings = 20; tm2.ring_segments = 4
+		tire.mesh = tm2
+		tire.material_override = iron
+		tire.rotation.z = PI * 0.5
+		wheel.add_child(tire)
 		var hub := MeshInstance3D.new()
-		var hm := CylinderMesh.new(); hm.top_radius = 0.09; hm.bottom_radius = 0.09; hm.height = 0.16
+		var hm := CylinderMesh.new(); hm.top_radius = 0.09; hm.bottom_radius = 0.11; hm.height = 0.2
 		hub.mesh = hm
 		hub.material_override = iron
 		hub.rotation.z = PI * 0.5
-		hub.position = Vector3(sx * 1.08, 0.48, -0.1)
-		_carriage.add_child(hub)
-	# namlu
+		wheel.add_child(hub)
+		for k in 10:
+			var sp := MeshInstance3D.new()
+			var sm2 := BoxMesh.new(); sm2.size = Vector3(0.035, 0.44, 0.05)
+			sp.mesh = sm2
+			sp.material_override = wood
+			var ang := TAU * k / 10.0
+			sp.position = Vector3(0, cos(ang) * 0.24, sin(ang) * 0.24)
+			sp.rotation.x = -ang
+			wheel.add_child(sp)
+	# namlu: konik gövde, takviye halkaları, ağız kabarıklığı ve kuyruk topuzu
 	_barrel = Node3D.new()
-	_barrel.position = Vector3(0, 0.78, -0.1)
+	_barrel.position = Vector3(0, 0.86, -0.05)
 	_carriage.add_child(_barrel)
+	var bmat: Material = bronze if type != "sahra_topu" else iron
+	var body := Node3D.new()
+	body.rotation.x = -PI * 0.5
+	_barrel.add_child(body)
 	var bar := MeshInstance3D.new()
 	var bc := CylinderMesh.new()
-	var big: bool = type in ["balyemez", "sahra_topu"]
-	bc.top_radius = 0.11 if not mortar else 0.22
-	bc.bottom_radius = 0.2 if not mortar else 0.26
-	bc.height = (2.1 if big else 1.6) if not mortar else 0.8
-	bc.radial_segments = 14
+	bc.top_radius = 0.12 if not mortar else 0.24
+	bc.bottom_radius = 0.2 if not mortar else 0.27
+	bc.height = L
+	bc.radial_segments = 16
 	bar.mesh = bc
-	bar.material_override = bronze if type != "sahra_topu" else iron
-	bar.rotation.x = -PI * 0.5
-	bar.position = Vector3(0, 0, -bc.height * 0.35)
-	_barrel.add_child(bar)
-	_barrel.rotation.x = 0.12 if not mortar else 0.8
+	bar.material_override = bmat
+	bar.position = Vector3(0, L * 0.35, 0)
+	body.add_child(bar)
+	for k in 3:
+		var ring := MeshInstance3D.new()
+		var rc := CylinderMesh.new()
+		var rt := float(k) / 3.0
+		rc.top_radius = lerpf(0.215, 0.14, rt) + 0.025
+		rc.bottom_radius = rc.top_radius
+		rc.height = 0.07
+		rc.radial_segments = 16
+		ring.mesh = rc
+		ring.material_override = bmat
+		ring.position = Vector3(0, L * 0.35 - L * 0.42 + rt * L * 0.75, 0)
+		body.add_child(ring)
+	var muzzle := MeshInstance3D.new()
+	var mc := CylinderMesh.new()
+	mc.top_radius = bc.top_radius + 0.05; mc.bottom_radius = bc.top_radius + 0.02; mc.height = 0.16; mc.radial_segments = 16
+	muzzle.mesh = mc
+	muzzle.material_override = bmat
+	muzzle.position = Vector3(0, L * 0.35 + L * 0.5 - 0.08, 0)
+	body.add_child(muzzle)
+	var knob := MeshInstance3D.new()
+	var kn := SphereMesh.new(); kn.radius = 0.1; kn.height = 0.2
+	knob.mesh = kn
+	knob.material_override = bmat
+	knob.position = Vector3(0, L * 0.35 - L * 0.5 - 0.06, 0)
+	body.add_child(knob)
+	_barrel.rotation.x = 0.1 if not mortar else 0.8
+	# yanda cephane sandığı ve gülle yığını
+	var box := MeshInstance3D.new()
+	var bxm := BoxMesh.new(); bxm.size = Vector3(0.6, 0.35, 0.45)
+	box.mesh = bxm
+	box.material_override = wood
+	box.position = Vector3(1.35, 0.18, 0.9)
+	add_child(box)
+	var ballm := SphereMesh.new(); ballm.radius = 0.1; ballm.height = 0.2; ballm.radial_segments = 8; ballm.rings = 4
+	for k in 4:
+		var bl := MeshInstance3D.new()
+		bl.mesh = ballm
+		bl.material_override = iron
+		bl.position = Vector3(1.2 + (k % 2) * 0.2 + (0.1 if k == 3 else 0.0), 0.1 + (0.16 if k == 3 else 0.0), 1.45 + (k / 2) * 0.2 * (0 if k == 3 else 1))
+		add_child(bl)
 	# topçular
 	for i in 2:
 		var h := Humanoid.new()

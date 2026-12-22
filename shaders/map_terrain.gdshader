@@ -9,7 +9,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D coast_tex : filter_linear, repeat_disable;       // kıyı çizgisi (kademesiz kesim)
 uniform vec2 map_size = vec2(560.0, 280.0);
 uniform float snow = 0.0;          // 0 yaz ... 1 kış
-uniform float tint_amount = 0.17;
+uniform float tint_amount = 0.32;
 uniform vec2 region_px = vec2(1920.0, 960.0);
 
 varying vec3 wpos;

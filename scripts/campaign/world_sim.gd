@@ -22,9 +22,125 @@ func _init(campaign) -> void:
 		if not h.has(k[0]): h[k[0]] = k[1]
 	for f in s.extra_factions:
 		c.map.add_faction(f)
+	# Osmanlı Beyliği yapay zekâ devleti (yeni seferde): Söğüt'te Osman Gazi
+	if s.get("osmanli_ai", false):
+		if not c.map.faction_index.has("osmanli"):
+			var of := {"id": "osmanli", "name": "Osmanlı Beyliği", "ruler": ruler_of_osmanli(), "color": "#b3262a", "lang": "tr",
+				"greet": "", "greet_tr": "", "voice": "", "outfit": "turk_medieval+red", "rel": 3}
+			c.map.add_faction(of)
+			s.extra_factions.append(of)
+			if not s.rel.has("osmanli"):
+				s.rel["osmanli"] = 60
+		var si: int = c.city_index("Söğüt")
+		if si >= 0:
+			c._capital_of["osmanli"] = si
+	if not s.has("liege"): s.liege = ""
+	if not s.has("fiefs"): s.fiefs = []
 	if s.lords.is_empty():
 		_make_lords()
 		s.wars = [["ilhanli", "memluk"], ["venedik", "ceneviz"], ["bizans", "mentese"], ["karaman", "ilhanli"], ["macar", "sirp"]]
+
+
+func ruler_of_osmanli() -> String:
+	var y := GameState.year_of(int(s.day))
+	var nm := "Osman Gazi"
+	for r in GameData.OTTOMAN_RULERS:
+		if y >= int(r[0]):
+			nm = str(r[1])
+	return nm
+
+
+## Tarih kendi akışında: Osmanlı fetihleri, devletlerin çöküşü
+func _history_flow(year: int) -> void:
+	if s.get("osmanli_ai", false) and _faction_alive("osmanli"):
+		var f: Dictionary = c.map.faction("osmanli")
+		var rn := ruler_of_osmanli()
+		if str(f.ruler) != rn:
+			f.ruler = rn
+			c.news("Osmanlı tahtına %s çıktı." % rn, "")
+			for l in s.lords:
+				if str(l.fid) == "osmanli" and str(l.rank) == "hukumdar":
+					l.name = rn
+					c.refresh_lord(l)
+		for cq in GameData.OTTOMAN_CONQUESTS:
+			var key := "osm_%s" % cq[1]
+			if year >= int(cq[0]) and not (key in s.events_done):
+				s.events_done.append(key)
+				var ci: int = c.city_index(str(cq[1]))
+				if ci >= 0 and c.map.cities[ci].owner != "kayi" and c.map.cities[ci].owner != "osmanli":
+					var old: String = c.map.cities[ci].owner
+					c.map.cities[ci].owner = "osmanli"
+					s.owners[cq[1]] = "osmanli"
+					add_unrest(old, 10.0)
+					c.map.refresh_owners()
+					c.news("Osmanlı %s şehrini aldı! (%d)" % [str(cq[1]), year], "")
+					# büyüyen Osmanlı'nın ordusu da büyür
+					for l in s.lords:
+						if str(l.fid) == "osmanli":
+							l.max = mini(260, int(l.max) + 8)
+	for col in GameData.COLLAPSES:
+		var key2 := "col_%s" % col[1]
+		if year >= int(col[0]) and not (key2 in s.events_done):
+			s.events_done.append(key2)
+			_collapse(str(col[1]))
+
+
+## Devlet çöker: şehirleri komşu devletlere ve isyancılara dağılır
+func _collapse(fid: String) -> void:
+	if not _faction_alive(fid):
+		return
+	var nm: String = str(c.map.faction(fid).name)
+	var heirs: Array = []
+	for r in s.rebellions:
+		if str(r.parent) == fid and _faction_alive(str(r.fid)):
+			heirs.append(str(r.fid))
+	for i in c.map.cities.size():
+		var city: Dictionary = c.map.cities[i]
+		if city.owner != fid:
+			continue
+		var best := ""
+		var bd := 1e9
+		for j in c.map.cities.size():
+			var o: String = c.map.cities[j].owner
+			if o == fid or o == "kayi" or o == "":
+				continue
+			var d: float = city.pos.distance_to(c.map.cities[j].pos)
+			if d < bd:
+				bd = d
+				best = o
+		if not heirs.is_empty() and rng.randf() < 0.5:
+			best = heirs[rng.randi() % heirs.size()]
+		if best != "":
+			city.owner = best
+			s.owners[city.name] = best
+	for l in s.lords:
+		if str(l.fid) == fid:
+			l.size = 0
+			l.dead = 999999
+			c.refresh_lord(l)
+	c.map.refresh_owners()
+	c.news("%s yıkıldı! Toprakları komşular arasında paylaşıldı." % nm, "")
+
+
+## Bağlı olduğun hükümdar seni sefere çağırır (ulak gelir)
+func _liege_summons() -> void:
+	var lg: String = s.liege
+	if lg == "" or not _faction_alive(lg):
+		return
+	var ws := wars_of(lg)
+	if ws.is_empty() or rng.randf() > 0.25:
+		return
+	var e: String = ws[rng.randi() % ws.size()]
+	var best := -1
+	var bd := 1e9
+	for i in c.map.cities.size():
+		if c.map.cities[i].owner == e:
+			var d: float = c.map.cities[i].pos.distance_to(c.party.position)
+			if d < bd:
+				bd = d
+				best = i
+	if best >= 0:
+		c.summon(lg, best)
 
 
 # ------------------------------------------------------------------ komutanlar
@@ -124,8 +240,11 @@ func wars_of(fid: String) -> Array:
 func garrison_default(ci: int) -> int:
 	var city: Dictionary = c.map.cities[ci]
 	var sz := int(city.size)
-	var n: int = {"koy": 15 + 6 * sz, "oba": 18 + 6 * sz, "hisar": 40 + 14 * sz, "sehir": 50 + 28 * sz}.get(str(city.kind), 20)
+	# tarihî büyüklük: köy küçük, hisar orta, büyük şehirler kalabalık; başkentler daha da güçlü
+	var n: int = {"koy": 15 + 6 * sz, "oba": 18 + 6 * sz, "hisar": 40 + 20 * sz, "sehir": 60 + 45 * sz}.get(str(city.kind), 20)
 	if c._capital_of.get(city.owner, -1) == ci:
+		n = int(n * 1.6)
+	if str(city.name) in ["Konstantinopolis", "Kahire", "Tebriz", "Venedik", "Budin"]:
 		n = int(n * 1.6)
 	return n
 
@@ -245,6 +364,9 @@ func daily() -> void:
 			add_unrest(fid, 0.25)
 		else:
 			add_unrest(fid, -0.35)
+	_history_flow(year)
+	if day % 4 == 0:
+		_liege_summons()
 	# tarihî olaylar
 	for ev in GameData.HISTORY:
 		var key: String = "%s_%d" % [ev.fid, int(ev.year)]
@@ -354,6 +476,8 @@ func _merc_offer() -> void:
 # ------------------------------------------------------------------ komutanların hedefleri ve kuşatmalar
 ## Komutan nereye gitsin: savaştaysa düşmanın en yakın şehrine, değilse kendi topraklarında devriye
 func pick_lord_goal(l: Dictionary, from: Vector3) -> Dictionary:
+	if l.get("follow", false):
+		return {"pos": c.party.position + Vector3(rng.randf_range(-2, 2), 0, rng.randf_range(-2, 2)), "siege": -1}
 	var fid: String = l.fid
 	var enemies := wars_of(fid)
 	if c.at_war(fid) and not ("kayi" in enemies):

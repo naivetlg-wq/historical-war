@@ -170,6 +170,7 @@ static func enemy_mix(lang: String, n: int, year := 1299) -> Dictionary:
 # ================================================================= KİŞİLER VE KONUŞMALAR
 ## Devletin büyüklüğü: hükümdar ordusu ve komutan onurları
 const REALM := {
+	"osmanli": [90, [80, 65]],
 	"bizans": [150, [90, 75, 60]], "ilhanli": [150, [90, 75, 60]], "memluk": [150, [90, 75, 60]],
 	"altinorda": [150, [90, 75, 60]], "macar": [150, [90, 75, 60]], "sirp": [150, [85, 70, 55]],
 	"bulgar": [100, [80, 60]], "karaman": [100, [80, 60]], "germiyan": [100, [80, 60]],
@@ -290,3 +291,20 @@ static func enemy_outfit(lang: String, type: String, fallback: String, year := 1
 	if k == "cannon":
 		k = "musket" if year >= 1450 else "inf"
 	return str(t.get(k, t.get("inf", fallback)))
+
+
+
+## Osmanlı tarihî akışı: oyuncu el sürmese de bu şehirler zamanı gelince Osmanlı'ya geçer (oyuncunun değilse)
+const OTTOMAN_CONQUESTS := [
+	[1299, "Bilecik"], [1299, "İnegöl"], [1299, "Yenişehir"], [1300, "Karacahisar"], [1326, "Bursa"],
+	[1331, "İznik"], [1337, "İzmit"], [1345, "Balıkesir"], [1354, "Gelibolu"], [1361, "Edirne"], [1363, "Filibe"],
+	[1375, "Kütahya"], [1385, "Sofya"], [1387, "Selanik"], [1390, "Konya"], [1392, "Üsküp"], [1393, "Tırnova"],
+	[1396, "Vidin"], [1453, "Konstantinopolis"], [1461, "Trabzon"], [1517, "Kahire"], [1521, "Belgrad"], [1526, "Budin"],
+]
+## Osmanlı hükümdarları (yıl -> ad)
+const OTTOMAN_RULERS := [[1299, "Osman Gazi"], [1324, "Orhan Gazi"], [1362, "I. Murad"], [1389, "Yıldırım Bayezid"],
+	[1413, "Çelebi Mehmed"], [1421, "II. Murad"], [1451, "Fatih Sultan Mehmed"], [1481, "II. Bayezid"], [1512, "Yavuz Sultan Selim"],
+	[1520, "Kanuni Sultan Süleyman"], [1566, "II. Selim"], [1603, "I. Ahmed"], [1623, "IV. Murad"], [1648, "IV. Mehmed"],
+	[1703, "III. Ahmed"], [1789, "III. Selim"], [1808, "II. Mahmud"], [1839, "Abdülmecid"]]
+## Çöküşler: o yıl gelince devlet dağılır, toprakları isyancılara/komşulara geçer
+const COLLAPSES := [[1335, "ilhanli"], [1381, "karesi"], [1390, "germiyan"], [1390, "candar"], [1402, "aydin"], [1461, "trabzon"], [1453, "bizans"], [1517, "memluk"]]

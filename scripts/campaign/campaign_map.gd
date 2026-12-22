@@ -423,7 +423,20 @@ func update_country_labels() -> void:
 		l.pixel_size = clampf(0.04 + 0.006 * n, 0.045, 0.085)
 		var col := faction_color(fid).lightened(0.45)
 		l.modulate = Color(col.r, col.g, col.b, l.modulate.a)
-		var p: Vector3 = sums[fid][0] / float(sums[fid][1])
+		# ad, devletin şehirlerinin en yoğun olduğu yerde yazar (dağınık sömürgelerde denize düşmesin)
+		var best_p: Vector3 = sums[fid][0] / float(sums[fid][1])
+		var best_s := -1.0
+		for cc in cities:
+			if cc.owner != fid:
+				continue
+			var sc := 0.0
+			for c2 in cities:
+				if c2.owner == fid:
+					sc += 1.0 / (1.0 + cc.pos.distance_to(c2.pos) / 12.0)
+			if sc > best_s:
+				best_s = sc
+				best_p = cc.pos
+		var p: Vector3 = best_p
 		l.position = Vector3(p.x, height_at(p.x, p.z) + 6.0, p.z)
 	set_zoom(_zoom_dist, true)
 

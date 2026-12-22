@@ -552,7 +552,7 @@ func _face_to(p: Vector3, delta: float) -> void:
 func _melee() -> void:
 	_atk_cd = _rng.randf_range(1.1, 1.7)
 	body.play_attack()
-	battle.sfx_at("sword_swing", global_position, -16.0, _rng.randf_range(0.9, 1.1))
+	battle.sfx_at("sword_swing", global_position, -21.0, _rng.randf_range(0.9, 1.1))
 	var t := target
 	var dmg := _rng.randf_range(18.0, 28.0) * (1.25 if braced and t and t.is_cavalry() else 1.0) * power
 	if _melee_mode:
@@ -563,7 +563,7 @@ func _melee() -> void:
 		if is_instance_valid(t) and is_instance_valid(self) and alive and global_position.distance_to(t.global_position) < 3.0:
 			if _rng.randf() < (0.70 if team == 0 else 0.66):
 				t.take_hit(dmg, global_position)
-				battle.sfx_at("sword_hit", t.global_position, -14.0, _rng.randf_range(0.9, 1.1))
+				battle.sfx_at("sword_hit", t.global_position, -19.0, _rng.randf_range(0.9, 1.1))
 			else:
 				battle.sfx_at("shield_hit", t.global_position, -15.0, _rng.randf_range(0.9, 1.1)))
 
