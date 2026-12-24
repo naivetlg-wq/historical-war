@@ -132,7 +132,7 @@ func _make_terrain() -> void:
 	mat.set_shader_parameter("coast_tex", load("res://assets/map/coast.png"))
 	mat.set_shader_parameter("noise_tex", World.noise_tex(256, 0.02, 5))
 	mat.set_shader_parameter("map_size", size)
-	palette_img = Image.create(256, 1, false, Image.FORMAT_RGBA8)
+	palette_img = Image.create(512, 1, false, Image.FORMAT_RGBA8)
 	palette_tex = ImageTexture.create_from_image(palette_img)
 	mat.set_shader_parameter("palette_tex", palette_tex)
 	terrain_mat = mat

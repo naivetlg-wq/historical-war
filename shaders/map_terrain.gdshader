@@ -21,7 +21,7 @@ void vertex() {
 }
 
 vec4 pal(float r) {
-	return texture(palette_tex, vec2((r * 255.0 + 0.5) / 256.0, 0.5));
+	return texture(palette_tex, vec2((r + 0.5) / 512.0, 0.5));
 }
 
 void fragment() {
@@ -48,9 +48,13 @@ void fragment() {
 	s = max(s, snow * snow * smoothstep(0.72, 0.95, north) * 0.6 * step(0.5, wpos.y));
 	col = mix(col, vec3(0.93, 0.95, 0.98), clamp(s, 0.0, 1.0));
 	// devlet rengi ve sınır (sınır çizgisi önceden hesaplanmış uzaklıktan: yumuşak ve ince)
-	vec2 ids = texture(region_tex, uv).rg;
-	vec4 f = pal(ids.r);
-	vec4 f2 = pal(ids.g);
+	// R: en yakın bölge (alt bayt), G: ikinci bölge (alt bayt), B: üst bitler (1: birinci, 2: ikinci)
+	vec3 rt = texture(region_tex, uv).rgb * 255.0;
+	float hb = floor(rt.b + 0.5);
+	float id1 = floor(rt.r + 0.5) + 256.0 * mod(hb, 2.0);
+	float id2 = floor(rt.g + 0.5) + 256.0 * floor(hb / 2.0);
+	vec4 f = pal(id1);
+	vec4 f2 = pal(id2);
 	float ed = texture(edge_tex, uv).r;
 	float differ = step(0.02, distance(f, f2));
 	float owned = max(f.a, f2.a);

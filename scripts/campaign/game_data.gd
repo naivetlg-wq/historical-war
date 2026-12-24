@@ -94,7 +94,13 @@ const CAPITALS := {
 	"karaman": "Larende", "candar": "Kastamonu", "inanc": "Ladik", "sahibata": "Karahisar", "selcuk": "Konya",
 	"bizans": "Konstantinopolis", "trabzon": "Trabzon", "epir": "Arta", "ilhanli": "Tebriz", "memluk": "Kahire",
 	"kilikya": "Sis", "gurcu": "Tiflis", "bulgar": "Tırnova", "sirp": "Üsküp", "macar": "Budin",
-	"venedik": "Venedik", "ceneviz": "Galata", "kibris": "Lefkoşa", "hospitalier": "Limasol", "altinorda": "Saray",
+	"venedik": "Venedik", "ceneviz": "Cenova", "kibris": "Lefkoşa", "hospitalier": "Limasol", "altinorda": "Saray",
+	"ingiltere": "Londra", "iskocya": "Edinburgh", "fransa": "Paris", "kutsalroma": "Aachen", "bohemya": "Prag", "danimarka": "Kopenhag",
+	"isvec": "Stockholm", "norvec": "Bergen", "toton": "Marienburg", "polonya": "Krakov", "litvanya": "Vilnius", "novgorod": "Novgorod",
+	"vladimir": "Vladimir", "galicya": "Lviv", "kastilya": "Toledo", "aragon": "Barselona", "portekiz": "Lizbon", "girnata": "Gırnata",
+	"papalik": "Roma", "floransa": "Floransa", "napoli": "Napoli", "sicilya": "Palermo", "atina": "Atina", "ahaya": "Andravida",
+	"bosna": "Bobovac", "merini": "Fas", "zeyyani": "Tilimsan", "hafsi": "Tunus", "mekke": "Mekke", "resuli": "Taiz", "zeydi": "San'a",
+	"bedevi": "Necd obası", "sirvan": "Şamahı", "hurmuz": "Hürmüz",
 }
 
 ## Savaş sesleri: dil -> ön ek (0 saldır, 1 safı tut, 2 okçular, 3 geri çekil, 4 yaralandım)
@@ -176,6 +182,10 @@ const REALM := {
 	"altinorda": [150, [90, 75, 60]], "macar": [150, [90, 75, 60]], "sirp": [150, [85, 70, 55]],
 	"bulgar": [100, [80, 60]], "karaman": [100, [80, 60]], "germiyan": [100, [80, 60]],
 	"venedik": [100, [80, 60]], "trabzon": [90, [75, 55]],
+	"ingiltere": [150, [90, 75, 60]], "fransa": [150, [90, 75, 60]], "kutsalroma": [150, [90, 75, 60]], "kastilya": [130, [85, 65]],
+	"aragon": [110, [80, 60]], "merini": [130, [85, 65]], "hafsi": [110, [80, 60]], "polonya": [100, [80, 60]], "vladimir": [100, [80, 60]],
+	"napoli": [100, [80, 60]], "toton": [100, [85, 60]], "litvanya": [90, [75, 55]], "novgorod": [90, [75, 55]], "iskocya": [80, [70]],
+	"danimarka": [80, [70]], "bohemya": [90, [75]], "zeyyani": [80, [70]], "resuli": [90, [75]], "papalik": [70, [65]],
 }
 const REALM_SMALL := [60, [65]]
 
@@ -193,7 +203,19 @@ const LORD_NAMES := {
 	"it": ["Kaptan Marco Dandolo", "Kaptan Benedetto Zaccaria", "Kaptan Pietro Gradenigo", "Konsolos Lanfranco Doria", "Kaptan Andrea Morosini"],
 	"fr": ["Şövalye Jean de Lusignan", "Şövalye Guy d'Ibelin", "Şövalye Foulques de Villaret", "Şövalye Raymond de Béziers", "Şövalye Hugues de Brienne"],
 }
+const LORD_NAMES_EXTRA := {
+	"en": ["Sir John de Warenne", "Sir Aymer de Valence", "Sir Henry Percy", "Sir Robert Clifford", "Sir Hugh Despenser", "Sir Roger Mortimer"],
+	"de": ["Graf Rudolf", "Herzog Heinrich", "Graf Albrecht", "Ritter Konrad von Thüringen", "Markgraf Otto", "Graf Eberhard"],
+	"es": ["Don Juan Manuel", "Don Alfonso de la Cerda", "Don Roger de Flor", "Don Berenguer de Entença", "Don Pedro Ponce", "Don Rodrigo Álvarez"],
+	"ru": ["Knyaz Mihail", "Voyvoda Dmitri", "Knyaz Yuri", "Boyar Fyodor", "Knyaz Daniil", "Voyvoda Akinf"],
+	"pl": ["Pan Bolesław", "Kasztelan Przemysł", "Wojewoda Mikołaj", "Pan Jan z Tęczyna", "Kasztelan Spycimir", "Pan Wincenty"],
+}
 const FIRST_NAMES := {
+	"en": ["John", "William", "Thomas", "Robert", "Richard", "Henry"],
+	"de": ["Konrad", "Heinrich", "Otto", "Friedrich", "Albrecht", "Ulrich"],
+	"es": ["Juan", "Pedro", "Rodrigo", "Diego", "Alfonso", "Jaume"],
+	"ru": ["Ivan", "Dmitri", "Mihail", "Yuri", "Fyodor", "Andrey"],
+	"pl": ["Jan", "Bolesław", "Kazimierz", "Mikołaj", "Wojciech", "Stanisław"],
 	"tr": ["Ahmed", "Mehmed", "Hasan", "Yusuf", "Ali", "İbrahim", "Mustafa", "Halil", "Davud", "Kasım", "Turgut", "Aydın"],
 	"el": ["Yorgios", "Nikolaos", "Konstantinos", "Mihail", "Yohannes", "Teodoros", "Dimitrios", "Manuel"],
 	"fa": ["Hasan", "Mahmud", "Rüstem", "Behram", "Ferruh", "Celal"],
@@ -208,7 +230,7 @@ const FIRST_NAMES := {
 }
 ## Şehir yöneticisinin unvanı (dile göre)
 const GOVERNOR := {"tr": "Subaşı", "el": "Kefalis", "fa": "Daruga", "ar": "Vali", "hy": "Baron", "ka": "Eristavi",
-	"bg": "Boyar", "sr": "Knez", "hu": "Ispán", "it": "Podestà", "fr": "Bailli"}
+	"bg": "Boyar", "sr": "Knez", "hu": "Ispán", "it": "Podestà", "fr": "Bailli", "en": "Sheriff", "de": "Vogt", "es": "Alcaide", "ru": "Posadnik", "pl": "Kasztelan"}
 
 ## İlişkiye göre ilk söz (kendi dilinde) ve Türkçesi. g: dost, n: tarafsız, h: düşman
 const GREET := {
@@ -243,6 +265,21 @@ const GREET := {
 	"fr": {"g": ["Bienvenue, mon ami ! Comment puis-je t'aider ?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
 		"n": ["Salut, voyageur. Parle, je t'écoute.", "Selam yolcu. Söyle, dinliyorum."],
 		"h": ["Que veux-tu ici ? Parle vite, puis va-t'en !", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"en": {"g": ["Welcome, friend! How may I help you?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Greetings, traveller. Speak, I am listening.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["What do you want here? Say it quickly and be gone!", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"de": {"g": ["Willkommen, mein Freund! Wie kann ich dir helfen?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Sei gegrüßt, Wanderer. Sprich, ich höre.", "Selam gezgin. Söyle, dinliyorum."],
+		"h": ["Was willst du hier? Sprich schnell und verschwinde!", "Burada ne istiyorsun? Çabuk söyle ve defol!"]},
+	"es": {"g": ["¡Bienvenido, amigo! ¿En qué puedo ayudarte?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Salud, viajero. Habla, te escucho.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["¿Qué buscas aquí? ¡Dilo rápido y lárgate!", "Burada ne arıyorsun? Çabuk söyle ve defol!"]},
+	"ru": {"g": ["Добро пожаловать, друг! Чем могу помочь?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Здравствуй, путник. Говори, я слушаю.", "Selam yolcu. Söyle, dinliyorum."],
+		"h": ["Чего тебе здесь надо? Говори быстро и уходи!", "Burada ne istiyorsun? Çabuk söyle ve git!"]},
+	"pl": {"g": ["Witaj, przyjacielu! Jak mogę ci pomóc?", "Hoş geldin dostum! Sana nasıl yardım edebilirim?"],
+		"n": ["Witaj, wędrowcze. Mów, słucham.", "Selam gezgin. Söyle, dinliyorum."],
+		"h": ["Czego tu szukasz? Mów szybko i odejdź!", "Burada ne arıyorsun? Çabuk söyle ve git!"]},
 }
 
 ## Tarihî olaylar: taht kavgaları, bölünmeler, iç savaşlar (yıl, devlet, isyancıların adı, lider, haber)
@@ -339,11 +376,11 @@ const NATIONS := {
 	"bg": ["Bulgar", "Tırnova", "İvan", "", "Bulgar çarlığının bir boyar oğlusun. Komşular sınırlarını zorlarken kılıcını kuşanacaksın.", "de"],
 	"hy": ["Ermeni", "Sis", "Levon", "Baron", "Kilikya dağlarında yetişmiş bir Ermeni savaşçısısın. Küçük krallığın büyük komşuları arasında hayatta kalacaksın.", "it"],
 	"ka": ["Gürcü", "Tiflis", "Giorgi", "", "Kafkas dağlarından bir Gürcü savaşçısısın. Moğol ve Türk akınları arasında yurdunu koruyacaksın.", "de"],
-	"en": ["İngiliz şövalyesi", "Limasol", "Edward", "Sir", "İngiltere'den Doğu'ya gelmiş bir şövalyesin. Hospitalier'lerin yanında başladın; artık kendi sancağını dikeceksin.", "en"],
-	"de": ["Alman şövalyesi", "Budin", "Konrad", "Ritter", "Alman diyarından Macar kralının hizmetine gelmiş bir şövalyesin. Kılıcınla kendine toprak kazanacaksın.", "de"],
-	"es": ["İspanyol (Katalan)", "Gelibolu", "Rodrigo", "Don", "Bizans'a paralı asker olarak gelen Katalan Kumpanyası'ndansın. Gelibolu'yu üs yaptınız; şimdi sıra kendi devletinde.", "it"],
-	"ru": ["Rus", "Azak", "Dmitri", "Knyaz", "Rus knezliklerinden Don boylarına inmiş bir savaşçısın. Altın Orda'nın gölgesinden çıkıp adını duyuracaksın.", "de"],
-	"pl": ["Leh (Polonyalı)", "Varna", "Bolesław", "Pan", "Leh krallığından güneye inmiş bir soylu atlısın. Karadeniz kıyısında kendi beyliğini kuracaksın.", "de"],
+	"en": ["İngiliz şövalyesi", "Londra", "Edward", "Sir", "Kral Edward'ın İngiltere'sinde topraksız bir şövalyesin. İskoç ve Fransız savaşlarının ortasında kendi sancağını dikeceksin.", "en"],
+	"de": ["Alman şövalyesi", "Nürnberg", "Konrad", "Ritter", "Kutsal Roma İmparatorluğu'nun küçük bir şövalyesisin. Prensler birbirini yerken kılıcınla kendine toprak kazanacaksın.", "de"],
+	"es": ["İspanyol (Kastilyalı)", "Toledo", "Rodrigo", "Don", "Kastilya'nın sınır boylarında yetişmiş bir şövalyesin. Reconquista sürerken kendi adını duyuracaksın.", "it"],
+	"ru": ["Rus", "Moskova", "Dmitri", "Knyaz", "Altın Orda'ya haraç veren Rus knezliklerinde doğdun. Moğol boyunduruğundan çıkıp kendi knezliğini kuracaksın.", "de"],
+	"pl": ["Leh (Polonyalı)", "Krakov", "Bolesław", "Pan", "Parçalanmış Leh krallığının bir soylu atlısısın. Prensler taç için çekişirken kendi yerini alacaksın.", "de"],
 }
 
 

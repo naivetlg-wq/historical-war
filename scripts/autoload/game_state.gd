@@ -58,7 +58,7 @@ func new_sefer() -> void:
 		"hero": {"name": "Alptekin", "level": 1, "xp": 0, "points": 0,
 			"guc": 1, "liderlik": 1, "binicilik": 1, "kilic": 1, "ikna": 1, "onur": 10,
 			"gear": {"silah": 0, "zirh": 1, "kalkan": 1, "at": 0}},
-		"pos": [], "owners": {"Söğüt": "osmanli"}, "osmanli_ai": true, "liege": "", "fiefs": [], "fame": 0, "visited": {}, "rel": {}, "allies": [],
+		"pos": [], "map_ver": 2, "owners": {"Söğüt": "osmanli"}, "osmanli_ai": true, "liege": "", "fiefs": [], "fame": 0, "visited": {}, "rel": {}, "allies": [],
 		"tech_seen": [], "prisoners": 0, "parties": [], "quest": {},
 		"lords": [], "wars": [], "unrest": {}, "garrison": {}, "merc": {}, "vet": {}, "extra_factions": [], "events_done": [], "rebellions": [],
 	}

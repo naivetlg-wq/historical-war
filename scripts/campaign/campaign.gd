@@ -124,6 +124,12 @@ func _make_party() -> void:
 	flag.position = Vector3(-0.35, 3.6, 0.75)
 	party.add_child(flag)
 	var p: Array = GameState.sefer.get("pos", [])
+	# eski (küçük) haritadan kalan kayıt: konum yeni haritada geçersiz, milletin şehrinden başla
+	if int(GameState.sefer.get("map_ver", 1)) < 2:
+		GameState.sefer.map_ver = 2
+		var sc := city_index(str(GameData.NATIONS.get(str(GameState.sefer.get("nation", "tr")), GameData.NATIONS.tr)[1]))
+		if sc >= 0:
+			p = [map.cities[sc].pos.x + 1.6, map.cities[sc].pos.z + 1.2]
 	if p.size() == 2:
 		party.position = Vector3(p[0], 0, p[1])
 	else:
@@ -262,6 +268,12 @@ func _lose_random(n: int) -> void:
 func _update_camera(_d: float) -> void:
 	var pitch := deg_to_rad(lerpf(48.0, 62.0, clampf((cam_dist - 22.0) / 80.0, 0.0, 1.0)))
 	var off := Vector3(0, sin(pitch), cos(pitch)) * cam_dist
+	# harita kenarının ötesi görünmesin (kuzeyde beyazlık)
+	var hx: float = map.size.x * 0.5
+	var hz: float = map.size.y * 0.5
+	var mz: float = cam_dist * 0.75 + 8.0
+	cam_focus.x = clampf(cam_focus.x, -hx + cam_dist * 0.6, hx - cam_dist * 0.6)
+	cam_focus.z = clampf(cam_focus.z, -hz + mz, hz - 6.0)
 	cam.position = cam_focus + off
 	cam.look_at(cam_focus, Vector3.UP)
 	# uzaktan bakınca ülke adları, yakından şehir adları

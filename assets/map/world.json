@@ -1,14 +1,14 @@
 {
 "bounds": [
-10.0,
-50.0,
-28.0,
-48.0
+-11.0,
+60.0,
+12.0,
+60.0
 ],
-"k": 14,
+"k": 11,
 "grid": [
-561,
-281
+782,
+529
 ],
 "factions": [
 {
@@ -322,6 +322,414 @@
 "voice": "sel_tr_10",
 "outfit": "sipahi",
 "rel": 0
+},
+{
+"id": "ingiltere",
+"name": "İngiltere Krallığı",
+"ruler": "I. Edward",
+"color": "#c0392b",
+"lang": "en",
+"greet": "Welcome, stranger, to the realm of King Edward.",
+"greet_tr": "Kral Edward'ın diyarına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "fr_knight",
+"rel": 0
+},
+{
+"id": "iskocya",
+"name": "İskoçya Krallığı",
+"ruler": "William Wallace",
+"color": "#0652dd",
+"lang": "en",
+"greet": "Welcome to Scotland, traveller. Speak your business.",
+"greet_tr": "İskoçya'ya hoş geldin yolcu. Ne istiyorsun, söyle.",
+"voice": "",
+"outfit": "fr_knight",
+"rel": 0
+},
+{
+"id": "fransa",
+"name": "Fransa Krallığı",
+"ruler": "IV. Philippe",
+"color": "#1e3799",
+"lang": "fr",
+"greet": "Soyez le bienvenu au royaume de France, étranger.",
+"greet_tr": "Fransa krallığına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "fr_knight",
+"rel": 0
+},
+{
+"id": "kutsalroma",
+"name": "Kutsal Roma İmparatorluğu",
+"ruler": "I. Albrecht",
+"color": "#f6e58d",
+"lang": "de",
+"greet": "Willkommen, Fremder, im Reich des Kaisers.",
+"greet_tr": "İmparatorun diyarına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "landsknecht",
+"rel": 0
+},
+{
+"id": "bohemya",
+"name": "Bohemya Krallığı",
+"ruler": "II. Václav",
+"color": "#e17055",
+"lang": "de",
+"greet": "Willkommen in Böhmen, Wanderer.",
+"greet_tr": "Bohemya'ya hoş geldin, gezgin.",
+"voice": "",
+"outfit": "landsknecht",
+"rel": 0
+},
+{
+"id": "danimarka",
+"name": "Danimarka Krallığı",
+"ruler": "VI. Erik",
+"color": "#d63031",
+"lang": "de",
+"greet": "Velkommen, fremmede, til Danmarks rige.",
+"greet_tr": "Danimarka krallığına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "landsknecht",
+"rel": 0
+},
+{
+"id": "isvec",
+"name": "İsveç Krallığı",
+"ruler": "Birger Magnusson",
+"color": "#0984e3",
+"lang": "de",
+"greet": "Välkommen, främling, till Sveriges rike.",
+"greet_tr": "İsveç krallığına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "landsknecht",
+"rel": 0
+},
+{
+"id": "norvec",
+"name": "Norveç Krallığı",
+"ruler": "V. Haakon",
+"color": "#74b9ff",
+"lang": "de",
+"greet": "Velkommen, fremmede, til Noregs rike.",
+"greet_tr": "Norveç krallığına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "landsknecht",
+"rel": 0
+},
+{
+"id": "toton",
+"name": "Töton Şövalyeleri",
+"ruler": "Üstat Gottfried",
+"color": "#dfe6e9",
+"lang": "de",
+"greet": "Gott mit uns. Was suchst du im Land des Ordens?",
+"greet_tr": "Tanrı bizimle. Tarikatın topraklarında ne arıyorsun?",
+"voice": "",
+"outfit": "fr_knight",
+"rel": -1
+},
+{
+"id": "polonya",
+"name": "Leh Krallığı",
+"ruler": "Władysław Łokietek",
+"color": "#ff7675",
+"lang": "pl",
+"greet": "Witaj, wędrowcze, w Królestwie Polskim.",
+"greet_tr": "Leh krallığına hoş geldin, gezgin.",
+"voice": "",
+"outfit": "landsknecht",
+"rel": 0
+},
+{
+"id": "litvanya",
+"name": "Litvanya Büyük Dükalığı",
+"ruler": "Vytenis",
+"color": "#55efc4",
+"lang": "pl",
+"greet": "Sveikas atvykęs, keleivi, į Lietuvą.",
+"greet_tr": "Litvanya'ya hoş geldin yolcu.",
+"voice": "",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "novgorod",
+"name": "Novgorod Cumhuriyeti",
+"ruler": "Novgorod veçesi",
+"color": "#a29bfe",
+"lang": "ru",
+"greet": "Добро пожаловать в Великий Новгород, странник.",
+"greet_tr": "Büyük Novgorod'a hoş geldin, yolcu.",
+"voice": "",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "vladimir",
+"name": "Vladimir Büyük Knezliği",
+"ruler": "Andrey Aleksandroviç",
+"color": "#6c5ce7",
+"lang": "ru",
+"greet": "Добро пожаловать во Владимирскую землю, странник.",
+"greet_tr": "Vladimir topraklarına hoş geldin, yolcu.",
+"voice": "",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "galicya",
+"name": "Galiçya-Volhinya Krallığı",
+"ruler": "I. Yuri",
+"color": "#fdcb6e",
+"lang": "ru",
+"greet": "Добро пожаловать в Галицкую землю, путник.",
+"greet_tr": "Galiçya topraklarına hoş geldin, yolcu.",
+"voice": "",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "kastilya",
+"name": "Kastilya Krallığı",
+"ruler": "IV. Fernando",
+"color": "#e1b12c",
+"lang": "es",
+"greet": "Bienvenido, forastero, al reino de Castilla.",
+"greet_tr": "Kastilya krallığına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "tercio",
+"rel": 0
+},
+{
+"id": "aragon",
+"name": "Aragon Krallığı",
+"ruler": "II. Jaume",
+"color": "#f39c12",
+"lang": "es",
+"greet": "Benvingut, foraster, a la Corona d'Aragó.",
+"greet_tr": "Aragon tacına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "tercio",
+"rel": 0
+},
+{
+"id": "portekiz",
+"name": "Portekiz Krallığı",
+"ruler": "Dinis",
+"color": "#27ae60",
+"lang": "es",
+"greet": "Bem-vindo, estrangeiro, ao reino de Portugal.",
+"greet_tr": "Portekiz krallığına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "tercio",
+"rel": 0
+},
+{
+"id": "girnata",
+"name": "Gırnata Emirliği",
+"ruler": "II. Muhammed",
+"color": "#16a085",
+"lang": "ar",
+"greet": "أهلاً بك يا غريب في غرناطة.",
+"greet_tr": "Gırnata'ya hoş geldin, yabancı.",
+"voice": "",
+"outfit": "umayyad",
+"rel": 0
+},
+{
+"id": "papalik",
+"name": "Papalık Devleti",
+"ruler": "VIII. Bonifatius",
+"color": "#ffeaa7",
+"lang": "it",
+"greet": "Benvenuto, pellegrino, nelle terre di San Pietro.",
+"greet_tr": "Aziz Petrus'un topraklarına hoş geldin, hacı.",
+"voice": "",
+"outfit": "tercio",
+"rel": -1
+},
+{
+"id": "floransa",
+"name": "Floransa Cumhuriyeti",
+"ruler": "Floransa priorları",
+"color": "#e84393",
+"lang": "it",
+"greet": "Benvenuto a Firenze, straniero.",
+"greet_tr": "Floransa'ya hoş geldin, yabancı.",
+"voice": "",
+"outfit": "tercio",
+"rel": 0
+},
+{
+"id": "napoli",
+"name": "Napoli Krallığı",
+"ruler": "II. Charles",
+"color": "#fab1a0",
+"lang": "it",
+"greet": "Benvenuto, straniero, nel regno di Napoli.",
+"greet_tr": "Napoli krallığına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "tercio",
+"rel": 0
+},
+{
+"id": "sicilya",
+"name": "Sicilya Krallığı",
+"ruler": "II. Federico",
+"color": "#fd79a8",
+"lang": "it",
+"greet": "Benvenuto in Sicilia, straniero.",
+"greet_tr": "Sicilya'ya hoş geldin, yabancı.",
+"voice": "",
+"outfit": "tercio",
+"rel": 0
+},
+{
+"id": "atina",
+"name": "Atina Dükalığı",
+"ruler": "Guy de la Roche",
+"color": "#b2bec3",
+"lang": "fr",
+"greet": "Soyez le bienvenu à Athènes, étranger.",
+"greet_tr": "Atina'ya hoş geldin, yabancı.",
+"voice": "",
+"outfit": "fr_knight",
+"rel": 0
+},
+{
+"id": "ahaya",
+"name": "Ahaya Prensliği",
+"ruler": "Isabelle de Villehardouin",
+"color": "#636e72",
+"lang": "fr",
+"greet": "Soyez le bienvenu en Achaïe, étranger.",
+"greet_tr": "Ahaya'ya hoş geldin, yabancı.",
+"voice": "",
+"outfit": "fr_knight",
+"rel": 0
+},
+{
+"id": "bosna",
+"name": "Bosna Banlığı",
+"ruler": "Mladen Šubić",
+"color": "#00b894",
+"lang": "sr",
+"greet": "Добро дошао у Босну, путниче.",
+"greet_tr": "Bosna'ya hoş geldin yolcu.",
+"voice": "",
+"outfit": "byzantine",
+"rel": 0
+},
+{
+"id": "merini",
+"name": "Merînî Sultanlığı",
+"ruler": "Ebû Yakub Yusuf",
+"color": "#b33939",
+"lang": "ar",
+"greet": "مرحباً بك يا غريب في بلاد بني مرين.",
+"greet_tr": "Merînîlerin diyarına hoş geldin, yabancı.",
+"voice": "",
+"outfit": "umayyad",
+"rel": 0
+},
+{
+"id": "zeyyani",
+"name": "Zeyyânî Sultanlığı",
+"ruler": "I. Ebû Zeyyân",
+"color": "#cd6133",
+"lang": "ar",
+"greet": "مرحباً بك في تلمسان يا غريب.",
+"greet_tr": "Tilimsan'a hoş geldin, yabancı.",
+"voice": "",
+"outfit": "umayyad",
+"rel": 0
+},
+{
+"id": "hafsi",
+"name": "Hafsî Sultanlığı",
+"ruler": "II. Ebû Asîde",
+"color": "#218c74",
+"lang": "ar",
+"greet": "أهلاً وسهلاً بك في تونس يا غريب.",
+"greet_tr": "Tunus'a hoş geldin, yabancı.",
+"voice": "",
+"outfit": "umayyad",
+"rel": 0
+},
+{
+"id": "mekke",
+"name": "Mekke Şerifliği",
+"ruler": "Şerif Ebû Numey",
+"color": "#33d9b2",
+"lang": "ar",
+"greet": "السلام عليكم يا ضيف بيت الله.",
+"greet_tr": "Selam sana, Allah'ın evinin misafiri.",
+"voice": "",
+"outfit": "umayyad",
+"rel": 1
+},
+{
+"id": "resuli",
+"name": "Resûlî Sultanlığı",
+"ruler": "el-Müeyyed Dâvûd",
+"color": "#ffda79",
+"lang": "ar",
+"greet": "أهلاً بك في اليمن السعيد يا غريب.",
+"greet_tr": "Mutlu Yemen'e hoş geldin, yabancı.",
+"voice": "",
+"outfit": "umayyad",
+"rel": 0
+},
+{
+"id": "zeydi",
+"name": "Zeydî İmamlığı",
+"ruler": "İmam el-Mehdî",
+"color": "#706fd3",
+"lang": "ar",
+"greet": "السلام عليك يا غريب. ماذا تريد في صنعاء؟",
+"greet_tr": "Selam yabancı. San'a'da ne istersin?",
+"voice": "",
+"outfit": "umayyad",
+"rel": 0
+},
+{
+"id": "bedevi",
+"name": "Bedevi Aşiretleri",
+"ruler": "Şeyhler",
+"color": "#ccae62",
+"lang": "ar",
+"greet": "أهلاً يا ضيف الصحراء.",
+"greet_tr": "Hoş geldin, çölün misafiri.",
+"voice": "",
+"outfit": "umayyad",
+"rel": 0
+},
+{
+"id": "sirvan",
+"name": "Şirvanşahlar",
+"ruler": "I. Keykubad",
+"color": "#40407a",
+"lang": "fa",
+"greet": "خوش آمدی به شروان، ای مسافر.",
+"greet_tr": "Şirvan'a hoş geldin yolcu.",
+"voice": "",
+"outfit": "sasanian",
+"rel": 0
+},
+{
+"id": "hurmuz",
+"name": "Hürmüz Krallığı",
+"ruler": "Bahâeddin Ayaz",
+"color": "#34ace0",
+"lang": "fa",
+"greet": "به هرمز خوش آمدی، ای بازرگان.",
+"greet_tr": "Hürmüz'e hoş geldin, tüccar.",
+"voice": "",
+"outfit": "sasanian",
+"rel": 0
 }
 ],
 "cities": [
@@ -511,8 +919,8 @@
 },
 {
 "name": "Eğirdir",
-"lon": 30.85,
-"lat": 37.87,
+"lon": 30.828,
+"lat": 37.828,
 "faction": "hamid",
 "kind": "sehir",
 "size": 2
@@ -527,8 +935,8 @@
 },
 {
 "name": "Beyşehir",
-"lon": 31.72,
-"lat": 37.68,
+"lon": 31.734,
+"lat": 37.703,
 "faction": "esref",
 "kind": "sehir",
 "size": 1
@@ -599,8 +1007,8 @@
 },
 {
 "name": "Bağdat",
-"lon": 44.36,
-"lat": 33.31,
+"lon": 44.359,
+"lat": 33.328,
 "faction": "ilhanli",
 "kind": "sehir",
 "size": 3
@@ -871,8 +1279,8 @@
 },
 {
 "name": "Modon",
-"lon": 21.71,
-"lat": 36.8,
+"lon": 21.703,
+"lat": 36.828,
 "faction": "venedik",
 "kind": "hisar",
 "size": 1
@@ -927,8 +1335,8 @@
 },
 {
 "name": "Limasol",
-"lon": 33.04,
-"lat": 34.68,
+"lon": 33.047,
+"lat": 34.703,
 "faction": "hospitalier",
 "kind": "hisar",
 "size": 1
@@ -951,8 +1359,8 @@
 },
 {
 "name": "Azak",
-"lon": 39.42,
-"lat": 47.1,
+"lon": 39.422,
+"lat": 47.141,
 "faction": "altinorda",
 "kind": "koy",
 "size": 1
@@ -1243,6 +1651,1462 @@
 "lat": 38.6,
 "faction": "selcuk",
 "kind": "oba",
+"size": 1
+},
+{
+"name": "Londra",
+"lon": -0.13,
+"lat": 51.51,
+"faction": "ingiltere",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "York",
+"lon": -1.08,
+"lat": 53.96,
+"faction": "ingiltere",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Bristol",
+"lon": -2.59,
+"lat": 51.45,
+"faction": "ingiltere",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Winchester",
+"lon": -1.31,
+"lat": 51.06,
+"faction": "ingiltere",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Dover",
+"lon": 1.31,
+"lat": 51.13,
+"faction": "ingiltere",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Norwich",
+"lon": 1.3,
+"lat": 52.63,
+"faction": "ingiltere",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Chester",
+"lon": -2.89,
+"lat": 53.19,
+"faction": "ingiltere",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Caernarfon",
+"lon": -4.27,
+"lat": 53.14,
+"faction": "ingiltere",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Dublin",
+"lon": -6.26,
+"lat": 53.35,
+"faction": "ingiltere",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Bordeaux",
+"lon": -0.58,
+"lat": 44.84,
+"faction": "ingiltere",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Newcastle",
+"lon": -1.61,
+"lat": 54.97,
+"faction": "ingiltere",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Edinburgh",
+"lon": -3.19,
+"lat": 55.95,
+"faction": "iskocya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Stirling",
+"lon": -3.94,
+"lat": 56.12,
+"faction": "iskocya",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Aberdeen",
+"lon": -2.1,
+"lat": 57.15,
+"faction": "iskocya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Glasgow",
+"lon": -4.25,
+"lat": 55.86,
+"faction": "iskocya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Paris",
+"lon": 2.35,
+"lat": 48.86,
+"faction": "fransa",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Rouen",
+"lon": 1.1,
+"lat": 49.44,
+"faction": "fransa",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Orléans",
+"lon": 1.91,
+"lat": 47.9,
+"faction": "fransa",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Lyon",
+"lon": 4.84,
+"lat": 45.76,
+"faction": "fransa",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Toulouse",
+"lon": 1.44,
+"lat": 43.6,
+"faction": "fransa",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Reims",
+"lon": 4.03,
+"lat": 49.26,
+"faction": "fransa",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Carcassonne",
+"lon": 2.35,
+"lat": 43.21,
+"faction": "fransa",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Nantes",
+"lon": -1.55,
+"lat": 47.22,
+"faction": "fransa",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Brugge",
+"lon": 3.22,
+"lat": 51.21,
+"faction": "fransa",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Tours",
+"lon": 0.69,
+"lat": 47.39,
+"faction": "fransa",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Montpellier",
+"lon": 3.88,
+"lat": 43.61,
+"faction": "fransa",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Aachen",
+"lon": 6.08,
+"lat": 50.78,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Köln",
+"lon": 6.96,
+"lat": 50.94,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Frankfurt",
+"lon": 8.68,
+"lat": 50.11,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Nürnberg",
+"lon": 11.08,
+"lat": 49.45,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Viyana",
+"lon": 16.37,
+"lat": 48.21,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Münih",
+"lon": 11.58,
+"lat": 48.14,
+"faction": "kutsalroma",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Lübeck",
+"lon": 10.69,
+"lat": 53.87,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Hamburg",
+"lon": 9.99,
+"lat": 53.55,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Strazburg",
+"lon": 7.75,
+"lat": 48.58,
+"faction": "kutsalroma",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Milano",
+"lon": 9.19,
+"lat": 45.46,
+"faction": "kutsalroma",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Magdeburg",
+"lon": 11.63,
+"lat": 52.13,
+"faction": "kutsalroma",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Bern",
+"lon": 7.45,
+"lat": 46.95,
+"faction": "kutsalroma",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Marsilya",
+"lon": 5.37,
+"lat": 43.3,
+"faction": "napoli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Prag",
+"lon": 14.42,
+"lat": 50.08,
+"faction": "bohemya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Kutna Hora",
+"lon": 15.27,
+"lat": 49.95,
+"faction": "bohemya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Brno",
+"lon": 16.61,
+"lat": 49.2,
+"faction": "bohemya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kopenhag",
+"lon": 12.57,
+"lat": 55.68,
+"faction": "danimarka",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Lund",
+"lon": 13.19,
+"lat": 55.7,
+"faction": "danimarka",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Reval",
+"lon": 24.75,
+"lat": 59.44,
+"faction": "danimarka",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Stockholm",
+"lon": 18.07,
+"lat": 59.33,
+"faction": "isvec",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Uppsala",
+"lon": 17.64,
+"lat": 59.86,
+"faction": "isvec",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kalmar",
+"lon": 16.36,
+"lat": 56.66,
+"faction": "isvec",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Oslo",
+"lon": 10.75,
+"lat": 59.91,
+"faction": "norvec",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Bergen",
+"lon": 5.32,
+"lat": 59.6,
+"faction": "norvec",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Marienburg",
+"lon": 19.03,
+"lat": 54.04,
+"faction": "toton",
+"kind": "hisar",
+"size": 2
+},
+{
+"name": "Königsberg",
+"lon": 20.51,
+"lat": 54.71,
+"faction": "toton",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Riga",
+"lon": 24.1,
+"lat": 56.95,
+"faction": "toton",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Danzig",
+"lon": 18.65,
+"lat": 54.35,
+"faction": "toton",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Krakov",
+"lon": 19.94,
+"lat": 50.06,
+"faction": "polonya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Poznan",
+"lon": 16.93,
+"lat": 52.41,
+"faction": "polonya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Gniezno",
+"lon": 17.6,
+"lat": 52.53,
+"faction": "polonya",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Varşova",
+"lon": 21.01,
+"lat": 52.23,
+"faction": "polonya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Breslau",
+"lon": 17.04,
+"lat": 51.11,
+"faction": "polonya",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Vilnius",
+"lon": 25.28,
+"lat": 54.69,
+"faction": "litvanya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Trakai",
+"lon": 24.93,
+"lat": 54.64,
+"faction": "litvanya",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Grodno",
+"lon": 23.83,
+"lat": 53.68,
+"faction": "litvanya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Novgorod",
+"lon": 31.27,
+"lat": 58.52,
+"faction": "novgorod",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Pskov",
+"lon": 28.33,
+"lat": 57.82,
+"faction": "novgorod",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Ladoga",
+"lon": 32.3,
+"lat": 59.95,
+"faction": "novgorod",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Vladimir",
+"lon": 40.4,
+"lat": 56.13,
+"faction": "vladimir",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Moskova",
+"lon": 37.62,
+"lat": 55.76,
+"faction": "vladimir",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Tver",
+"lon": 35.9,
+"lat": 56.86,
+"faction": "vladimir",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Ryazan",
+"lon": 39.74,
+"lat": 54.63,
+"faction": "vladimir",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Smolensk",
+"lon": 32.05,
+"lat": 54.78,
+"faction": "vladimir",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Nijni Novgorod",
+"lon": 44.016,
+"lat": 56.297,
+"faction": "vladimir",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Lviv",
+"lon": 24.03,
+"lat": 49.84,
+"faction": "galicya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Halyç",
+"lon": 24.72,
+"lat": 49.12,
+"faction": "galicya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Volodimir",
+"lon": 24.32,
+"lat": 50.85,
+"faction": "galicya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kiev",
+"lon": 30.52,
+"lat": 50.45,
+"faction": "altinorda",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Bulgar",
+"lon": 49.078,
+"lat": 54.953,
+"faction": "altinorda",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Hacı Tarhan",
+"lon": 47.984,
+"lat": 46.359,
+"faction": "altinorda",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Ukek",
+"lon": 45.891,
+"lat": 51.422,
+"faction": "altinorda",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Akkerman",
+"lon": 30.35,
+"lat": 46.2,
+"faction": "altinorda",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Çernigov",
+"lon": 31.29,
+"lat": 51.49,
+"faction": "altinorda",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Toledo",
+"lon": -4.02,
+"lat": 39.86,
+"faction": "kastilya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Burgos",
+"lon": -3.7,
+"lat": 42.34,
+"faction": "kastilya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Sevilla",
+"lon": -5.98,
+"lat": 37.39,
+"faction": "kastilya",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Kurtuba",
+"lon": -4.78,
+"lat": 37.89,
+"faction": "kastilya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "León",
+"lon": -5.57,
+"lat": 42.6,
+"faction": "kastilya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Madrid",
+"lon": -3.7,
+"lat": 40.42,
+"faction": "kastilya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Mürsiye",
+"lon": -1.13,
+"lat": 37.99,
+"faction": "kastilya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Zaragoza",
+"lon": -0.89,
+"lat": 41.65,
+"faction": "aragon",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Barselona",
+"lon": 2.17,
+"lat": 41.39,
+"faction": "aragon",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Valensiya",
+"lon": -0.38,
+"lat": 39.47,
+"faction": "aragon",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Palma",
+"lon": 2.65,
+"lat": 39.57,
+"faction": "aragon",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Cagliari",
+"lon": 9.11,
+"lat": 39.22,
+"faction": "aragon",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Lizbon",
+"lon": -9.14,
+"lat": 38.72,
+"faction": "portekiz",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Porto",
+"lon": -8.61,
+"lat": 41.15,
+"faction": "portekiz",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Coimbra",
+"lon": -8.43,
+"lat": 40.2,
+"faction": "portekiz",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Gırnata",
+"lon": -3.6,
+"lat": 37.18,
+"faction": "girnata",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Malaga",
+"lon": -4.42,
+"lat": 36.72,
+"faction": "girnata",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Almeria",
+"lon": -2.46,
+"lat": 36.84,
+"faction": "girnata",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Roma",
+"lon": 12.5,
+"lat": 41.9,
+"faction": "papalik",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Bolonya",
+"lon": 11.34,
+"lat": 44.49,
+"faction": "papalik",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Perugia",
+"lon": 12.39,
+"lat": 43.11,
+"faction": "papalik",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Floransa",
+"lon": 11.26,
+"lat": 43.77,
+"faction": "floransa",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Pisa",
+"lon": 10.4,
+"lat": 43.72,
+"faction": "floransa",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Napoli",
+"lon": 14.27,
+"lat": 40.85,
+"faction": "napoli",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Bari",
+"lon": 16.87,
+"lat": 41.12,
+"faction": "napoli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Dıraç",
+"lon": 19.45,
+"lat": 41.32,
+"faction": "napoli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Palermo",
+"lon": 13.36,
+"lat": 38.12,
+"faction": "sicilya",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Messina",
+"lon": 15.55,
+"lat": 38.19,
+"faction": "sicilya",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Malta",
+"lon": 14.51,
+"lat": 35.9,
+"faction": "sicilya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Cenova",
+"lon": 8.93,
+"lat": 44.41,
+"faction": "ceneviz",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Bastia",
+"lon": 9.45,
+"lat": 42.7,
+"faction": "ceneviz",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Sakız",
+"lon": 26.14,
+"lat": 38.37,
+"faction": "ceneviz",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Padova",
+"lon": 11.88,
+"lat": 45.41,
+"faction": "venedik",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Zara",
+"lon": 15.234,
+"lat": 44.141,
+"faction": "venedik",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Atina",
+"lon": 23.73,
+"lat": 37.98,
+"faction": "atina",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Teb",
+"lon": 23.32,
+"lat": 38.32,
+"faction": "atina",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Andravida",
+"lon": 21.27,
+"lat": 37.9,
+"faction": "ahaya",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Korint",
+"lon": 22.953,
+"lat": 37.953,
+"faction": "ahaya",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Bobovac",
+"lon": 18.3,
+"lat": 44.1,
+"faction": "bosna",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Visoko",
+"lon": 18.18,
+"lat": 43.99,
+"faction": "bosna",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Zagreb",
+"lon": 15.98,
+"lat": 45.81,
+"faction": "macar",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Split",
+"lon": 16.44,
+"lat": 43.51,
+"faction": "macar",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Alba Iulia",
+"lon": 23.58,
+"lat": 46.07,
+"faction": "macar",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kassa",
+"lon": 21.26,
+"lat": 48.72,
+"faction": "macar",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Fas",
+"lon": -5.0,
+"lat": 34.03,
+"faction": "merini",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Merakeş",
+"lon": -7.99,
+"lat": 31.63,
+"faction": "merini",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Rabat",
+"lon": -6.83,
+"lat": 34.02,
+"faction": "merini",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Sebte",
+"lon": -5.31,
+"lat": 35.89,
+"faction": "merini",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Tanca",
+"lon": -5.81,
+"lat": 35.76,
+"faction": "merini",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Sicilmâse",
+"lon": -4.25,
+"lat": 31.28,
+"faction": "merini",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Agadir",
+"lon": -9.6,
+"lat": 30.42,
+"faction": "merini",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Tilimsan",
+"lon": -1.32,
+"lat": 34.88,
+"faction": "zeyyani",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Vehran",
+"lon": -0.64,
+"lat": 35.7,
+"faction": "zeyyani",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Cezayir",
+"lon": 3.06,
+"lat": 36.75,
+"faction": "zeyyani",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Bicaye",
+"lon": 5.08,
+"lat": 36.75,
+"faction": "hafsi",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Kostantine",
+"lon": 6.61,
+"lat": 36.36,
+"faction": "hafsi",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Tunus",
+"lon": 10.18,
+"lat": 36.81,
+"faction": "hafsi",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Kayrevan",
+"lon": 10.1,
+"lat": 35.68,
+"faction": "hafsi",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Trablusgarp",
+"lon": 13.19,
+"lat": 32.89,
+"faction": "hafsi",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Cerbe",
+"lon": 10.86,
+"lat": 33.81,
+"faction": "hafsi",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Biskra",
+"lon": 5.73,
+"lat": 34.85,
+"faction": "hafsi",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Bingazi",
+"lon": 20.07,
+"lat": 32.12,
+"faction": "memluk",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Asyut",
+"lon": 31.18,
+"lat": 27.18,
+"faction": "memluk",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kus",
+"lon": 32.76,
+"lat": 25.91,
+"faction": "memluk",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Asvan",
+"lon": 32.9,
+"lat": 24.09,
+"faction": "memluk",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Dimyat",
+"lon": 31.81,
+"lat": 31.42,
+"faction": "memluk",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Gazze",
+"lon": 34.47,
+"lat": 31.5,
+"faction": "memluk",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Akka",
+"lon": 35.08,
+"lat": 32.93,
+"faction": "memluk",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kerek",
+"lon": 35.7,
+"lat": 31.18,
+"faction": "memluk",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Mekke",
+"lon": 39.83,
+"lat": 21.42,
+"faction": "mekke",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Medine",
+"lon": 39.61,
+"lat": 24.47,
+"faction": "mekke",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Cidde",
+"lon": 39.19,
+"lat": 21.49,
+"faction": "mekke",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Yanbu",
+"lon": 38.06,
+"lat": 24.09,
+"faction": "mekke",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Taiz",
+"lon": 44.02,
+"lat": 13.58,
+"faction": "resuli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Zebid",
+"lon": 43.32,
+"lat": 14.2,
+"faction": "resuli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Aden",
+"lon": 45.03,
+"lat": 12.8,
+"faction": "resuli",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Mehcem",
+"lon": 43.4,
+"lat": 15.4,
+"faction": "resuli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "San'a",
+"lon": 44.21,
+"lat": 15.35,
+"faction": "zeydi",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Sade",
+"lon": 43.76,
+"lat": 16.94,
+"faction": "zeydi",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Necd obası",
+"lon": 46.7,
+"lat": 24.6,
+"faction": "bedevi",
+"kind": "oba",
+"size": 1
+},
+{
+"name": "Hâil obası",
+"lon": 41.69,
+"lat": 27.52,
+"faction": "bedevi",
+"kind": "oba",
+"size": 1
+},
+{
+"name": "Ahsa",
+"lon": 49.59,
+"lat": 25.38,
+"faction": "bedevi",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Tebük obası",
+"lon": 36.57,
+"lat": 28.38,
+"faction": "bedevi",
+"kind": "oba",
+"size": 1
+},
+{
+"name": "Sultaniye",
+"lon": 48.8,
+"lat": 36.43,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Hemedan",
+"lon": 48.51,
+"lat": 34.8,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "İsfahan",
+"lon": 51.67,
+"lat": 32.65,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 3
+},
+{
+"name": "Şiraz",
+"lon": 52.53,
+"lat": 29.59,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 2
+},
+{
+"name": "Rey",
+"lon": 51.43,
+"lat": 35.6,
+"faction": "ilhanli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kazvin",
+"lon": 50.0,
+"lat": 36.27,
+"faction": "ilhanli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Merağa",
+"lon": 46.24,
+"lat": 37.39,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Erdebil",
+"lon": 48.3,
+"lat": 38.25,
+"faction": "ilhanli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kirman",
+"lon": 57.08,
+"lat": 30.28,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Yezd",
+"lon": 54.36,
+"lat": 31.9,
+"faction": "ilhanli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Tus",
+"lon": 59.6,
+"lat": 36.3,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Nişabur",
+"lon": 58.8,
+"lat": 36.21,
+"faction": "ilhanli",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Esterabad",
+"lon": 54.43,
+"lat": 36.84,
+"faction": "ilhanli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Kûfe",
+"lon": 44.4,
+"lat": 32.03,
+"faction": "ilhanli",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Şamahı",
+"lon": 48.64,
+"lat": 40.63,
+"faction": "sirvan",
+"kind": "sehir",
+"size": 1
+},
+{
+"name": "Bakü",
+"lon": 49.87,
+"lat": 40.41,
+"faction": "sirvan",
+"kind": "koy",
+"size": 1
+},
+{
+"name": "Derbent",
+"lon": 48.29,
+"lat": 42.06,
+"faction": "sirvan",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Hürmüz",
+"lon": 56.27,
+"lat": 27.18,
+"faction": "hurmuz",
+"kind": "hisar",
+"size": 1
+},
+{
+"name": "Maskat",
+"lon": 58.4,
+"lat": 23.6,
+"faction": "hurmuz",
+"kind": "koy",
 "size": 1
 }
 ]

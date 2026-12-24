@@ -38,7 +38,8 @@ func _init(campaign) -> void:
 	if not s.has("fiefs"): s.fiefs = []
 	if s.lords.is_empty():
 		_make_lords()
-		s.wars = [["ilhanli", "memluk"], ["venedik", "ceneviz"], ["bizans", "mentese"], ["karaman", "ilhanli"], ["macar", "sirp"]]
+		s.wars = [["ilhanli", "memluk"], ["venedik", "ceneviz"], ["bizans", "mentese"], ["karaman", "ilhanli"], ["macar", "sirp"],
+			["ingiltere", "iskocya"], ["ingiltere", "fransa"], ["kastilya", "girnata"], ["toton", "litvanya"], ["aragon", "napoli"]]
 
 
 func ruler_of_osmanli() -> String:
@@ -157,7 +158,7 @@ func _make_lords() -> void:
 		s.lords.append({"id": lid, "fid": fid, "name": str(f.ruler), "rank": "hukumdar", "honor": 100,
 			"size": int(realm[0]), "max": int(realm[0]), "vet": 3, "x": cap_pos.x, "z": cap_pos.z, "dead": 0})
 		lid += 1
-		var pool: Array = GameData.LORD_NAMES.get(lang, GameData.LORD_NAMES.tr)
+		var pool: Array = GameData.LORD_NAMES.get(lang, GameData.LORD_NAMES_EXTRA.get(lang, GameData.LORD_NAMES.tr))
 		for hon in realm[1]:
 			var nm := ""
 			for t in 20:
@@ -297,7 +298,7 @@ func start_rebellion(parent: String, name := "", leader := "", text := "", invit
 		name = "%s İsyancıları" % str(pf.name).split(" ")[0]
 	var lang: String = str(pf.lang)
 	if leader == "":
-		var pool: Array = GameData.LORD_NAMES.get(lang, GameData.LORD_NAMES.tr)
+		var pool: Array = GameData.LORD_NAMES.get(lang, GameData.LORD_NAMES_EXTRA.get(lang, GameData.LORD_NAMES.tr))
 		leader = pool[rng.randi() % pool.size()]
 	var col := Color.html(pf.color).darkened(0.35)
 	col = Color.from_hsv(fmod(col.h + 0.06, 1.0), minf(col.s + 0.1, 1.0), col.v)
