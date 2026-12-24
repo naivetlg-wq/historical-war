@@ -53,27 +53,31 @@ func _build_ui() -> void:
 	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(grad)
 	_main_box = VBoxContainer.new()
-	_main_box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	_main_box.position = Vector2(90, -200)
-	_main_box.add_theme_constant_override("separation", 14)
+	# ekran boyu ne olursa olsun dikeyde ortalı, taşmaz
+	_main_box.anchor_left = 0.0; _main_box.anchor_right = 0.0
+	_main_box.anchor_top = 0.0; _main_box.anchor_bottom = 1.0
+	_main_box.offset_left = 80; _main_box.offset_right = 520
+	_main_box.offset_top = 20; _main_box.offset_bottom = -60
+	_main_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_main_box.add_theme_constant_override("separation", 10)
 	_root.add_child(_main_box)
 	var logo := Control.new()
-	logo.custom_minimum_size = Vector2(380, 92)
+	logo.custom_minimum_size = Vector2(380, 88)
 	logo.draw.connect(func(): _draw_logo(logo))
 	_main_box.add_child(logo)
-	var title := UI.label("SANCAK", 96, UI.CREAM, true, true)
+	var title := UI.label("SANCAK", 76, UI.CREAM, true, true)
 	_main_box.add_child(title)
 	var sub := UI.label(UI.tr_("KILIÇ, TAHT VE SANCAK · 1299-1850"), 20, UI.GOLD, true, true)
 	_main_box.add_child(sub)
-	var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 34)
+	var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 14)
 	_main_box.add_child(sp)
-	var story := UI.button("HİKÂYE", 32, Vector2(380, 76))
+	var story := UI.button("HİKÂYE", 28, Vector2(380, 64))
 	story.pressed.connect(_start_story)
 	_main_box.add_child(story)
-	var war := UI.button("SAVAŞ MODU", 32, Vector2(380, 76))
+	var war := UI.button("SAVAŞ MODU", 28, Vector2(380, 64))
 	war.pressed.connect(func(): Sfx.click(); get_tree().change_scene_to_file("res://scenes/custom_battle.tscn"))
 	_main_box.add_child(war)
-	var settings := UI.button("AYARLAR", 32, Vector2(380, 76))
+	var settings := UI.button("AYARLAR", 28, Vector2(380, 64))
 	settings.pressed.connect(_open_settings)
 	_main_box.add_child(settings)
 	var ver := UI.label("Deneme sürümü 1.0  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
@@ -106,6 +110,7 @@ func _start_story() -> void:
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	panel.position = Vector2(80, -230)
+	_center_later(panel)
 	panel.custom_minimum_size = Vector2(560, 0)
 	_root.add_child(panel)
 	var box := VBoxContainer.new()
@@ -150,6 +155,7 @@ func _open_settings() -> void:
 	_settings.add_theme_stylebox_override("panel", sb)
 	_settings.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	_settings.position = Vector2(80, -250)
+	_center_later(_settings)
 	_settings.custom_minimum_size = Vector2(520, 0)
 	_root.add_child(_settings)
 	var v := VBoxContainer.new()
@@ -253,3 +259,14 @@ func _draw_logo(c: Control) -> void:
 	c.draw_line(o + Vector2(0, -44), o + Vector2(0, 44), Color(0.85, 0.8, 0.7), 3.0, true)
 	var pts := PackedVector2Array([o + Vector2(2, -44), o + Vector2(52, -36), o + Vector2(40, -24), o + Vector2(54, -12), o + Vector2(2, -16)])
 	c.draw_colored_polygon(pts, Color(0.7, 0.12, 0.1))
+
+
+
+## Paneli ekranda dikey ortala (yüksekliği belli olunca)
+func _center_later(c: Control) -> void:
+	get_tree().process_frame.connect(func():
+		if not is_instance_valid(c):
+			return
+		c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		var vh := get_viewport().get_visible_rect().size.y
+		c.position = Vector2(80, maxf(10.0, (vh - c.size.y) * 0.5)), CONNECT_ONE_SHOT)
