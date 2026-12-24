@@ -17,6 +17,9 @@ func _ready():
 		if u.alive: 
 			if u.team == 0: n0 += 1
 			else: n1 += 1
+	for ch in b.world.get_children():
+		if ch is MultiMeshInstance3D:
+			print("MMI ", ch.multimesh.instance_count, " ", ch.multimesh.get_instance_transform(0).origin, " vis ", ch.visible, " anchor ", b.anchors[0])
 	print("AIM ", b.hero_weapon, " vis=", b._aim.visible, " units ", n0, " ", n1, " cannons ", b.cannons.size())
 	for cn in b.cannons:
 		print("cannon z ", snappedf(cn.global_position.z - b.anchors[cn.team].z, 0.1), " team ", cn.team)

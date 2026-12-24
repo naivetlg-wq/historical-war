@@ -7,6 +7,7 @@ var m
 var t := 0.0
 var dur := 8.0
 var charged := false
+var cine: Camera3D
 
 func _pb(extra: Dictionary) -> Dictionary:
 	var d := {"target": {"type": "city", "idx": 2}, "faction": "bizans", "faction_name": "Bizans İmparatorluğu", "outfit": "byzantine", "lang": "el",
@@ -56,7 +57,7 @@ func _ready() -> void:
 			GameState.pending_battle = _pb({"siege": true, "wall": "stone", "near_town": true, "year": 1460, "enemy": 40, "army": {"yeniceri": 14, "tufekci": 12, "azap": 12, "sipahi": 8, "balyemez": 3, "topcu": 3}})
 		"trench":
 			dur = 13.0
-			GameState.pending_battle = _pb({"year": 1760, "biome": "kar", "enemy": 50, "lang": "de", "faction_name": "Kutsal Roma", "army": {"nizam": 24, "cakmakli": 16, "suvari": 10, "sahra_topu": 3}})
+			GameState.pending_battle = _pb({"year": 1760, "biome": "yesil", "enemy": 50, "lang": "de", "faction_name": "Kutsal Roma", "army": {"nizam": 24, "cakmakli": 16, "suvari": 10, "sahra_topu": 3}})
 		"night":
 			dur = 9.0
 			GameState.pending_battle = _pb({"night": true, "biome": "col", "lang": "ar", "faction_name": "Memlük Sultanlığı", "outfit": "umayyad"})
@@ -67,6 +68,11 @@ func _ready() -> void:
 	b.hud.get_child(b.hud.get_child_count() - 1).queue_free()
 	b.ai_drive = true
 	b._begin()
+	b.hud.visible = false
+	cine = Camera3D.new()
+	cine.fov = 50.0
+	b.add_child(cine)
+	cine.current = true
 
 func _process(delta: float) -> void:
 	t += delta
@@ -84,6 +90,7 @@ func _process(delta: float) -> void:
 		return
 	if b == null or not b.started:
 		return
+	_cine(delta)
 	var h = b.hero
 	if h and not h.dead:
 		var en = null
@@ -109,3 +116,62 @@ func _process(delta: float) -> void:
 		charged = true; b.sel_group = "hepsi"; b.give_order("attack")
 	if clip == "night" and t > 1.5 and not charged:
 		charged = true; b.sel_group = "hepsi"; b.give_order("attack")
+
+
+func _center(team: int) -> Vector3:
+	var c0 := Vector3.ZERO
+	var n := 0
+	for u in b.units:
+		if u.team == team and u.alive:
+			c0 += u.global_position; n += 1
+	return c0 / n if n > 0 else b.anchors[team]
+
+## Sinematik kamera: her çekime göre yavaş kayan geniş açı
+func _cine(_d: float) -> void:
+	var f: Vector3 = b.facings[0]
+	var side := Vector3(-f.z, 0, f.x)
+	var k := clampf(t / dur, 0.0, 1.0)
+	var pos: Vector3
+	var look: Vector3
+	match clip:
+		"trench":
+			# siper hattının arkasından çapraz, siperin içi ve torba duvarı görünsün
+			var a: Vector3 = b.anchors[0]
+			if t < 8.0:
+				# önden çapraz: torba duvarı ve arkasından ateş eden askerler
+				var c0: Vector3 = _musket_center()
+				c0 = Vector3(c0.x, a.y, c0.z) - side * 0.0
+				pos = a + side * side.dot(c0 - a) + f * 9.0 + side * lerpf(-12.0, -2.0, t / 8.0) + Vector3(0, 5.0, 0)
+				look = a + side * side.dot(c0 - a) + side * lerpf(-3.0, 3.0, t / 8.0) + Vector3(0, 1.0, 0)
+			else:
+				var mid: Vector3 = _center(0)
+				pos = mid - f * 14.0 + side * 10.0 + Vector3(0, 9.0, 0)
+				look = mid + f * 8.0
+		"siege":
+			var a2: Vector3 = b.anchors[0]
+			pos = a2 - f * 26.0 + side * lerpf(-18.0, 14.0, k) + Vector3(0, 11.0, 0)
+			look = b.CENTER + Vector3(0, 3.0, -10.0)
+		"field":
+			var m0: Vector3 = (_center(0) + _center(1)) * 0.5
+			pos = m0 - f * 22.0 + side * lerpf(-20.0, 16.0, k) + Vector3(0, 10.0, 0)
+			look = m0 + f * 2.0
+		"night":
+			var hp: Vector3 = b.hero.global_position if b.hero_alive() else _center(0)
+			pos = hp - f * 10.0 + side * 6.0 + Vector3(0, 5.5, 0)
+			look = hp + f * 8.0
+	pos.y = maxf(pos.y, b.world.height_at(pos.x, pos.z) + 2.0)
+	if not cine.has_meta("init"):
+		cine.set_meta("init", true)
+		cine.global_position = pos
+	else:
+		cine.global_position = cine.global_position.lerp(pos, 0.08)
+	cine.look_at(look, Vector3.UP)
+
+
+func _musket_center() -> Vector3:
+	var c0 := Vector3.ZERO
+	var n := 0
+	for u in b.units:
+		if u.team == 0 and u.alive and u.kind == "musket":
+			c0 += u.global_position; n += 1
+	return c0 / n if n > 0 else b.anchors[0]

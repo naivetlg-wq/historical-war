@@ -557,31 +557,27 @@ func add_trench(center: Vector3, facing: Vector3, width: float) -> void:
 	var side := Vector3(-facing.z, 0, facing.x)
 	var snow := biome == "kar"
 	var rot := atan2(side.x, side.z) + PI * 0.5
-	var bag_m := _mat(Color(0.62, 0.55, 0.4) if not snow else Color(0.72, 0.7, 0.66), 0.95)
-	var bag_m2 := _mat(Color(0.52, 0.46, 0.33) if not snow else Color(0.62, 0.6, 0.57), 0.95)
+	var bag_m := _mat(Color(0.66, 0.57, 0.4), 0.95)
+	var bag_m2 := _mat(Color(0.55, 0.47, 0.33), 0.95)
 	var dirt := _mat(Color(0.3, 0.23, 0.16) if not snow else Color(0.85, 0.85, 0.88), 0.97)
 	var wood := _mat(Color(0.36, 0.25, 0.15), 0.9)
 	var floor_m := _mat(Color(0.18, 0.13, 0.09) if not snow else Color(0.4, 0.38, 0.36), 1.0)
-	# kum torbaları (MultiMesh): 5 sıra yüksek, 2 sıra kalın, şaşırtmalı
+	# kum torbaları: tek ağda birleşik (5 sıra yüksek, 2 sıra kalın, şaşırtmalı)
 	var bag := BoxMesh.new(); bag.size = Vector3(0.62, 0.22, 0.36)
 	var per_row := int(width / 0.6)
 	for layer in 2:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = bag
-		var rows := 5 if layer == 0 else 4
-		mm.instance_count = per_row * rows
-		var k := 0
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rows := 6 if layer == 0 else 5
 		for r in rows:
 			for i in per_row:
 				var t := (float(i) + (0.5 if r % 2 == 1 else 0.0)) * 0.6 - width * 0.5
 				var p := center + side * t + facing * (1.05 + layer * 0.36)
 				p.y = height_at(p.x, p.z) + 0.11 + r * 0.215
 				var bs := Basis(Vector3.UP, rot + randf_range(-0.06, 0.06)).scaled(Vector3(1.0, randf_range(0.9, 1.1), 1.0))
-				mm.set_instance_transform(k, Transform3D(bs, p))
-				k += 1
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
+				st.append_from(bag, 0, Transform3D(bs, p))
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
 		mi.material_override = bag_m if layer == 0 else bag_m2
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(mi)
@@ -599,7 +595,7 @@ func add_trench(center: Vector3, facing: Vector3, width: float) -> void:
 		add_child(fl)
 		# arka toprak set (paradoz)
 		var bk := MeshInstance3D.new()
-		var bm := BoxMesh.new(); bm.size = Vector3(seg + 0.2, 0.75, 1.1)
+		var bm := BoxMesh.new(); bm.size = Vector3(seg + 0.2, 0.45, 1.1)
 		bk.mesh = bm; bk.material_override = dirt
 		bk.position = p - facing * 2.95 + Vector3(0, 0.3, 0); bk.rotation.y = rot
 		add_child(bk)

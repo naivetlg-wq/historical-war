@@ -148,7 +148,8 @@ func _ready() -> void:
 		if not GameData.HERO_WEAPONS.has(hero_melee):
 			hero_melee = "kilic"
 		hero.block = float(hs.get("block", 0.0))
-	hero.place(CENTER + Vector3(0, 0, 29), 0.0)
+	# siper savaşında kahraman siperin gerisinde başlar (önünde değil)
+	hero.place(anchors[0] + Vector3(0, 0, 7) if trench else CENTER + Vector3(0, 0, 29), 0.0)
 	hero.died.connect(_on_hero_died)
 	hero.hurt.connect(_on_hero_hurt)
 	_spawn_armies()

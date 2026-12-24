@@ -452,9 +452,9 @@ func _act(delta: float) -> void:
 	if horse == null and battle.trench:
 		# siper yere kazılı: içindeyken beline kadar toprağın altında, ateşte omuzları çıkar
 		var in_tr: bool = state in [S.SHOOT, S.HOLD, S.COVER] and global_position.distance_to(battle.hold_point(self)) < 2.8
-		var low: float = -0.55 if in_tr else 0.0
+		var low: float = -0.4 if in_tr else 0.0
 		if in_tr and state == S.SHOOT and body.reload_t < 0.0:
-			low = -0.25
+			low = -0.12
 		body.position.y = move_toward(body.position.y, low, delta * (2.4 if low == 0.0 else 1.6))
 	match state:
 		S.MOVE:
