@@ -82,7 +82,7 @@ func _build_ui() -> void:
 	var settings := UI.button("AYARLAR", 28, Vector2(380, 64))
 	settings.pressed.connect(_open_settings)
 	_main_box.add_child(settings)
-	var ver := UI.label("Deneme sürümü 1.2  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
+	var ver := UI.label("Deneme sürümü 1.4  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.position = Vector2(90, -46)
 	_root.add_child(ver)

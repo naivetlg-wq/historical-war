@@ -335,6 +335,11 @@ static func enemy_outfit(lang: String, type: String, fallback: String, year := 1
 		return str(t.get("musket", "fr_line"))
 	if year >= 1500 and euro and k0 in ["inf", "spear"]:
 		return {"it": "tercio", "fr": "tercio+blue", "hu": "landsknecht+blue", "sr": "landsknecht+red", "bg": "landsknecht+green", "el": "landsknecht+purple", "en": "tercio+red", "es": "tercio", "de": "landsknecht", "pl": "landsknecht+red", "ru": "byzantine+red"}.get(lang, "landsknecht")
+	var e0k: String = str(ENEMY_UNITS.get(type, ENEMY_UNITS.e_inf)[0])
+	if e0k in ["cav", "hbow"] or type == "e_knight":
+		var ec := era_cav(lang, year)
+		if ec != "":
+			return ec
 	if t.has(type):
 		return t[type]
 	var e: Array = ENEMY_UNITS.get(type, ENEMY_UNITS.e_inf)
@@ -388,6 +393,17 @@ const NATIONS := {
 static func player_outfit(nation: String, type: String, year: int) -> String:
 	var u: Array = UNITS.get(type, UNITS.yaya)
 	if nation == "tr" or nation == "":
+		# eski çağ birliği yeni çağda: kıyafeti çağına göre (1300 akıncısı 1700'de sipahi, 1800'de nizam)
+		var k0: String = str(u[0])
+		var uy: int = int(u[5])
+		if k0 in ["cav", "hbow"] and uy < 1500:
+			var ec0 := era_cav("tr", year)
+			if ec0 != "":
+				return ec0
+		if k0 in ["inf", "spear", "archer", "musket"] and uy < 1700 and year >= 1790:
+			return "fr_line+red"
+		if k0 in ["inf", "spear", "archer"] and uy < 1450 and year >= 1550:
+			return {"inf": "yeniceri+brown", "spear": "yeniceri+green", "archer": "yeniceri+ochre"}[k0]
 		return str(u[1])
 	var kind: String = str(u[0])
 	var t: Dictionary = ENEMY_OUTFITS.get(nation, {})
@@ -395,7 +411,25 @@ static func player_outfit(nation: String, type: String, year: int) -> String:
 		kind = "musket" if year >= 1450 else "inf"
 	if year >= 1700 and kind in ["inf", "spear", "archer"]:
 		kind = "musket"
+	if kind in ["cav", "hbow"]:
+		var ec := era_cav(nation, year)
+		if ec != "":
+			return ec
 	return str(t.get(kind, t.get("inf", u[1])))
+
+
+## Atlıların çağa göre üniforması (1400'lük zırh 1700'de görünmesin)
+static func era_cav(nation: String, year: int) -> String:
+	var col: String = str({"tr": "red", "el": "purple", "it": "green", "fr": "blue", "ar": "green", "fa": "teal", "hu": "blue", "sr": "red",
+		"bg": "green", "hy": "red", "ka": "teal", "en": "red", "de": "white", "es": "ochre", "ru": "green", "pl": "red"}.get(nation, "brown"))
+	var east: bool = nation in ["tr", "ar", "fa"]
+	if year >= 1790:
+		return "fr_line+" + col                         # nizam süvarisi / dragon / hussar üniforması
+	if year >= 1650:
+		return ("sipahi+" + col) if east else ("fr_line+" + col)
+	if year >= 1500:
+		return ("sipahi+" + col) if east else ("tercio+" + col)   # zırhlı süvari (kürasiyer)
+	return ""
 
 
 ## Oyuncunun ordusunun savaş sözü: Türkçe satır -> o milletin dilindeki karşılığı

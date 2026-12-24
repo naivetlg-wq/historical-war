@@ -706,7 +706,10 @@ func _make_arrow_assets() -> void:
 func ev(i: int) -> String:
 	if enemy_lang == "el":
 		return "biz_%d" % i
-	var pre: String = GameData.BATTLE_VOICE.get(enemy_lang, "sav_tr")
+	# o dilde kayıt yoksa susar (İngiliz askeri Türkçe/Arapça bağırmasın)
+	if not GameData.BATTLE_VOICE.has(enemy_lang):
+		return ""
+	var pre: String = GameData.BATTLE_VOICE[enemy_lang]
 	return "%s_%d" % [pre, [0, 1, 2, 0, 3, 4][i]]
 
 
@@ -859,7 +862,7 @@ func hero_swing(r: Rider) -> void:
 			_pop(_hit_label, "İSABET!" if kills == 0 else "DÜŞMAN DÜŞTÜ!", Color(1.0, 0.85, 0.4) if kills == 0 else Color(1.0, 0.45, 0.3))
 			if kills > 0:
 				hero_kills += kills
-				_kill_label.text = "Kılıcınla düşen: %d" % hero_kills
+				_kill_label.text = UI.tr_("Kılıcınla düşen: %d" % hero_kills)
 				_pop(_kill_label, "", Color.WHITE)
 				if _rng.randf() < 0.3:
 					voice(0, "v_turk_old_kill", hero.global_position, 25.0)
@@ -869,7 +872,7 @@ func hero_swing(r: Rider) -> void:
 
 func _pop(l: Label, text: String, col: Color) -> void:
 	if text != "":
-		l.text = text
+		l.text = UI.tr_(text)
 		l.modulate = col
 	l.modulate.a = 1.0
 	l.scale = Vector2(1.35, 1.35)
@@ -1160,7 +1163,7 @@ func voice_drag(u: Unit) -> void:
 
 ## Bir sesi çalar (kategori bekleme süresiyle; aynı ses arka arkaya tekrarlanmaz)
 func voice(team: int, name: String, at: Vector3, cooldown: float) -> void:
-	if ended and name != "bey_7":
+	if name == "" or (ended and name != "bey_7"):
 		return
 	# başka milletten oynuyorsan askerlerin kendi dilinde bağırır (tarihî savaş nidaları)
 	if team == 0 and not pb.is_empty() and _player_nat() != "tr":
@@ -1737,7 +1740,7 @@ func _after_battle_choices(box: VBoxContainer, res: Dictionary) -> void:
 		var b: String = ""
 		if str(res.target.get("type", "")) == "city":
 			b = "  Şehir yağmalanacak (+altın, +erzak; halk ve komşular sana kızar)." if res.plunder else "  Şehir korunacak (+şöhret)."
-		info.text = a + b
+		info.text = UI.tr_(a + b)
 	if pcount > 0:
 		box.add_child(UI.label("Esir düşen düşman askeri: %d" % pcount, 22, UI.CREAM, true))
 		var row := HBoxContainer.new()
@@ -1852,7 +1855,7 @@ func _process(delta: float) -> void:
 			_att_t = 0.2
 			_count_attackers()
 			_refresh_group_btns()
-		_count_label.text = "Akıncılar: %d (+%d)   •   %s: %d (+%d)" % [a, reserve_left(0), enemy_name, b, reserve_left(1)]
+		_count_label.text = UI.tr_("Akıncılar: %d (+%d)   •   %s: %d (+%d)" % [a, reserve_left(0), enemy_name, b, reserve_left(1)])
 		_reinforce(delta)
 		if b == 0 and reserve_left(1) == 0:
 			_end(true)
@@ -1983,7 +1986,8 @@ func _crowd_cry(db: float) -> void:
 	if nat in ["tr", "ar", "fa"]:
 		Sfx.play("crowd_allah_allah", db)
 	else:
-		Sfx.play("war_horn", db - 2.0)
+		Sfx.play("crowd_charge", db)
+		Sfx.play("war_horn", db - 6.0)
 
 
 

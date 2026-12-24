@@ -1,5 +1,6 @@
 class_name CampaignMap
 extends Node3D
+const UI := preload("res://scripts/ui/ui_style.gd")
 ## 1299 sefer haritası: Avrupa, Anadolu ve Orta Doğu.
 ## Arazi, deniz, ormanlar, şehirler; devlet renkleri ve sınırlar; yol bulma.
 
@@ -418,7 +419,7 @@ func update_country_labels() -> void:
 			_country_labels[fid] = l
 		var f := faction(fid)
 		var nm: String = str(f.name)
-		l.text = nm.to_upper()
+		l.text = UI.tr_(nm).to_upper()
 		var n: int = sums[fid][2]
 		l.pixel_size = clampf(0.04 + 0.006 * n, 0.045, 0.085)
 		var col := faction_color(fid).lightened(0.45)

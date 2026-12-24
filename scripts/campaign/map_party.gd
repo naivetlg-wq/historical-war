@@ -1,5 +1,6 @@
 class_name MapParty
 extends Node3D
+const UI := preload("res://scripts/ui/ui_style.gd")
 ## Haritada dolaşan birlik: devlet ordusu, tüccar kervanı ya da eşkıya çetesi.
 
 var map: CampaignMap
@@ -68,7 +69,7 @@ func setup(m: CampaignMap, k: String, f: String, n: int, at: Vector3, id: int) -
 	scale = Vector3.ONE * 0.5
 	title = _make_title()
 	_label = Label3D.new()
-	_label.text = "%s (%d)" % [title, size]
+	_label.text = UI.tr_("%s (%d)" % [title, size])
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	_label.fixed_size = true
@@ -120,9 +121,9 @@ func refresh_label() -> void:
 		size = int(lord.size)
 		var fn: String = str(map.faction(faction).name).split(" ")[0]
 		var tag: String = {"hukumdar": "hükümdar", "asi": "isyancı"}.get(str(lord.rank), fn)
-		_label.text = "%s · %s (%d)" % [title, tag if str(lord.rank) != "komutan" else fn, size]
+		_label.text = UI.tr_("%s · %s (%d)" % [title, tag if str(lord.rank) != "komutan" else fn, size])
 		return
-	_label.text = "%s (%d)" % [title, size]
+	_label.text = UI.tr_("%s (%d)" % [title, size])
 
 
 func _pick_target() -> void:

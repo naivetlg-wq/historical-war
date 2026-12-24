@@ -431,12 +431,12 @@ func _update_hud() -> void:
 		GameState.trial_max()
 	_refresh_player_realm()
 	var s: Dictionary = GameState.sefer
-	_date.text = "%d · %s · Gün %d" % [GameState.year_of(int(s.day)), GameState.season_name(int(s.day)), int(s.day)]
-	_stats.text = "%s Bey   ·   Altın %d   ·   Erzak %d\nOrdu %d/%d: %s" % [str(s.hero.name), int(s.gold), int(s.food), GameData.army_total(s.army), GameState.army_cap(), GameData.army_text(s.army)]
+	_date.text = UI.tr_("%d · %s · Gün %d" % [GameState.year_of(int(s.day)), GameState.season_name(int(s.day)), int(s.day)])
+	_stats.text = UI.tr_("%s Bey   ·   Altın %d   ·   Erzak %d\nOrdu %d/%d: %s" % [str(s.hero.name), int(s.gold), int(s.food), GameData.army_total(s.army), GameState.army_cap(), GameData.army_text(s.army)])
 
 
 func toast(t: String) -> void:
-	_toast.text = t
+	_toast.text = UI.tr_(t)
 	_toast.modulate.a = 1.0
 	var tw := _toast.create_tween()
 	tw.tween_interval(2.2)
@@ -748,7 +748,7 @@ func _talk(person: Dictionary) -> Dictionary:
 	var g: Array = GameData.GREET.get(lang, GameData.GREET.tr)[tier]
 	var greet_text: String = str(person.get("greet", g[0]))
 	var gl := Label.new()
-	gl.text = "“%s”" % greet_text
+	gl.text = UI.tr_("“%s”" % greet_text)
 	gl.add_theme_font_override("font", _multi)
 	gl.add_theme_font_size_override("font_size", 27)
 	gl.add_theme_color_override("font_color", Color(1, 0.97, 0.9))
@@ -763,7 +763,7 @@ func _talk(person: Dictionary) -> Dictionary:
 	var stat := _text(box, "", 17, Color(0.88, 0.83, 0.72))
 	stat.custom_minimum_size = Vector2(740, 0)
 	if fid != "eskiya":
-		stat.text = "İlişki: %s (%d)   ·   Onurun: %d   ·   İkna: %d   ·   Altın: %d" % [rel_name(fid), rel(fid), int(GameState.sefer.hero.onur), int(GameState.sefer.hero.ikna), int(GameState.sefer.gold)]
+		stat.text = UI.tr_("İlişki: %s (%d)   ·   Onurun: %d   ·   İkna: %d   ·   Altın: %d" % [rel_name(fid), rel(fid), int(GameState.sefer.hero.onur), int(GameState.sefer.hero.ikna), int(GameState.sefer.gold)])
 	var opts := GridContainer.new()
 	opts.columns = 2
 	opts.add_theme_constant_override("h_separation", 10)
@@ -852,17 +852,17 @@ func _arrive(ci: int) -> void:
 					var tp: String = "atli_okcu" if c.kind == "oba" else "yaya"
 					if n > 0:
 						GameState.sefer.army[tp] = int(GameState.sefer.army.get(tp, 0)) + n
-					t.say.text = "“Peki beyim. %d yiğidimiz seninle gelsin, kılıçları sana emanet.”" % n
+					t.say.text = UI.tr_("“Peki beyim. %d yiğidimiz seninle gelsin, kılıçları sana emanet.”" % n)
 					_update_hud()
 				else:
 					add_rel(c.owner, -3)
-					t.say.text = "“Gençlerimizi tanımadığımız bir beye veremeyiz. Önce adını duyur.”")
+					t.say.text = UI.tr_("“Gençlerimizi tanımadığımız bir beye veremeyiz. Önce adını duyur.”"))
 			_opt(t, "Haraca bağla (+40 altın, onur -3)", func():
 				GameState.sefer.gold = int(GameState.sefer.gold) + 40
 				add_rel(c.owner, -15)
 				world.add_unrest(c.owner, 2.0)
 				_honor(-3)
-				t.say.text = "“Al altınını... Ama bunu unutmayacağız.”"
+				t.say.text = UI.tr_("“Al altınını... Ama bunu unutmayacağız.”")
 				_update_hud())
 	else:
 		var my := GameData.army_total(GameState.sefer.army)
@@ -875,9 +875,9 @@ func _arrive(ci: int) -> void:
 				_apply_battle_result()
 				map.refresh_owners()
 			else:
-				t.say.text = "“Surlarımız sağlam, okçularımız hazır. Gel de al!”")
+				t.say.text = UI.tr_("“Surlarımız sağlam, okçularımız hazır. Gel de al!”"))
 	if not own:
-		_opt(t, "Haber sor", func(): t.say.text = _news_text(c.owner))
+		_opt(t, "Haber sor", func(): t.say.text = UI.tr_(_news_text(c.owner)))
 		var mine := GameData.army_total(GameState.sefer.army) + _ally_strength()
 		var need := 0
 		if c.kind == "sehir" or (c.kind == "hisar" and int(c.size) >= 2):
@@ -944,7 +944,7 @@ func _recruit_panel(ci: int) -> void:
 	var willing: bool = c.owner == "kayi" or rel(c.owner) >= (20 if str(map.faction(c.owner).lang) == "tr" else 40) or c.kind in ["koy", "oba"]
 	var info := _text(box, "")
 	var refresh := func():
-		info.text = "Gönüllü: %d kişi   ·   Altın: %d   ·   Ordu %d/%d" % [pool, int(s.gold), GameData.army_total(s.army), GameState.army_cap()]
+		info.text = UI.tr_("Gönüllü: %d kişi   ·   Altın: %d   ·   Ordu %d/%d" % [pool, int(s.gold), GameData.army_total(s.army), GameState.army_cap()])
 	refresh.call()
 	if not willing:
 		_text(box, "Bu şehrin halkı sana henüz güvenmiyor. İlişkini düzelt (hediye, görev) ya da kendi topraklarından asker topla.", 19, Color(1, 0.75, 0.6))
@@ -1090,8 +1090,8 @@ func _diplomacy(fid: String, ci: int) -> void:
 	var t := _talk({"name": str(f.ruler), "fid": fid, "seed": str(f.ruler).hash(), "weapon": "sword", "greet_key": "ruler_" + fid,
 		"title": "%s hükümdarı · %s" % [str(f.name), map.cities[ci].name], "say": say})
 	var refresh := func(msg: String):
-		t.say.text = "“%s”" % msg
-		t.stat.text = "İlişki: %s (%d)   ·   Onurun: %d   ·   Şöhretin: %d   ·   Altın: %d" % [rel_name(fid), rel(fid), int(s.hero.onur), int(s.fame), int(s.gold)]
+		t.say.text = UI.tr_("“%s”" % msg)
+		t.stat.text = UI.tr_("İlişki: %s (%d)   ·   Onurun: %d   ·   Şöhretin: %d   ·   Altın: %d" % [rel_name(fid), rel(fid), int(s.hero.onur), int(s.fame), int(s.gold)])
 		_update_hud()
 	_opt(t, "HEDİYE SUN (50 altın)", func():
 		if int(s.gold) < 50:
@@ -1198,7 +1198,7 @@ func _refresh_offer_btn() -> void:
 	# eski teklifler 10 günde düşer
 	_offers = _offers.filter(func(o): return int(GameState.sefer.day) - int(o.get("day", 0)) <= 10)
 	_offer_btn.visible = not _offers.is_empty()
-	_offer_btn.text = "TEKLİF (%d)" % _offers.size()
+	_offer_btn.text = UI.tr_("TEKLİF (%d)" % _offers.size())
 
 
 func _update_ticker(delta: float) -> void:
@@ -1208,7 +1208,7 @@ func _update_ticker(delta: float) -> void:
 		if _ticker_items.is_empty():
 			_ticker_lbl.text = ""
 			return
-		_ticker_lbl.text = str(_ticker_items.pop_front())
+		_ticker_lbl.text = UI.tr_(str(_ticker_items.pop_front()))
 		_ticker_lbl.reset_size()
 		_ticker_lbl.position.x = _ticker_clip.size.x
 	_ticker_lbl.position.x -= delta * (95.0 + 12.0 * _ticker_items.size())
@@ -1494,13 +1494,13 @@ func _encounter(mp: MapParty) -> void:
 				s.gold = int(s.gold) - price[0]
 				s.food = int(s.food) + 15
 				_update_hud()
-				t.say.text = "“Hayırlı olsun beyim.”")
+				t.say.text = UI.tr_("“Hayırlı olsun beyim.”"))
 			_opt(t, "İKNA: Pazarlık et (%%%d)" % ch, func():
 				if _roll(ch):
 					price[0] = 7
-					t.say.text = "“Peki peki... Senin hatırına yarı fiyatına.”"
+					t.say.text = UI.tr_("“Peki peki... Senin hatırına yarı fiyatına.”")
 				else:
-					t.say.text = "“Bu fiyatın altına inersem ben aç kalırım.”")
+					t.say.text = UI.tr_("“Bu fiyatın altına inersem ben aç kalırım.”"))
 			_opt(t, "KERVANI YAĞMALA (onur -5)", func():
 				_honor(-5)
 				_battle_party(mp, true))
@@ -1525,10 +1525,10 @@ func _encounter(mp: MapParty) -> void:
 					_honor(-1)
 					parties.erase(mp)
 					mp.queue_free()
-					t2.say.text = "“Senin sancağın altında yağma daha bereketli olur. Peki, %d adamım seninle.”" % maxi(0, n)
+					t2.say.text = UI.tr_("“Senin sancağın altında yağma daha bereketli olur. Peki, %d adamım seninle.”" % maxi(0, n))
 					_update_hud()
 				else:
-					t2.say.text = "“Bize emir veren tek kişi reisimizdir!”")
+					t2.say.text = UI.tr_("“Bize emir veren tek kişi reisimizdir!”"))
 			_opt(t2, "UZAKLAŞ", func():
 				_encounter_cd = 6.0
 				if mp.chasing:
@@ -1561,9 +1561,9 @@ func _lord_talk(mp: MapParty) -> void:
 				mp.path = map.find_path(mp.position, mp.position + (mp.position - party.position).normalized() * 25.0)
 				mp.path_i = 0
 				_honor(1)
-				t.say.text = "“Bugün kan dökülmesin. Ama yollarımız yine kesişecek.”"
+				t.say.text = UI.tr_("“Bugün kan dökülmesin. Ama yollarımız yine kesişecek.”")
 			else:
-				t.say.text = "“Sözlerin beni korkutmaz. Kılıçlar konuşsun!”")
+				t.say.text = UI.tr_("“Sözlerin beni korkutmaz. Kılıçlar konuşsun!”"))
 		_opt(t, "UZAKLAŞ", func():
 			_encounter_cd = 6.0
 			if mp.chasing:
@@ -1575,8 +1575,8 @@ func _lord_talk(mp: MapParty) -> void:
 			_opt(t, "İSYANA KATIL (onur -2)", func():
 				_join_rebels(mp.faction)
 				_honor(-2)
-				t.say.text = "“Kılıcın bizimle! Taht bizim olacak.”")
-		_opt(t, "Haber sor", func(): t.say.text = _news_text(mp.faction))
+				t.say.text = UI.tr_("“Kılıcın bizimle! Taht bizim olacak.”"))
+		_opt(t, "Haber sor", func(): t.say.text = UI.tr_(_news_text(mp.faction)))
 		_opt(t, "SALDIR (savaş ilanı, onur -3)", func():
 			_honor(-3)
 			_battle_party(mp, false))
@@ -1771,7 +1771,7 @@ func _auto_resolve(sp: Dictionary) -> void:
 		var b2 := ""
 		if str(res.target.get("type", "")) == "city":
 			b2 = "  Şehir yağmalanacak (onur -6)." if res.plunder else "  Şehir korunacak (+onur)."
-		info.text = a + b2
+		info.text = UI.tr_(a + b2)
 	if win:
 		var pc := 0
 		for k in prisoners:

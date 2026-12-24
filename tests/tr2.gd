@@ -56,7 +56,7 @@ func _ready() -> void:
 			dur = 9.0
 			GameState.pending_battle = _pb({"siege": true, "wall": "stone", "near_town": true, "year": 1460, "enemy": 40, "army": {"yeniceri": 14, "tufekci": 12, "azap": 12, "sipahi": 8, "balyemez": 3, "topcu": 3}})
 		"trench":
-			dur = 13.0
+			dur = 11.0
 			GameState.pending_battle = _pb({"year": 1760, "biome": "yesil", "enemy": 50, "lang": "de", "faction_name": "Kutsal Roma", "army": {"nizam": 24, "cakmakli": 16, "suvari": 10, "sahra_topu": 3}})
 		"night":
 			dur = 6.0
@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 		b.give_order("fire")
 	if clip == "field" and t > 2.5 and not charged:
 		charged = true; b.sel_group = "hepsi"; b.give_order("attack")
-	if clip == "trench" and t > 8.0 and not charged:
+	if clip == "trench" and t > 6.5 and not charged:
 		charged = true; b.sel_group = "hepsi"; b.give_order("attack")
 	if clip == "night" and t > 1.5 and not charged:
 		charged = true; b.sel_group = "hepsi"; b.give_order("attack")
@@ -137,12 +137,12 @@ func _cine(_d: float) -> void:
 		"trench":
 			# siper hattının arkasından çapraz, siperin içi ve torba duvarı görünsün
 			var a: Vector3 = b.anchors[0]
-			if t < 8.0:
+			if t < 6.5:
 				# önden çapraz: torba duvarı ve arkasından ateş eden askerler
 				var c0: Vector3 = _musket_center()
 				c0 = Vector3(c0.x, a.y, c0.z) - side * 0.0
-				pos = a + side * side.dot(c0 - a) + f * 9.0 + side * lerpf(-12.0, -2.0, t / 8.0) + Vector3(0, 5.0, 0)
-				look = a + side * side.dot(c0 - a) + side * lerpf(-3.0, 3.0, t / 8.0) + Vector3(0, 1.0, 0)
+				pos = a + side * side.dot(c0 - a) + f * 9.0 + side * lerpf(-12.0, -2.0, t / 6.5) + Vector3(0, 5.0, 0)
+				look = a + side * side.dot(c0 - a) + side * lerpf(-3.0, 3.0, t / 6.5) + Vector3(0, 1.0, 0)
 			else:
 				var mid: Vector3 = _center(0)
 				pos = mid - f * 14.0 + side * 10.0 + Vector3(0, 9.0, 0)

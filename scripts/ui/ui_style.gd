@@ -99,11 +99,128 @@ const EN := {
 }
 
 
-static func tr_(t: String) -> String:
+const ENS = preload("res://scripts/ui/en_strings.gd")
+static var _cache := {}
+static var _tpl: Array = []          # [RegEx, İngilizce kalıp]
+
+
+static func is_en() -> bool:
 	var gs = Engine.get_main_loop().root.get_node_or_null("/root/GameState") if Engine.get_main_loop() else null
-	if gs and str(gs.settings.get("lang", "tr")) == "en":
-		return str(EN.get(t, t))
+	return gs != null and str(gs.settings.get("lang", "tr")) == "en"
+
+
+static func tr_(t: String) -> String:
+	if t == "" or not is_en():
+		return t
+	if _cache.has(t):
+		return _cache[t]
+	var r := _tr_full(t)
+	if _cache.size() > 4000:
+		_cache.clear()
+	_cache[t] = r
+	return r
+
+
+static func _tr_full(t: String) -> String:
+	if EN.has(t):
+		return str(EN[t])
+	if ENS.T.has(t):
+		return str(ENS.T[t])
+	# %s / %d kalıpları
+	if _tpl.is_empty():
+		_build_tpl()
+	for e in _tpl:
+		var m: RegExMatch = (e[0] as RegEx).search(t)
+		if m:
+			var en: String = e[1]
+			var out := ""
+			var gi := 1
+			var i := 0
+			while i < en.length():
+				var ch := en[i]
+				if ch == "%" and i + 1 < en.length():
+					var nx := en[i + 1]
+					if nx == "%":
+						out += "%"; i += 2; continue
+					var j := i + 1
+					while j < en.length() and not (en[j] in ["s", "d", "f"]):
+						j += 1
+					var cap := m.get_string(gi) if gi <= m.get_group_count() else ""
+					out += _tr_piece(cap) if en[j] == "s" else cap
+					gi += 1
+					i = j + 1
+					continue
+				out += ch
+				i += 1
+			return out
+	# çok satırlı metin: satır satır
+	if t.contains("\n"):
+		var parts := t.split("\n")
+		var ok := false
+		var outp: Array = []
+		for p in parts:
+			var tp := _tr_full(p)
+			if tp != p: ok = true
+			outp.append(tp)
+		if ok:
+			return "\n".join(outp)
+	return _tr_piece(t)
+
+
+## Kalıba uymayan parça: "Akıncı 6 · Kılıçlı 8" gibi listeleri kelime kelime çevir
+static func _tr_piece(t: String) -> String:
+	if EN.has(t):
+		return str(EN[t])
+	if ENS.T.has(t):
+		return str(ENS.T[t])
+	for sep in ["   ·   ", " · ", ", "]:
+		if t.contains(sep):
+			var ps := t.split(sep)
+			var o: Array = []
+			for p in ps:
+				o.append(_tr_piece(p))
+			return sep.join(o)
+	var rx := RegEx.create_from_string("^(.*?) (\\d+)$")
+	var mm := rx.search(t)
+	if mm:
+		var nm := mm.get_string(1)
+		var tn := _tr_piece(nm)
+		if tn != nm:
+			return tn + " " + mm.get_string(2)
 	return t
+
+
+static func _build_tpl() -> void:
+	for k in ENS.T:
+		var key: String = k
+		if not key.contains("%"):
+			continue
+		var rx := "^"
+		var i := 0
+		while i < key.length():
+			var ch := key[i]
+			if ch == "%" and i + 1 < key.length():
+				if key[i + 1] == "%":
+					rx += "%"; i += 2; continue
+				var j := i + 1
+				while j < key.length() and not (key[j] in ["s", "d", "f"]):
+					j += 1
+				rx += "(.*?)" if key[j] == "s" else "(-?[0-9.]+)"
+				i = j + 1
+				continue
+			if ch in [".", "(", ")", "[", "]", "+", "*", "?", "^", "$", "|", "{", "}", "\\"]:
+				rx += "\\" + ch
+			elif ch == "\n":
+				rx += "\\n"
+			else:
+				rx += ch
+			i += 1
+		rx += "$"
+		var re := RegEx.new()
+		if re.compile(rx) == OK:
+			_tpl.append([re, ENS.T[k]])
+	# uzun kalıplar önce (daha özgül)
+	_tpl.sort_custom(func(a, b): return (a[0] as RegEx).get_pattern().length() > (b[0] as RegEx).get_pattern().length())
 
 
 static func font() -> Font:
