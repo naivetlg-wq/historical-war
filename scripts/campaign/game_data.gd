@@ -28,6 +28,7 @@ const UNITS := {
 	"nizam":    ["musket", "fr_line+red",      1.5,  "Nizam-ı Cedid neferi", 45, 1793, "musket"],
 	"mansure":  ["musket", "fr_line",      1.6,  "Asakir-i Mansure", 50, 1826, "musket"],
 	"suvari":   ["cav",    "fr_line+teal",        1.5,  "Nizamiye süvarisi", 48, 1834, "saber"],
+	"mancinik": ["cannon", "turk_medieval", 1.0,  "Mancınık", 0, 1299, ""],
 	"sahra_topu":["cannon","fr_line+brown",      2.0,  "Sahra topu",    150, 1840, ""],
 }
 const ORDER := ["atli", "atli_okcu", "deli", "sipahi", "suvari", "yaya", "baltaci", "gurzlu", "yeniceri", "mizrakli", "teberdar",

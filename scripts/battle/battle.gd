@@ -67,6 +67,11 @@ var _att_t := 0.0
 var _minimap: Control
 var cannons: Array = []        # Cannon
 var trench := false            # 1700 sonrası: siperden tüfek ateşi, emirle hücum
+var siege: Siege               # şehir kuşatması (surlar)
+var night := false
+var hero_weapon := "kilic"     # kilic / yay / tufek
+var _wpn_btn: Button
+var _hero_cd := 0.0
 var _grid := {}                # yakın asker araması için ızgara (yavaşlamayı önler)
 var _cover_grid := {}
 var _mm_t := 0.0
@@ -92,8 +97,17 @@ func _ready() -> void:
 	world = World.new()
 	add_child(world)
 	world.build(int(GameState.settings.quality), str(pb.get("biome", "sahil")) if not pb.is_empty() else "sahil")
-	trench = not pb.is_empty() and int(pb.get("year", 1299)) >= 1700
-	if trench:
+	trench = not pb.is_empty() and int(pb.get("year", 1299)) >= 1700 and not pb.get("siege", false)
+	night = bool(pb.get("night", false))
+	if night:
+		world.set_night()
+	if pb.get("siege", false):
+		anchors = [CENTER + Vector3(0, 0, 21), CENTER + Vector3(0, 0, -21)]
+		rallies = [CENTER + Vector3(0, 0, 50), CENTER + Vector3(0, 0, -46)]
+		siege = Siege.new()
+		add_child(siege)
+		siege.build(self, CENTER + Vector3(0, 0, -12), Vector3(0, 0, 1), 72.0, str(pb.get("wall", "stone")) == "stone", enemy_lang)
+	elif trench:
 		# cephe savaşı: iki siper hattı, arası açık alan
 		anchors = [CENTER + Vector3(0, 0, 32), CENTER + Vector3(0, 0, -34)]
 		rallies = [CENTER + Vector3(0, 0, 58), CENTER + Vector3(0, 0, -60)]
@@ -223,17 +237,28 @@ func _spawn_armies() -> void:
 		for t in 2:
 			var w: float = maxf(_archer_count[t], 12) * FILE_W * 1.25 + 8.0
 			world.add_trench(anchors[t] + facings[t] * 1.3, facings[t], w)
+	if siege:
+		_place_wall_archers()
+	elif not pb.is_empty() and pb.get("near_town", false):
+		var deco := Siege.new()
+		add_child(deco)
+		deco.town_only(self, CENTER + Vector3(0, 0, -58), Vector3(0, 0, 1), 90.0, enemy_lang)
+	if night:
+		_give_torches()
 	_build_cover_grid()
 
 
 ## Toplar ordunun kanatlarına (kahramanın sağına ve soluna) dizilir
 func _spawn_cannons(team: int, army: Dictionary) -> void:
-	var list: Array = []
+	# toplar ve mancınıklar sadece şehir kuşatmasında
+	if siege == null or team == 1:
+		return
+	var list: Array = ["mancinik", "mancinik"]
 	for t in army:
 		if str(_type_info(team, t)[0]) == "cannon":
 			for i in mini(int(army[t]), 6):
 				list.append(t)
-	list = list.slice(0, 6)
+	list = list.slice(0, 7)
 	var f: Vector3 = facings[team]
 	var side := Vector3(-f.z, 0, f.x)
 	var base: Vector3 = (CENTER + Vector3(0, 0, 27)) if team == 0 else anchors[team] - f * 7.0
@@ -404,6 +429,8 @@ func order_for(u: Unit) -> String:
 
 ## SAVUN: asker emri aldığı yerde (ya da birliğinin safında) durur
 func hold_point(u: Unit) -> Vector3:
+	if u.wall_pos != Vector3.ZERO:
+		return u.wall_pos
 	if u.team == 0 and _hold.has(u):
 		return _hold[u]
 	return anchors[u.team] + formation_offset(u)
@@ -1062,6 +1089,10 @@ func sfx_at(name: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 func give_order(o: String) -> void:
 	if not started or ended or not hero_alive():
 		return
+	if siege and not siege.breached() and o in ["attack", "melee"]:
+		Sfx.click()
+		_pop(_hit_label, "ÖNCE SURDA GEDİK AÇILMALI!", Color(1.0, 0.6, 0.3))
+		return
 	Sfx.click()
 	orders[0] = o
 	var f: Vector3 = Vector3(-sin(hero.rotation.y), 0, -cos(hero.rotation.y))
@@ -1136,6 +1167,13 @@ func _refresh_group_btns() -> void:
 
 func _enemy_ai(delta: float) -> void:
 	_enemy_t += delta
+	if siege:
+		# kuşatılan şehir: okçular surdan atar, piyade gediği tutar
+		orders[1] = "fire" if not siege.breached() else "defend"
+		_chatter(delta)
+		if strength_ratio(1) < 0.25:
+			orders[1] = "retreat"
+		return
 	if trench:
 		# düşman siperinden ateş eder; bir süre sonra ya da biz yaklaşınca hücuma kalkar
 		if orders[1] in ["defend", "fire"]:
@@ -1280,7 +1318,17 @@ func _make_hud() -> void:
 	var sw := UI.button("KILIÇ", 30, Vector2(150, 150))
 	sw.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	sw.position = Vector2(-190, -250)
-	sw.button_down.connect(func(): hero.swing())
+	sw.button_down.connect(func():
+		if hero_weapon == "kilic":
+			hero.swing()
+		else:
+			hero_shoot())
+	# silah değiştir: kılıç / yay / tüfek
+	_wpn_btn = UI.button("SİLAH: KILIÇ", 16, Vector2(170, 50))
+	_wpn_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_wpn_btn.position = Vector2(-200, -300)
+	_wpn_btn.pressed.connect(_cycle_weapon)
+	hud.add_child(_wpn_btn)
 	hud.add_child(sw)
 	# alt orta: önce birlik seç, sonra emir ver
 	var grow := HBoxContainer.new()
@@ -1357,12 +1405,16 @@ func _begin() -> void:
 	Sfx.neigh()
 	_voice_cd["team0"] = -100.0
 	voice(0, "bey_0", hero.global_position, 1.0)
-	if trench:
+	if siege:
+		# kuşatma: mancınıklar surları döverken okçular ateş eder, piyade bekler
+		get_tree().create_timer(1.5, false).timeout.connect(func(): give_order("fire"))
+		_pop(_hit_label, "MANCINIKLAR SURLARI DÖVÜYOR", UI.GOLD)
+	elif trench:
 		# siperde mevzilen, ateş serbest; HÜCUM emrini sen verirsin
 		_enemy_charge_t = _rng.randf_range(55.0, 80.0)
 		orders[1] = "fire"
 		get_tree().create_timer(1.5, false).timeout.connect(func(): give_order("fire"))
-	else:
+	if not siege and not trench:
 		get_tree().create_timer(2.0, false).timeout.connect(func(): give_order("attack"))
 	get_tree().create_timer(3.5, false).timeout.connect(func(): voice(1, ev(3), anchors[1], 20.0))
 
@@ -1448,7 +1500,9 @@ func _to_menu() -> void:
 	Sfx.click()
 	get_tree().paused = false
 	Sfx.stop_world()
-	if not pb.is_empty() and not ended:
+	if not pb.is_empty() and pb.get("custom", false):
+		GameState.pending_battle = {}
+	elif not pb.is_empty() and not ended:
 		# haritadan gelinmişse: geri çekilme sayılır
 		GameState.battle_result = _result(false)
 		get_tree().change_scene_to_file("res://scenes/campaign.tscn")
@@ -1497,6 +1551,16 @@ func _end(win: bool) -> void:
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
+	if not pb.is_empty() and pb.get("custom", false):
+		var mb := UI.button("ANA MENÜ", 24, Vector2(320, 66))
+		mb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		mb.pressed.connect(func():
+			Sfx.click()
+			Sfx.stop_world()
+			GameState.pending_battle = {}
+			get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+		box.add_child(mb)
+		return
 	if not pb.is_empty():
 		var res := _result(win)
 		GameState.battle_result = res
@@ -1605,6 +1669,11 @@ func _draw_minimap() -> void:
 			_minimap.draw_rect(Rect2(pp - Vector2(2.5, 2.5), Vector2(5, 5)), col)
 		else:
 			_minimap.draw_circle(pp, 2.2, col)
+	if siege:
+		for sg in siege.segments:
+			var sp2: Vector2 = to_px.call(sg.pos)
+			var dv := Vector2(siege.wall_dir.x, siege.wall_dir.z) * 3.0 / MAP_R * (r - 6.0)
+			_minimap.draw_line(sp2 - dv, sp2 + dv, Color(0.8, 0.78, 0.7) if sg.alive else Color(0.5, 0.3, 0.2, 0.5), 3.0)
 	for cn in cannons:
 		var cp: Vector2 = to_px.call(cn.global_position)
 		var cc := Color(0.35, 0.95, 0.4) if cn.team == 0 else Color(1.0, 0.28, 0.22)
@@ -1621,7 +1690,11 @@ func _draw_minimap() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_build_grid()
+	_hero_cd -= delta
 	if hero_alive():
+		if siege:
+			var hp2 := push_out_of_cover(hero.global_position)
+			hero.global_position = Vector3(hp2.x, hero.global_position.y, hp2.z)
 		var hc := clamp_to_field(hero.global_position)
 		if hc.x != hero.global_position.x or hc.z != hero.global_position.z:
 			hero.global_position = Vector3(hc.x, hero.global_position.y, hc.z)
@@ -1669,3 +1742,122 @@ func _process(delta: float) -> void:
 	if _minimap and _mm_t <= 0.0:
 		_mm_t = 0.12
 		_minimap.queue_redraw()
+
+
+
+# ------------------------------------------------------------------ kuşatma
+## Düşman okçuları sur üstüne çıkar
+func _place_wall_archers() -> void:
+	var tops: Array = []
+	for sg in siege.segments:
+		for k in 3:
+			tops.append([sg, (sg.top as Vector3) + siege.wall_dir * (k - 1) * 1.8])
+	var i := 0
+	for u in units:
+		if u.team == 1 and u.is_ranged() and i < tops.size():
+			u.wall_pos = tops[i][1]
+			u.wall_seg = tops[i][0]
+			u.elev = u.wall_pos.y - world.height_at(u.wall_pos.x, u.wall_pos.z)
+			u.global_position = u.wall_pos
+			i += 1
+
+
+## Sur yıkıldı: üstündeki okçular düşer, düşman gediği tutar
+func on_breach(sg: Dictionary) -> void:
+	for u in units:
+		if u.wall_seg == sg:
+			u.wall_pos = Vector3.ZERO
+			u.wall_seg = {}
+			u.elev = 0.0
+			u.take_hit(30.0, sg.pos)
+	anchors[1] = (sg.pos as Vector3) - Vector3(0, 0, 4)
+	_pop(_hit_label, "SURDA GEDİK AÇILDI! HÜCUM!", UI.GOLD)
+	Sfx.play("war_horn", -6.0)
+	Sfx.play("crowd_allah_allah", -10.0)
+
+
+# ------------------------------------------------------------------ gece: meşaleler ve alevli oklar
+func _give_torches() -> void:
+	var n := 0
+	for u in units:
+		if u.is_ranged() or u.horse != null:
+			continue
+		n += 1
+		if n % 3 != 0:
+			continue
+		var t := Node3D.new()
+		u.body.add_child(t)
+		t.position = Vector3(-0.32, 1.25, -0.25)
+		var stick := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.025; cm.bottom_radius = 0.03; cm.height = 0.7
+		stick.mesh = cm
+		var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.3, 0.2, 0.1)
+		stick.material_override = wm
+		t.add_child(stick)
+		var fl := Cannon._particles(t, t.global_position + Vector3(0, 0.4, 0), 10, 0.5, Color(1.0, 0.75, 0.3, 1.0), Color(1.0, 0.3, 0.05), Vector2(0.3, 0.8), 15.0, 1.5, Vector2(0.25, 0.45), true, false)
+		fl.one_shot = false
+		fl.explosiveness = 0.0
+		fl.position = Vector3(0, 0.4, 0)
+		if n % 6 == 0:
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.6, 0.25)
+			l.light_energy = 1.8
+			l.omni_range = 7.0
+			l.position = Vector3(0, 0.5, 0)
+			t.add_child(l)
+	if _arrow_mat:
+		_arrow_mat.emission_enabled = true
+		_arrow_mat.emission = Color(1.0, 0.5, 0.1)
+		_arrow_mat.emission_energy_multiplier = 3.0
+
+
+# ------------------------------------------------------------------ kahramanın yayı ve tüfeği
+func _cycle_weapon() -> void:
+	Sfx.click()
+	var year := int(pb.get("year", 1299)) if not pb.is_empty() else 1299
+	var order := ["kilic", "yay"]
+	if year >= 1430 or GameData.TRIAL_ALL_OPEN:
+		order.append("tufek")
+	hero_weapon = order[(order.find(hero_weapon) + 1) % order.size()]
+	_wpn_btn.text = "SİLAH: " + {"kilic": "KILIÇ", "yay": "YAY", "tufek": "TÜFEK"}[hero_weapon]
+	if hero and hero.body:
+		hero.body.set_weapon({"kilic": "saber", "yay": "bow", "tufek": "musket"}[hero_weapon])
+
+
+func hero_shoot() -> void:
+	if not hero_alive() or _hero_cd > 0.0:
+		return
+	_hero_cd = 1.1 if hero_weapon == "yay" else 3.0
+	var fwd := -hero.global_transform.basis.z
+	var best: Unit = null
+	var bs := 1e9
+	for u in units:
+		if u.team != 1 or not u.alive:
+			continue
+		var to: Vector3 = u.global_position - hero.global_position
+		var d := to.length()
+		if d > 55.0 or d < 1.0:
+			continue
+		var ang := fwd.angle_to(Vector3(to.x, 0, to.z).normalized())
+		var sc := d + ang * 30.0
+		if ang < 0.7 and sc < bs:
+			bs = sc
+			best = u
+	var from := hero.global_position + Vector3(0, 2.2, 0)
+	if hero_weapon == "tufek":
+		sfx_at("w_dn_tufek", from, 2.0, 1.0)
+		rig.shake = maxf(rig.shake, 0.3)
+		if best and _rng.randf() < clampf(0.85 - from.distance_to(best.global_position) * 0.01, 0.35, 0.85):
+			best.take_hit(_rng.randf_range(55.0, 75.0), from)
+			_pop(_hit_label, "İSABET!", Color(1.0, 0.85, 0.4))
+		Cannon._particles(self, from + fwd * 0.8, 10, 1.4, Color(0.85, 0.85, 0.82, 0.6), Color(0.8, 0.8, 0.78), Vector2(0.5, 1.5), 20.0, 0.3, Vector2(0.5, 1.2), false)
+		return
+	if best == null:
+		return
+	var to2 := best.global_position + Vector3(0, 1.1, 0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _arrow_mesh
+	mi.material_override = _arrow_mat
+	add_child(mi)
+	_arrows.append([mi, from, to2, 0.0, from.distance_to(to2) / 40.0, 0, best, 0.75])
+	sfx_at("w_turk_yayi", from, -2.0, 1.0)

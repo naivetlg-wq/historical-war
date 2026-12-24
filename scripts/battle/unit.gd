@@ -130,6 +130,9 @@ func _die(from: Vector3) -> void:
 
 
 var fled := false
+var elev := 0.0                # sur üstünde duran okçunun yüksekliği
+var wall_pos := Vector3.ZERO
+var wall_seg: Dictionary = {}
 var _trail := 0.0
 var _step_d := 0.0
 
@@ -537,7 +540,7 @@ func _act(delta: float) -> void:
 			np = battle.push_out_of_cover(np)
 			if state != S.FLEE:
 				np = battle.clamp_to_field(np)
-			np.y = battle.world.height_at(np.x, np.z)
+			np.y = battle.world.height_at(np.x, np.z) + elev
 			global_position = np
 			if state == S.DRAG and drag_target and drag_target.dragged_by == self:
 				_face_to(global_position - dirv, delta)   # geri geri çeker

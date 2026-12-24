@@ -626,3 +626,23 @@ func _dead_tree(p: Vector3, rng: RandomNumberGenerator, mat: Material) -> void:
 		br.position = Vector3(cos(a) * 0.4, 2.6 + k * 0.35, sin(a) * 0.4)
 		br.rotation = Vector3(sin(a) * 0.8, 0, -cos(a) * 0.8)
 		t.add_child(br)
+
+
+
+## Gece savaşı: ay ışığı, karanlık ama görülebilir
+func set_night() -> void:
+	if sun:
+		sun.light_color = Color(0.55, 0.65, 0.95)
+		sun.light_energy = 0.32
+		sun.rotation_degrees = Vector3(-50.0, 60.0, 0.0)
+	if env and env.environment:
+		var e := env.environment
+		e.ambient_light_color = Color(0.25, 0.3, 0.45)
+		e.ambient_light_energy = 0.45
+		e.fog_light_color = Color(0.08, 0.1, 0.16)
+		if e.sky and e.sky.sky_material is ProceduralSkyMaterial:
+			var sm := e.sky.sky_material as ProceduralSkyMaterial
+			sm.sky_top_color = Color(0.02, 0.03, 0.08)
+			sm.sky_horizon_color = Color(0.08, 0.1, 0.18)
+			sm.ground_horizon_color = Color(0.06, 0.07, 0.1)
+			sm.ground_bottom_color = Color(0.02, 0.02, 0.03)

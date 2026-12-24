@@ -26,7 +26,7 @@ func setup(b: Node, t: int, pw: float, outfit: String, seed_: int, type := "topc
 	team = t
 	power = pw
 	unit_type = type
-	mortar = type == "humbaraci"
+	mortar = type == "humbaraci" or type == "mancinik"
 	_rng.seed = seed_
 	_reload = _rng.randf_range(3.0, 7.0)
 	_carriage = Node3D.new()
@@ -34,6 +34,10 @@ func setup(b: Node, t: int, pw: float, outfit: String, seed_: int, type := "topc
 	var wood := StandardMaterial3D.new(); wood.albedo_color = WOOD; wood.roughness = 0.9
 	var bronze := StandardMaterial3D.new(); bronze.albedo_color = BRONZE; bronze.metallic = 0.7; bronze.roughness = 0.35
 	var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.15, 0.15, 0.15); iron.metallic = 0.6; iron.roughness = 0.5
+	if type == "mancinik":
+		_build_trebuchet(wood, iron)
+		_add_crew(outfit)
+		return
 	var big: bool = type in ["balyemez", "sahra_topu"]
 	var L: float = (2.3 if big else 1.8) if not mortar else 0.9
 	# kundak: iki yan tahta ve uzun kuyruk
@@ -149,6 +153,10 @@ func setup(b: Node, t: int, pw: float, outfit: String, seed_: int, type := "topc
 		bl.material_override = iron
 		bl.position = Vector3(1.2 + (k % 2) * 0.2 + (0.1 if k == 3 else 0.0), 0.1 + (0.16 if k == 3 else 0.0), 1.45 + (k / 2) * 0.2 * (0 if k == 3 else 1))
 		add_child(bl)
+	_add_crew(outfit)
+
+
+func _add_crew(outfit: String) -> void:
 	# topçular
 	for i in 2:
 		var h := Humanoid.new()
@@ -180,8 +188,47 @@ func _process(delta: float) -> void:
 	_fire(tgt)
 
 
-## Düşmanın en kalabalık yerine nişan alır
+## Mancınık: ahşap çatı, uzun kol, karşı ağırlık sandığı
+var _arm: Node3D
+
+func _build_trebuchet(wood: Material, iron: Material) -> void:
+	for sx in [-0.8, 0.8]:
+		for sz in [-1.2, 1.2]:
+			var leg := MeshInstance3D.new()
+			var lm := BoxMesh.new(); lm.size = Vector3(0.22, 3.6, 0.22)
+			leg.mesh = lm; leg.material_override = wood
+			leg.position = Vector3(sx, 1.7, sz * 0.5)
+			leg.rotation.x = -sz * 0.28
+			_carriage.add_child(leg)
+	var base := MeshInstance3D.new()
+	var bb := BoxMesh.new(); bb.size = Vector3(2.0, 0.25, 3.2)
+	base.mesh = bb; base.material_override = wood; base.position.y = 0.15
+	_carriage.add_child(base)
+	var ax := MeshInstance3D.new()
+	var am := CylinderMesh.new(); am.top_radius = 0.09; am.bottom_radius = 0.09; am.height = 1.9
+	ax.mesh = am; ax.material_override = iron; ax.rotation.z = PI * 0.5; ax.position.y = 3.3
+	_carriage.add_child(ax)
+	_arm = Node3D.new()
+	_arm.position = Vector3(0, 3.3, 0)
+	_carriage.add_child(_arm)
+	var beam := MeshInstance3D.new()
+	var bm2 := BoxMesh.new(); bm2.size = Vector3(0.2, 0.2, 6.0)
+	beam.mesh = bm2; beam.material_override = wood; beam.position.z = 1.2
+	_arm.add_child(beam)
+	var cw := MeshInstance3D.new()
+	var cm := BoxMesh.new(); cm.size = Vector3(1.0, 1.0, 1.0)
+	cw.mesh = cm; cw.material_override = wood; cw.position = Vector3(0, -0.6, -1.6)
+	_arm.add_child(cw)
+	_arm.rotation.x = -0.5
+	_barrel = _arm
+
+
+## Düşmanın en kalabalık yerine nişan alır (kuşatmada önce surlara)
 func _pick_target() -> Vector3:
+	if battle.siege and team == 0:
+		var wt: Vector3 = battle.siege.target_for(global_position)
+		if wt != Vector3.INF:
+			return wt
 	var best := Vector3.INF
 	var bs := -1.0
 	for u in battle.units:
@@ -211,11 +258,19 @@ func _fire(tgt: Vector3) -> void:
 	tgt += Vector3(_rng.randf_range(-spread, spread), 0, _rng.randf_range(-spread, spread))
 	tgt.y = battle.world.height_at(tgt.x, tgt.z)
 	var muzzle: Vector3 = _barrel.global_position + (-global_transform.basis.z) * (1.3 if not mortar else 0.5) + Vector3(0, 0.15, 0)
-	_recoil = 0.45
+	_recoil = 0.45 if unit_type != "mancinik" else 0.0
+	if _arm:
+		var tw := create_tween()
+		tw.tween_property(_arm, "rotation:x", 1.2, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(_arm, "rotation:x", -0.5, 2.5)
 	for h in _crew:
 		h.flinch(_rng.randf_range(-1.0, 1.0))
-	_muzzle_fx(muzzle)
-	battle.sfx_at("cannon_fire", global_position, 8.0, _rng.randf_range(0.9, 1.05))
+	if unit_type != "mancinik":
+		_muzzle_fx(muzzle)
+		battle.sfx_at("cannon_fire", global_position, 8.0, _rng.randf_range(0.9, 1.05))
+	else:
+		muzzle = global_position + Vector3(0, 6.0, 0)
+		battle.sfx_at("sword_swing", global_position, 4.0, 0.4)
 	if battle.hero and global_position.distance_to(battle.hero.global_position) < 25.0:
 		battle.rig.shake = maxf(battle.rig.shake, 0.35)
 	var ball := MeshInstance3D.new()
@@ -247,14 +302,16 @@ func _update_balls(delta: float) -> void:
 
 func _explode(at: Vector3) -> void:
 	var r := 3.0 if not mortar else 3.8
-	battle.cannon_impact(self, at, r, (62.0 if not mortar else 55.0) * power)
+	var on_wall: bool = battle.siege != null and team == 0 and battle.siege.hit(at, (90.0 if unit_type == "mancinik" else 70.0) * power)
+	if not on_wall:
+		battle.cannon_impact(self, at, r, (62.0 if not mortar else 55.0) * power)
 	_impact_fx(at)
 	battle.sfx_at("cannon_fire", at, 4.0, _rng.randf_range(0.55, 0.7))
 
 
 # ------------------------------------------------------------------ efektler
 static func _particles(parent: Node, at: Vector3, amount: int, life: float, col_a: Color, col_b: Color, vel: Vector2, spread: float,
-		grav: float, size: Vector2, unshaded := true) -> CPUParticles3D:
+		grav: float, size: Vector2, unshaded := true, free := true) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.92
@@ -289,7 +346,8 @@ static func _particles(parent: Node, at: Vector3, amount: int, life: float, col_
 	parent.add_child(p)
 	p.global_position = at
 	p.emitting = true
-	p.get_tree().create_timer(life + 0.5, false).timeout.connect(p.queue_free)
+	if free:
+		p.get_tree().create_timer(life + 0.5, false).timeout.connect(p.queue_free)
 	return p
 
 

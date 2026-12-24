@@ -1488,6 +1488,23 @@ func _prebattle(sp: Dictionary) -> void:
 	if _ally_strength() > 0:
 		_text(box, "Yanındaki müttefikler: %d asker" % _ally_strength(), 20, Color(0.7, 1.0, 0.7))
 	var est := _auto_strengths(sp)
+	# kuşatma mı, huruç mu, gece mi
+	sp.night = randf() < 0.2
+	sp.siege = false
+	sp.near_town = false
+	if str(sp.target.get("type", "")) == "city":
+		var cc: Dictionary = map.cities[int(sp.target.idx)]
+		sp.near_town = true
+		if cc.kind in ["sehir", "hisar"]:
+			sp.siege = true
+			sp.wall = "stone" if (cc.kind == "sehir" or int(cc.size) >= 2) else "wood"
+			if est.y >= est.x * 0.95 and randf() < 0.5:
+				sp.siege = false
+				_text(box, "Düşman huruç yaptı! Surların önünde meydan savaşı olacak.", 20, Color(1, 0.7, 0.4))
+			else:
+				_text(box, "Kuşatma: %s sur. Mancınık ve topların önce surda gedik açmalı; gedik açılmadan hücum edemezsin." % ("taş" if sp.wall == "stone" else "ahşap"), 19, Color(1, 0.85, 0.6))
+	if sp.night:
+		_text(box, "Gece savaşı: meşaleler yanıyor, okçular alevli ok atacak.", 19, Color(0.7, 0.8, 1.0))
 	var pct := int(100.0 * pow(est.x, 1.3) / maxf(pow(est.x, 1.3) + pow(est.y, 1.3), 0.001))
 	_text(box, "Tahmini kazanma şansı: %%%d" % pct, 22, UI.GOLD)
 	var row := _grid(box, 2)
@@ -1519,6 +1536,7 @@ func _start_battle(sp: Dictionary, watch: bool) -> void:
 		"title": sp.title, "goal": sp.goal, "win_text": sp.win, "lose_text": sp.lose,
 		"watch": watch, "vet": _vet_levels(), "year": GameState.year_of(int(s.day)),
 		"biome": _battle_biome(party.position),
+		"siege": sp.get("siege", false), "wall": sp.get("wall", "wood"), "night": sp.get("night", false), "near_town": sp.get("near_town", false),
 	}
 	Sfx.stop_world()
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")
