@@ -86,7 +86,7 @@ func _ready() -> void:
 	# milletine ve çağa göre müzik
 	var _nt: String = str(GameData.NATIONS.get(str(GameState.sefer.get("nation", "tr")), GameData.NATIONS.tr)[5])
 	var _yr := GameState.year_of(int(GameState.sefer.get("day", 1)))
-	Sfx.music("%s_%s" % [_nt, "medieval" if _yr < 1550 else "modern"])
+	Sfx.music("game")
 	_update_hud()
 	if GameState.sefer.day == 1 and not GameState.sefer.get("intro_seen", false):
 		_show_intro()
@@ -308,6 +308,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _tap(sp: Vector2) -> void:
+	if Time.get_ticks_msec() < _tap_block_until:
+		return
 	var o := cam.project_ray_origin(sp)
 	var d := cam.project_ray_normal(sp)
 	var t := 0.0
@@ -504,7 +506,7 @@ func _choose_nation(nat: String) -> void:
 			continue
 		var base := int(f.rel) * 20
 		s.rel[f.id] = base + (40 if str(f.lang) == nat else 0)
-	Sfx.music(str(info[5]) + "_medieval")
+	Sfx.music("game")
 
 
 func _menu() -> void:
@@ -599,10 +601,13 @@ func _card(border: Color, width := 980.0) -> VBoxContainer:
 	return box
 
 
+var _tap_block_until := 0
 func _close_panel() -> void:
 	if panel:
 		panel.queue_free()
 	panel = null
+	# kapatan dokunuş haritaya geçip şehre yeniden girmesin
+	_tap_block_until = Time.get_ticks_msec() + 350
 	_update_hud()
 
 

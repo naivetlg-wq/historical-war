@@ -157,7 +157,7 @@ func _ready() -> void:
 	Sfx.start_world(world, hero)
 	Sfx.nature_boost = 4.0
 	var _cult: String = str(GameData.NATIONS.get(_player_nat(), GameData.NATIONS.tr)[5])
-	Sfx.music("%s_%s" % [_cult, "medieval" if int(pb.get("year", 1299)) < 1550 else "modern"])
+	Sfx.music("game")
 	_make_hud()
 	watch = bool(pb.get("watch", false))
 	if watch:
@@ -293,6 +293,9 @@ func _spawn_cannons(team: int, army: Dictionary) -> void:
 
 ## Gülle düştü: yakındaki düşmanlar yaralanır, kendi tarafımıza zarar yok
 func cannon_impact(c: Cannon, at: Vector3, r: float, dmg: float) -> void:
+	for oc in cannons:
+		if oc.team != c.team and not oc.dead and oc.global_position.distance_to(at) < r + 1.0:
+			oc.kill_crew(at)
 	for u in units:
 		if u.team == c.team or not u.alive:
 			continue
@@ -1916,3 +1919,9 @@ func _player_nat() -> String:
 	if pb.is_empty() or GameState.sefer.is_empty():
 		return "tr"
 	return str(GameState.sefer.get("nation", "tr"))
+
+
+
+func on_cannon_silenced(c: Cannon) -> void:
+	if c.team == 1:
+		_pop(_hit_label, UI.tr_("DÜŞMAN TOPU SUSTURULDU!"), UI.GOLD)

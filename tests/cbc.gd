@@ -13,4 +13,13 @@ func _ready():
 		if c.team == 0: t0 += 1
 		else: t1 += 1
 	print("CANNONS ", t0, " ", t1)
+	b.started = true
+	var ec = null
+	for c in b.cannons:
+		if c.team == 1: ec = c
+	b.hero.global_position = ec.global_position + Vector3(1.5, 0, 0)
+	for i in 400:
+		b.hero.global_position = ec.global_position + Vector3(1.5, 0, 0)
+		await get_tree().process_frame
+	print("SILENCED ", ec.dead)
 	get_tree().quit()

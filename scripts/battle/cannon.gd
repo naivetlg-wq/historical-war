@@ -15,6 +15,8 @@ var _barrel: Node3D
 var _carriage: Node3D
 var _recoil := 0.0
 var _crew: Array = []
+var dead := false              # topçuların hepsi öldü: top susar
+var _kill_t := 0.0
 var _balls: Array = []         # [node, from, to, t, dur, arc]
 
 const BRONZE := Color(0.62, 0.45, 0.2)
@@ -175,7 +177,10 @@ func _process(delta: float) -> void:
 	_recoil = move_toward(_recoil, 0.0, delta * 0.6)
 	_carriage.position.z = _recoil
 	_update_balls(delta)
-	if not battle.started or battle.ended:
+	if not battle.started or battle.ended or dead:
+		return
+	_check_attackers(delta)
+	if dead:
 		return
 	_reload -= delta
 	if _reload > 0.0:
@@ -186,6 +191,47 @@ func _process(delta: float) -> void:
 		return
 	_reload = _rng.randf_range(6.0, 9.0) if unit_type != "sahra_topu" else _rng.randf_range(4.0, 5.5)
 	_fire(tgt)
+
+
+## Düşman topun yanına gelirse topçuları keser (kahraman ya da askerler)
+func _check_attackers(delta: float) -> void:
+	var near := 0
+	if team == 1 and battle.hero_alive() and battle.hero.global_position.distance_to(global_position) < 3.6:
+		near += 2
+	for u in battle.units:
+		if u.team != team and u.alive and u.horse == null and u.global_position.distance_to(global_position) < 2.8:
+			near += 1
+		elif u.team != team and u.alive and u.horse != null and u.global_position.distance_to(global_position) < 3.6:
+			near += 2
+	if near == 0:
+		_kill_t = maxf(0.0, _kill_t - delta)
+		return
+	_kill_t += delta * float(near)
+	if _kill_t >= 1.4:
+		_kill_t = 0.0
+		kill_crew(battle.hero.global_position if team == 1 and battle.hero_alive() else global_position + Vector3(1, 0, 0))
+
+
+## Bir topçu ölür (kılıç ya da gülle); hepsi ölünce top susar
+func kill_crew(from: Vector3) -> void:
+	for h in _crew:
+		if h.get_meta("dead", false):
+			continue
+		h.set_meta("dead", true)
+		var dir: Vector3 = (h.global_position - from)
+		h.die(true, _rng.randf_range(-1.0, 1.0))
+		battle.blood(h.global_position + Vector3(0, 1.1, 0), from)
+		battle.blood_stain(h.global_position, 0.8)
+		battle.sfx_at("hit_flesh", h.global_position, 2.0, _rng.randf_range(0.9, 1.1))
+		break
+	var alive := 0
+	for h in _crew:
+		if not h.get_meta("dead", false):
+			alive += 1
+	if alive == 0:
+		dead = true
+		if battle.has_method("on_cannon_silenced"):
+			battle.on_cannon_silenced(self)
 
 
 ## Mancınık: ahşap çatı, uzun kol, karşı ağırlık sandığı

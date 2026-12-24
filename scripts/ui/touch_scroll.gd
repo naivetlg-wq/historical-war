@@ -10,6 +10,7 @@ var _down := false
 var _moved := 0.0
 var _locked: Array = []
 var _last_y := 0.0
+var _start_y := 0.0
 
 
 static func attach(s: ScrollContainer, fit_ := false) -> TouchScroll:
@@ -17,7 +18,7 @@ static func attach(s: ScrollContainer, fit_ := false) -> TouchScroll:
 	t.sc = s
 	t.fit = fit_
 	s.add_child(t)
-	s.scroll_deadzone = 8
+	s.scroll_deadzone = 24
 	return t
 
 
@@ -47,6 +48,7 @@ func _input(e: InputEvent) -> void:
 				_down = true
 				_moved = 0.0
 				_last_y = pos.y
+				_start_y = pos.y
 		else:
 			_down = false
 			if not _locked.is_empty():
@@ -60,9 +62,14 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag and _down:
 		var dy: float = e.position.y - _last_y
 		_last_y = e.position.y
-		_moved += absf(dy)
+		# parmak titremesi tıklamayı bozmasın: basılan yerden gerçekten uzaklaşınca kaydırma sayılır
+		_moved = absf(e.position.y - _start_y)
+		var vb := sc.get_v_scroll_bar()
+		var can_scroll: bool = vb != null and vb.max_value > vb.page + 1.0
+		if not can_scroll or _moved < 22.0:
+			return
 		sc.scroll_vertical = int(sc.scroll_vertical - dy)
-		if _moved > 12.0 and _locked.is_empty():
+		if _locked.is_empty():
 			for b in sc.find_children("*", "BaseButton", true, false):
 				if not b.disabled:
 					b.disabled = true
