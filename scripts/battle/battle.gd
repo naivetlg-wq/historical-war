@@ -88,7 +88,7 @@ func _ready() -> void:
 	_rng.seed = 1071
 	pb = GameState.pending_battle
 	GameState.pending_battle = {}
-	field_cap = [40, 50, 60][clampi(int(GameState.settings.quality), 0, 2)]
+	field_cap = 60
 	if not pb.is_empty():
 		enemy_outfit = str(pb.outfit)
 		if enemy_outfit == "turk_medieval":
@@ -251,8 +251,8 @@ func _spawn_armies() -> void:
 		_spawn_cannons(team, army)
 	if trench:
 		for t in 2:
-			var w: float = maxf(_archer_count[t], 12) * FILE_W * 1.25 + 8.0
-			world.add_trench(anchors[t] + facings[t] * 1.3, facings[t], w)
+			var w: float = maxf(maxf(_archer_count[t], 12) * FILE_W * 1.25 + 8.0, 76.0)
+			world.add_trench(anchors[t] + facings[t] * 0.25, facings[t], w)
 	if siege:
 		_place_wall_archers()
 	elif not pb.is_empty() and pb.get("near_town", false):
@@ -269,7 +269,8 @@ func _spawn_cannons(team: int, army: Dictionary) -> void:
 	# toplar ve mancınıklar sadece şehir kuşatmasında
 	# toplar: harita oyununda sadece kuşatmada; Savaş Modu'nda (arkadaşla) alınırsa her iki tarafta
 	var custom: bool = not pb.is_empty() and pb.get("custom", false)
-	if not custom and (siege == null or team == 1):
+	# siper savaşında (1700 sonrası) toplar iki tarafta da ordunun gerisinde
+	if not custom and not trench and (siege == null or team == 1):
 		return
 	var list: Array = ["mancinik", "mancinik"] if siege != null and team == 0 else []
 	for t in army:
@@ -281,6 +282,10 @@ func _spawn_cannons(team: int, army: Dictionary) -> void:
 	var side := Vector3(-f.z, 0, f.x)
 	var base: Vector3 = (CENTER + Vector3(0, 0, 27)) if team == 0 else anchors[team] - f * 7.0
 	var w: float = maxf(6.0, clampi(_melee_count[team], 1, 8) * FILE_W * 0.5) + 6.0
+	var behind: bool = siege == null
+	if behind:
+		# saha ve siper savaşında toplar ordunun arkasında, tek hat
+		base = anchors[team] - f * 17.0
 	for i in list.size():
 		var c := Cannon.new()
 		add_child(c)
@@ -289,6 +294,8 @@ func _spawn_cannons(team: int, army: Dictionary) -> void:
 		c.setup(self, team, float(info[2]), str(info[1]), _next_seed, str(list[i]))
 		var sg := -1.0 if i % 2 == 0 else 1.0
 		var p: Vector3 = base + side * sg * (w + (i / 2) * 4.5) - f * ((i / 2) * 1.5)
+		if behind:
+			p = base + side * (float(i) - float(list.size() - 1) * 0.5) * 6.0
 		p.y = world.height_at(p.x, p.z)
 		c.global_position = p
 		c.rotation.y = atan2(-f.x, -f.z)
@@ -1734,6 +1741,7 @@ func _draw_minimap() -> void:
 
 # ------------------------------------------------------------------ döngü
 func _process(delta: float) -> void:
+	_update_aim(delta)
 	_t += delta
 	_build_grid()
 	_hero_cd -= delta
@@ -1880,20 +1888,7 @@ func hero_shoot() -> void:
 		return
 	_hero_cd = 1.1 if hero_weapon == "yay" else 3.0
 	var fwd := -hero.global_transform.basis.z
-	var best: Unit = null
-	var bs := 1e9
-	for u in units:
-		if u.team != 1 or not u.alive:
-			continue
-		var to: Vector3 = u.global_position - hero.global_position
-		var d := to.length()
-		if d > 55.0 or d < 1.0:
-			continue
-		var ang := fwd.angle_to(Vector3(to.x, 0, to.z).normalized())
-		var sc := d + ang * 30.0
-		if ang < 0.7 and sc < bs:
-			bs = sc
-			best = u
+	var best: Unit = _ranged_target()
 	var from := hero.global_position + Vector3(0, 2.2, 0)
 	if hero_weapon == "tufek":
 		sfx_at("w_dn_tufek", from, 2.0, 1.0)
@@ -1937,3 +1932,63 @@ func _player_nat() -> String:
 func on_cannon_silenced(c: Cannon) -> void:
 	if c.team == 1:
 		_pop(_hit_label, UI.tr_("DÜŞMAN TOPU SUSTURULDU!"), UI.GOLD)
+
+
+
+## Yay/tüfekte kahramanın vuracağı düşman: önündeki en yakın (nişan işareti de bunu gösterir)
+func _ranged_target() -> Unit:
+	if not hero_alive():
+		return null
+	var fwd := -hero.global_transform.basis.z
+	var best: Unit = null
+	var bs := 1e9
+	for u in units:
+		if u.team != 1 or not u.alive:
+			continue
+		var to: Vector3 = u.global_position - hero.global_position
+		var d := to.length()
+		if d > 55.0 or d < 1.0:
+			continue
+		var ang := fwd.angle_to(Vector3(to.x, 0, to.z).normalized())
+		var sc := d + ang * 30.0
+		if ang < 0.7 and sc < bs:
+			bs = sc
+			best = u
+	return best
+
+
+var _aim: Node3D
+var _aim_t := 0.0
+var _aim_u: Unit
+
+## Nişan işareti: menzilli silah kuşanılınca hedef düşmanın başı üstünde kırmızı işaret
+func _update_aim(delta: float) -> void:
+	if _aim == null:
+		_aim = Node3D.new()
+		add_child(_aim)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.2, 0.12)
+		mat.no_depth_test = true
+		mat.render_priority = 10
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new(); tm.inner_radius = 0.42; tm.outer_radius = 0.55; tm.rings = 20; tm.ring_segments = 4
+		ring.mesh = tm; ring.material_override = mat
+		_aim.add_child(ring)
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.22; cm.bottom_radius = 0.0; cm.height = 0.45; cm.radial_segments = 8
+		cone.mesh = cm; cone.material_override = mat
+		cone.position = Vector3(0, 0.75, 0)
+		_aim.add_child(cone)
+		_aim.visible = false
+	var ranged: bool = hero_weapon in ["yay", "tufek"] and hero_alive() and not ended
+	_aim_t -= delta
+	if _aim_t <= 0.0:
+		_aim_t = 0.1
+		_aim_u = _ranged_target() if ranged else null
+	if _aim_u == null or not is_instance_valid(_aim_u) or not _aim_u.alive:
+		_aim.visible = false
+		return
+	_aim.visible = true
+	_aim.global_position = _aim_u.global_position + Vector3(0, 2.6 + sin(Time.get_ticks_msec() * 0.006) * 0.12, 0)
+	_aim.rotation.y += delta * 2.5

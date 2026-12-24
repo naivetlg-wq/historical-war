@@ -552,68 +552,80 @@ func follow_snow(p: Vector3) -> void:
 
 ## Siper hattı: toprak yığını, kum torbaları ve önde kazıklar
 func add_trench(center: Vector3, facing: Vector3, width: float) -> void:
-	# yere kazılmış hendek: koyu çukur tabanı, iki yanda kazı duvarı, önde alçak toprak set
+	# askeri siper: önde göğüs hizası kum torbası duvarı, arkada alçak toprak set,
+	# içte tahta perdeler ve tahta zemin; askerler arada durur, torbaların üstünden ateş eder
 	var side := Vector3(-facing.z, 0, facing.x)
 	var snow := biome == "kar"
-	var pit := _mat(Color(0.13, 0.09, 0.06) if not snow else Color(0.32, 0.3, 0.3), 1.0)
-	var wall := _mat(Color(0.3, 0.22, 0.15) if not snow else Color(0.55, 0.53, 0.55), 1.0)
-	var dirt := _mat(Color(0.4, 0.31, 0.21) if not snow else Color(0.82, 0.82, 0.85), 0.95)
-	var plank := _mat(Color(0.33, 0.23, 0.14))
-	var stake := _mat(Color(0.34, 0.24, 0.16))
-	var rock := _rock_mesh(7)
 	var rot := atan2(side.x, side.z) + PI * 0.5
-	var seg := 2.0
+	var bag_m := _mat(Color(0.62, 0.55, 0.4) if not snow else Color(0.72, 0.7, 0.66), 0.95)
+	var bag_m2 := _mat(Color(0.52, 0.46, 0.33) if not snow else Color(0.62, 0.6, 0.57), 0.95)
+	var dirt := _mat(Color(0.3, 0.23, 0.16) if not snow else Color(0.85, 0.85, 0.88), 0.97)
+	var wood := _mat(Color(0.36, 0.25, 0.15), 0.9)
+	var floor_m := _mat(Color(0.18, 0.13, 0.09) if not snow else Color(0.4, 0.38, 0.36), 1.0)
+	# kum torbaları (MultiMesh): 5 sıra yüksek, 2 sıra kalın, şaşırtmalı
+	var bag := BoxMesh.new(); bag.size = Vector3(0.62, 0.22, 0.36)
+	var per_row := int(width / 0.6)
+	for layer in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = bag
+		var rows := 5 if layer == 0 else 4
+		mm.instance_count = per_row * rows
+		var k := 0
+		for r in rows:
+			for i in per_row:
+				var t := (float(i) + (0.5 if r % 2 == 1 else 0.0)) * 0.6 - width * 0.5
+				var p := center + side * t + facing * (1.05 + layer * 0.36)
+				p.y = height_at(p.x, p.z) + 0.11 + r * 0.215
+				var bs := Basis(Vector3.UP, rot + randf_range(-0.06, 0.06)).scaled(Vector3(1.0, randf_range(0.9, 1.1), 1.0))
+				mm.set_instance_transform(k, Transform3D(bs, p))
+				k += 1
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = bag_m if layer == 0 else bag_m2
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mi)
+	var seg := 4.0
 	var n := int(width / seg) + 1
 	for i in n:
 		var t := (float(i) / maxf(n - 1, 1) - 0.5) * width
 		var p := center + side * t
 		p.y = height_at(p.x, p.z)
-		# çukurun karanlık tabanı (yere yapışık, içi derin görünür)
+		# tahta zemin (koyu, çamurlu)
 		var fl := MeshInstance3D.new()
-		var fm := BoxMesh.new(); fm.size = Vector3(seg + 0.15, 0.04, 1.5)
-		fl.mesh = fm
-		fl.material_override = pit
-		fl.position = p + Vector3(0, 0.03, 0)
-		fl.rotation.y = rot
+		var fm := BoxMesh.new(); fm.size = Vector3(seg + 0.1, 0.06, 3.3)
+		fl.mesh = fm; fl.material_override = floor_m
+		fl.position = p - facing * 0.75 + Vector3(0, 0.04, 0); fl.rotation.y = rot
 		add_child(fl)
-		# ön ve arka kazı duvarları (toprak kenarı)
-		for k in [-1.0, 1.0]:
-			var w := MeshInstance3D.new()
-			var wm := BoxMesh.new(); wm.size = Vector3(seg + 0.15, 0.12, 0.22)
-			w.mesh = wm
-			w.material_override = wall
-			w.position = p + facing * float(k) * 0.82 + Vector3(0, 0.05, 0)
-			w.rotation.y = rot
-			add_child(w)
-		# önde kazıdan çıkan alçak toprak set
-		var mi := MeshInstance3D.new()
-		mi.mesh = rock
-		mi.material_override = dirt
-		mi.scale = Vector3(1.5, 0.26, 0.8)
-		mi.rotation.y = rot + randf_range(-0.1, 0.1)
-		mi.position = p + facing * 1.25 + Vector3(0, -0.04, 0)
-		add_child(mi)
-		# siper içinde tahta perde direkleri
-		if i % 2 == 0:
-			var b := MeshInstance3D.new()
-			var bm := BoxMesh.new(); bm.size = Vector3(0.1, 0.5, 0.1)
-			b.mesh = bm
-			b.material_override = plank
-			b.position = p + facing * 0.72 + Vector3(0, 0.1, 0)
-			add_child(b)
-		# önde çapraz kazıklar
-		if i % 3 == 1:
-			for k in [-1.0, 1.0]:
-				var s := MeshInstance3D.new()
+		# arka toprak set (paradoz)
+		var bk := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(seg + 0.2, 0.75, 1.1)
+		bk.mesh = bm; bk.material_override = dirt
+		bk.position = p - facing * 2.95 + Vector3(0, 0.3, 0); bk.rotation.y = rot
+		add_child(bk)
+		# tahta perde direkleri ve kalaslar (torba duvarının iç yüzü)
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new(); pm.size = Vector3(0.12, 1.35, 0.12)
+		post.mesh = pm; post.material_override = wood
+		post.position = p + facing * 0.82 + Vector3(0, 0.67, 0)
+		add_child(post)
+		var plank := MeshInstance3D.new()
+		var plm := BoxMesh.new(); plm.size = Vector3(seg, 0.5, 0.05)
+		plank.mesh = plm; plank.material_override = wood
+		plank.position = p + facing * 0.84 + Vector3(0, 0.35, 0); plank.rotation.y = rot
+		add_child(plank)
+		# önde dikenli kazık engeli
+		if i % 2 == 1:
+			for kk in [-1.0, 1.0]:
+				var sk := MeshInstance3D.new()
 				var sm := CylinderMesh.new(); sm.top_radius = 0.02; sm.bottom_radius = 0.07; sm.height = 1.9; sm.radial_segments = 5
-				s.mesh = sm
-				s.material_override = stake
-				var sp: Vector3 = p + facing * 3.2 + side * float(k) * 0.35
+				sk.mesh = sm; sk.material_override = wood
+				var sp: Vector3 = p + facing * 4.2 + side * float(kk) * 0.35
 				sp.y = height_at(sp.x, sp.z) + 0.6
-				s.position = sp
-				s.rotate_object_local(Vector3.RIGHT, -0.8)
-				s.rotate(Vector3.UP, atan2(side.x, side.z) + k * 0.5)
-				add_child(s)
+				sk.position = sp
+				sk.rotate_object_local(Vector3.RIGHT, -0.8)
+				sk.rotate(Vector3.UP, atan2(side.x, side.z) + kk * 0.5)
+				add_child(sk)
 		covers.append([p, 0.7])
 
 
