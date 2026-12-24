@@ -126,7 +126,19 @@ func refresh_label() -> void:
 	_label.text = UI.tr_("%s (%d)" % [title, size])
 
 
+static var _path_frame := -1
+static var _path_count := 0
+
 func _pick_target() -> void:
+	# yol arama pahalı: bir karede en fazla 2 birlik yol arar, diğerleri sonraki karelere kalır (takılma olmasın)
+	var fr := Engine.get_process_frames()
+	if fr != _path_frame:
+		_path_frame = fr
+		_path_count = 0
+	if _path_count >= 2:
+		_wait = 0.05
+		return
+	_path_count += 1
 	var dest := home
 	if not lord.is_empty() and goal_fn.is_valid():
 		var g: Dictionary = goal_fn.call(lord, position)

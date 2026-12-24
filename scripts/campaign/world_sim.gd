@@ -255,6 +255,16 @@ func garrison(ci: int) -> int:
 	return int(s.garrison.get(nm, garrison_default(ci)))
 
 
+func garrison_wounded(ci: int) -> int:
+	return int(s.get("garrison_w", {}).get(c.map.cities[ci].name, 0))
+
+
+func add_garrison_wounded(ci: int, n: int) -> void:
+	var gw: Dictionary = s.get("garrison_w", {})
+	gw[c.map.cities[ci].name] = maxi(0, int(gw.get(c.map.cities[ci].name, 0)) + n)
+	s.garrison_w = gw
+
+
 func set_garrison(ci: int, n: int) -> void:
 	s.garrison[c.map.cities[ci].name] = maxi(0, n)
 
@@ -347,8 +357,21 @@ func daily() -> void:
 		elif int(l.size) > 0 and int(l.size) < int(l.max):
 			l.size = mini(int(l.max), int(l.size) + 2)
 			c.refresh_lord(l)
-	# garnizonlar dolar
+	# şehirdeki yaralılar iyileşip garnizona katılır
+	var gw: Dictionary = s.get("garrison_w", {})
+	for nm in gw.keys():
+		var ci2: int = c.city_index(nm)
+		var n: int = int(gw[nm])
+		var heal: int = maxi(1, int(ceil(n / 6.0)))
+		if ci2 >= 0:
+			s.garrison[nm] = int(s.garrison.get(nm, garrison_default(ci2))) + heal
+		gw[nm] = n - heal
+		if int(gw[nm]) <= 0:
+			gw.erase(nm)
+	# garnizonlar dolar (yaralısı olan şehir yeni asker almaz, yaralılarını bekler)
 	for nm in s.garrison.keys():
+		if gw.has(nm):
+			continue
 		var ci: int = c.city_index(nm)
 		if ci >= 0:
 			var d := garrison_default(ci)

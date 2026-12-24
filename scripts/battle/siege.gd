@@ -14,6 +14,7 @@ var _rng := RandomNumberGenerator.new()
 var _fires: Array = []
 
 const SEG_W := 6.0
+var stairs: Array = []     # [sur üstü, yer] çiftleri: surdan iniş merdivenleri
 
 
 func build(b, center: Vector3, facing: Vector3, width: float, stone_: bool, cult: String) -> void:
@@ -87,7 +88,51 @@ func build(b, center: Vector3, facing: Vector3, width: float, stone_: bool, cult
 			battle.world.covers.append(c)
 			rec.covers.append(c)
 		segments.append(rec)
+		# her 5 parçada bir surun iç yüzüne taş merdiven
+		if i % 5 == 2:
+			_make_stair(p, facing, h)
 	_make_town(center, facing, width)
+
+
+func _make_stair(p: Vector3, facing: Vector3, h: float) -> void:
+	var top: Vector3 = p + Vector3(0, (h - 0.6) if stone else (h - 1.0), 0) - facing * 0.4
+	var run := h * 1.3
+	var bottom: Vector3 = p - facing * 0.9 + wall_dir * run
+	bottom.y = battle.world.height_at(bottom.x, bottom.z)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.55, 0.5, 0.44) if stone else Color(0.36, 0.25, 0.15)
+	m.roughness = 0.95
+	var steps := int(h / 0.35)
+	for k in steps:
+		var f := float(k) / float(steps)
+		var st := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(run / steps + 0.05, 0.35, 1.1)
+		st.mesh = bm; st.material_override = m
+		var sp: Vector3 = (p - facing * 1.45 + wall_dir * (run * (1.0 - f))) 
+		sp.y = bottom.y + h * f * 0.95 + 0.17
+		st.global_position = sp
+		st.rotation.y = atan2(wall_dir.x, wall_dir.z) + PI * 0.5
+		add_child(st)
+		# basamağın altı dolu taş
+		if stone and k % 2 == 0:
+			var fill := MeshInstance3D.new()
+			var fb := BoxMesh.new(); fb.size = Vector3(run / steps * 2.0, maxf(0.1, h * f * 0.95), 1.1)
+			fill.mesh = fb; fill.material_override = m
+			fill.global_position = Vector3(sp.x, bottom.y + h * f * 0.95 * 0.5, sp.z)
+			fill.rotation.y = st.rotation.y
+			add_child(fill)
+	stairs.append([top + wall_dir * 0.5, bottom - facing * 1.0])
+
+
+## En yakın merdiven (sur üstü -> yer)
+func stair_for(at: Vector3) -> Array:
+	var best: Array = []
+	var bd := 1e9
+	for st in stairs:
+		var d: float = at.distance_to(st[0])
+		if d < bd:
+			bd = d; best = st
+	return best
 
 
 func _roof_mat() -> StandardMaterial3D:
@@ -109,9 +154,10 @@ func _make_town(center: Vector3, facing: Vector3, width: float) -> void:
 	wallm.albedo_color = Color(0.86, 0.8, 0.68) if culture in ["ar", "fa", "el", "it"] else Color(0.7, 0.6, 0.48)
 	var roof := _roof_mat()
 	var flat: bool = culture in ["ar", "fa"]
-	for i in 26:
+	var nh := int(width / 2.6)
+	for i in nh:
 		var t := _rng.randf_range(-width * 0.5, width * 0.5)
-		var back := _rng.randf_range(6.0, 26.0)
+		var back := _rng.randf_range(6.0, 34.0)
 		var p: Vector3 = center + wall_dir * t - facing * back
 		p.y = battle.world.height_at(p.x, p.z)
 		var house := Node3D.new()
@@ -120,7 +166,7 @@ func _make_town(center: Vector3, facing: Vector3, width: float) -> void:
 		house.rotation.y = atan2(wall_dir.x, wall_dir.z) + _rng.randf_range(-0.2, 0.2)
 		var sx := _rng.randf_range(3.0, 5.0)
 		var sz := _rng.randf_range(3.0, 4.5)
-		var hh := _rng.randf_range(2.8, 4.5)
+		var hh := _rng.randf_range(2.8, 4.5) * (1.6 if i % 4 == 0 else 1.0)   # bazıları iki katlı
 		var b := MeshInstance3D.new()
 		var bm := BoxMesh.new(); bm.size = Vector3(sx, hh, sz)
 		b.mesh = bm; b.material_override = wallm; b.position.y = hh * 0.5
@@ -134,6 +180,25 @@ func _make_town(center: Vector3, facing: Vector3, width: float) -> void:
 			r.mesh = pm; r.position.y = hh + 0.8
 		r.material_override = roof
 		house.add_child(r)
+		# pencereler
+		for wi in 2:
+			var wn := MeshInstance3D.new()
+			var wm := BoxMesh.new(); wm.size = Vector3(0.6, 0.8, 0.06)
+			wn.mesh = wm
+			var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.12, 0.08, 0.05)
+			wn.material_override = dm
+			wn.position = Vector3(-sx * 0.25 + wi * sx * 0.5, hh * 0.6, sz * 0.5 + 0.02)
+			house.add_child(wn)
+		# minare ya da çan kulesi
+		if i % 23 == 5:
+			var tw := MeshInstance3D.new()
+			var tcm := CylinderMesh.new(); tcm.top_radius = 0.5; tcm.bottom_radius = 0.6; tcm.height = hh + 9.0; tcm.radial_segments = 8
+			tw.mesh = tcm; tw.material_override = wallm; tw.position = Vector3(sx * 0.6, (hh + 9.0) * 0.5, 0)
+			house.add_child(tw)
+			var cap := MeshInstance3D.new()
+			var ccm := CylinderMesh.new(); ccm.top_radius = 0.0; ccm.bottom_radius = 0.7; ccm.height = 2.0; ccm.radial_segments = 8
+			cap.mesh = ccm; cap.material_override = roof; cap.position = Vector3(sx * 0.6, hh + 10.0, 0)
+			house.add_child(cap)
 		# kubbe ya da kilise kulesi
 		if i % 9 == 0:
 			var d := MeshInstance3D.new()

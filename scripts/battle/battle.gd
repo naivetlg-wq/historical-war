@@ -110,7 +110,7 @@ func _ready() -> void:
 		rallies = [CENTER + Vector3(0, 0, 50), CENTER + Vector3(0, 0, -46)]
 		siege = Siege.new()
 		add_child(siege)
-		siege.build(self, CENTER + Vector3(0, 0, -12), Vector3(0, 0, 1), 72.0, str(pb.get("wall", "stone")) == "stone", enemy_lang)
+		siege.build(self, CENTER + Vector3(0, 0, -12), Vector3(0, 0, 1), 216.0, str(pb.get("wall", "stone")) == "stone", enemy_lang)
 	elif trench:
 		# cephe savaşı: iki siper hattı, arası açık alan
 		anchors = [CENTER + Vector3(0, 0, 32), CENTER + Vector3(0, 0, -34)]
@@ -1011,8 +1011,8 @@ func blood_stain(at: Vector3, s := 1.0) -> void:
 ## Savaş alanının dışına çıkılmaz
 func clamp_to_field(p: Vector3) -> Vector3:
 	var d := Vector2(p.x - CENTER.x, p.z - CENTER.z)
-	if d.length() > 74.0:
-		d = d.normalized() * 74.0
+	if d.length() > 92.0:
+		d = d.normalized() * 92.0
 		p.x = CENTER.x + d.x
 		p.z = CENTER.z + d.y
 	return p
@@ -1891,10 +1891,8 @@ func _place_wall_archers() -> void:
 func on_breach(sg: Dictionary) -> void:
 	for u in units:
 		if u.wall_seg == sg:
-			u.wall_pos = Vector3.ZERO
-			u.wall_seg = {}
-			u.elev = 0.0
-			u.take_hit(30.0, sg.pos)
+			# yıkılan parçanın üstündekiler merdivenden iner (düşmez)
+			u.start_descend(siege.stair_for(u.global_position))
 	anchors[1] = (sg.pos as Vector3) - Vector3(0, 0, 4)
 	_pop(_hit_label, "SURDA GEDİK AÇILDI! HÜCUM!", UI.GOLD)
 	Sfx.play("war_horn", -6.0)

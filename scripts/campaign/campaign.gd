@@ -223,6 +223,15 @@ func _new_day() -> void:
 	s.day = int(s.day) + 1
 	var total := GameData.army_total(s.army)
 	var eat := maxi(1, int(total / 10))
+	# yaralılar iyileşir: her gün yaklaşık yedide biri orduya döner
+	var wd: Dictionary = s.get("wounded", {})
+	for k in wd.keys():
+		var n: int = int(wd[k])
+		var heal: int = maxi(1, int(ceil(n / 7.0))) if n > 0 else 0
+		s.army[k] = int(s.army.get(k, 0)) + heal
+		wd[k] = n - heal
+		if int(wd[k]) <= 0:
+			wd.erase(k)
 	s.food = maxi(0, int(s.food) - eat)
 	if int(s.food) == 0 and int(s.day) % 3 == 0 and total > 4:
 		_lose_random(1)
@@ -245,11 +254,16 @@ func _new_day() -> void:
 		s.gold = int(s.gold) + int(income * (1.5 if "akce" in s.tech_seen else 1.0) * 0.6)
 	if (int(s.day) - 1) % GameState.DAYS_PER_YEAR == 0:
 		toast("Yıl %d" % GameState.year_of(int(s.day)))
-	world.daily()
+	# dünya simülasyonu bir sonraki karede çalışır (aynı karede yük birikip takılmasın)
+	if is_inside_tree():
+		get_tree().process_frame.connect(func(): world.daily(); _update_hud(), CONNECT_ONE_SHOT)
+	else:
+		world.daily()
 	s.pos = [party.position.x, party.position.z]
 	_update_hud()
 	_check_tech()
-	if int(s.day) % 5 == 0:
+	# otomatik kayıt yolda değil, şehre girince yapılır (yürürken takılma olmasın); yine de 20 günde bir
+	if int(s.day) % 20 == 0:
 		GameState.save_sefer()
 
 
@@ -432,7 +446,11 @@ func _update_hud() -> void:
 	_refresh_player_realm()
 	var s: Dictionary = GameState.sefer
 	_date.text = UI.tr_("%d · %s · Gün %d" % [GameState.year_of(int(s.day)), GameState.season_name(int(s.day)), int(s.day)])
-	_stats.text = UI.tr_("%s Bey   ·   Altın %d   ·   Erzak %d\nOrdu %d/%d: %s" % [str(s.hero.name), int(s.gold), int(s.food), GameData.army_total(s.army), GameState.army_cap(), GameData.army_text(s.army)])
+	var wn := 0
+	for wk in s.get("wounded", {}):
+		wn += int(s.wounded[wk])
+	var arm := str(GameData.army_total(s.army)) + ("+%d" % wn if wn > 0 else "")
+	_stats.text = UI.tr_("%s   ·   Altın %d   ·   Erzak %d\nOrdu %s/%d: %s" % [_hn(), int(s.gold), int(s.food), arm, GameState.army_cap(), GameData.army_text(s.army)])
 
 
 func toast(t: String) -> void:
@@ -806,6 +824,8 @@ func _honor(d: int, why := "") -> void:
 
 # ------------------------------------------------------------------ şehir: karşına şehrin sahibi/yöneticisi çıkar
 func _arrive(ci: int) -> void:
+	_check_quest_arrive(ci)
+	GameState.save_sefer()
 	var c: Dictionary = map.cities[ci]
 	var f: Dictionary = map.faction(c.owner)
 	GameState.sefer.pos = [party.position.x, party.position.z]
@@ -827,10 +847,11 @@ func _arrive(ci: int) -> void:
 		"title": "%s · %s · %s%s" % [role, c.name, kind_name, "" if own else " · " + str(f.name)],
 		"weapon": "" if c.kind in ["koy", "oba"] else "sword"}
 	if own:
-		person.greet = "Hoş geldin beyim! Oba seni bekliyordu."
+		person.greet = "Hoş geldin %s! Halkın seni bekliyordu." % _lordw()
 		person.name = "Kethüda %s" % _person_name("tr", c.name.hash())
 	var gar := world.garrison(ci)
-	person.say = "Burada %d asker var. %s" % [gar, "Emrindeyiz." if own else ("Ne istiyorsun?" if at_war(c.owner) else "Ne için geldin?")]
+	var gw0: int = world.garrison_wounded(ci)
+	person.say = "Burada %s asker var. %s" % [str(gar) + ("+%d" % gw0 if gw0 > 0 else ""), "Emrindeyiz." if own else ("Ne istiyorsun?" if at_war(c.owner) else "Ne için geldin?")]
 	var t := _talk(person)
 	var hostile := at_war(c.owner)
 	if not hostile:
@@ -852,7 +873,7 @@ func _arrive(ci: int) -> void:
 					var tp: String = "atli_okcu" if c.kind == "oba" else "yaya"
 					if n > 0:
 						GameState.sefer.army[tp] = int(GameState.sefer.army.get(tp, 0)) + n
-					t.say.text = UI.tr_("“Peki beyim. %d yiğidimiz seninle gelsin, kılıçları sana emanet.”" % n)
+					t.say.text = UI.tr_("“Peki %s. %d yiğidimiz seninle gelsin, kılıçları sana emanet.”" % [_lordw(), n])
 					_update_hud()
 				else:
 					add_rel(c.owner, -3)
@@ -878,6 +899,8 @@ func _arrive(ci: int) -> void:
 				t.say.text = UI.tr_("“Surlarımız sağlam, okçularımız hazır. Gel de al!”"))
 	if not own:
 		_opt(t, "Haber sor", func(): t.say.text = UI.tr_(_news_text(c.owner)))
+		if not own:
+			_opt(t, "GÖREV İSTE", func(): t.say.text = UI.tr_("“%s”" % _give_quest(c.owner, ci)))
 		var mine := GameData.army_total(GameState.sefer.army) + _ally_strength()
 		var need := 0
 		if c.kind == "sehir" or (c.kind == "hisar" and int(c.size) >= 2):
@@ -910,7 +933,7 @@ func _news_text(fid: String) -> String:
 		if world._faction_alive(str(r.fid)):
 			parts.append("%s ayaklanmış (karşı oldukları: %s)." % [str(map.faction(r.fid).name), str(map.faction(r.parent).name)])
 	if parts.is_empty():
-		return "“Bu ara yollar sakin, beyim.”"
+		return "“Bu ara yollar sakin, %s.”" % _lordw()
 	return "“" + " ".join(parts.slice(0, 4)) + "”"
 
 
@@ -1082,11 +1105,11 @@ func _diplomacy(fid: String, ci: int) -> void:
 	var f: Dictionary = map.faction(fid)
 	var s: Dictionary = GameState.sefer
 	var hero_name: String = str(s.hero.name)
-	var say := "%s Bey, huzuruma neden geldin?" % hero_name
+	var say := "%s, huzuruma neden geldin?" % _hn()
 	if at_war(fid):
-		say = "Topraklarımı yakan %s Bey cesaret edip karşıma çıkmış. Söyle bakalım." % hero_name
+		say = "Topraklarımı yakan %s cesaret edip karşıma çıkmış. Söyle bakalım." % _hn()
 	elif fid in s.allies:
-		say = "Müttefikim %s Bey, hoş geldin. Sözümüz geçerli." % hero_name
+		say = "Müttefikim %s, hoş geldin. Sözümüz geçerli." % _hn()
 	var t := _talk({"name": str(f.ruler), "fid": fid, "seed": str(f.ruler).hash(), "weapon": "sword", "greet_key": "ruler_" + fid,
 		"title": "%s hükümdarı · %s" % [str(f.name), map.cities[ci].name], "say": say})
 	var refresh := func(msg: String):
@@ -1126,12 +1149,7 @@ func _diplomacy(fid: String, ci: int) -> void:
 			else:
 				add_rel(fid, -2)
 				refresh.call("Henüz sana o kadar güvenmiyorum."))
-		_opt(t, "GÖREV İSTE", func():
-			if not s.quest.is_empty():
-				refresh.call("Önce verdiğim işi bitir."); return
-			var pid := _spawn_party("eskiya", "eskiya", 12 + randi() % 14, map.cities[ci].pos + Vector3(randf_range(-10, 10), 0, randf_range(-10, 10)))
-			s.quest = {"faction": fid, "party": pid, "reward": 90}
-			refresh.call("Yollarımı eşkıyalar kesiyor. Onları yok et, 90 altın ve dostluğumu kazan."))
+		_opt(t, "GÖREV İSTE", func(): refresh.call(_give_quest(fid, ci)))
 		var ws: Array = world.wars_of(fid)
 		if ws.size() > 0 and s.merc.is_empty():
 			var pay := 40 + GameData.army_total(s.army) + int(s.hero.onur) / 2
@@ -1157,7 +1175,7 @@ func _diplomacy(fid: String, ci: int) -> void:
 					for e in world.wars_of(fid):
 						if not e in s.allies:
 							s.rel[e] = mini(rel(e), -40)
-					refresh.call("Biatını kabul ediyorum %s Bey. Seferlerimde yanımda ol; sadakatin toprakla ödüllendirilecek." % str(s.hero.name))
+					refresh.call("Biatını kabul ediyorum %s. Seferlerimde yanımda ol; sadakatin toprakla ödüllendirilecek." % _hn())
 				else:
 					refresh.call("Sana henüz güvenmiyorum. Önce kılıcını ve sadakatini göster."))
 		_opt(t, "SAVAŞ İLAN ET (onur -2)", func():
@@ -1179,7 +1197,15 @@ func _accept_merc(fid: String, pay: int, enemies: Array) -> void:
 
 
 ## Savaştaki bir devletin elçisi seni yardıma çağırır: haber şeridinde görünür, TEKLİF düğmesine basınca açılır
+## Teklifler hemen gelmez: belli bir gün ve onurdan sonra (o zamana kadar görevlerle altın kazanılır)
+func offers_open(min_onur: int) -> bool:
+	var s: Dictionary = GameState.sefer
+	return int(s.day) >= 12 and int(s.hero.get("onur", 0)) >= min_onur and int(s.get("fame", 0)) >= min_onur / 2
+
+
 func offer_mercenary(fid: String, pay: int, enemies: Array) -> void:
+	if not offers_open(30):
+		return
 	_offers.append({"type": "merc", "fid": fid, "pay": pay, "enemies": enemies, "day": int(GameState.sefer.day)})
 	_ticker_items.append("%s elçisi seni paralı asker olarak çağırıyor (TEKLİF)" % str(map.faction(fid).name))
 	_refresh_offer_btn()
@@ -1188,7 +1214,7 @@ func offer_mercenary(fid: String, pay: int, enemies: Array) -> void:
 ## Haberler altta kayar; isyancılar seni çağırırsa teklif olarak saklanır
 func news(text: String, invite_fid: String) -> void:
 	_ticker_items.append(text)
-	if invite_fid != "":
+	if invite_fid != "" and offers_open(50):
 		_offers.append({"type": "news", "text": text, "invite": invite_fid, "day": int(GameState.sefer.day)})
 		_ticker_items.append("%s seni yanına çağırıyor (TEKLİF)" % str(map.faction(invite_fid).name))
 		_refresh_offer_btn()
@@ -1415,17 +1441,24 @@ func near_player_faction(fid: String) -> bool:
 	return false
 
 
+var _pframe := 0
+
 func _update_parties(delta: float) -> void:
 	_encounter_cd -= delta
 	var my := GameData.army_total(GameState.sefer.army)
+	_pframe += 1
 	for mp in parties.duplicate():
 		if not is_instance_valid(mp):
 			parties.erase(mp)
 			continue
 		var d := Vector2(mp.position.x - party.position.x, mp.position.z - party.position.z).length()
+		# uzaktaki birlikler 4 karede bir (4 kat adımla) güncellenir: görünmezler, ama hareket ederler
+		var far: bool = d > 60.0 and Vector2(mp.position.x - cam_focus.x, mp.position.z - cam_focus.z).length() > cam_dist * 1.2
+		if far and (int(mp.pid) + _pframe) % 4 != 0:
+			continue
 		var hostile: bool = world.hostile(mp.faction, "kayi") and mp.kind != "kervan"
 		var chase: bool = hostile and d < 14.0 and mp.size >= my * 1.25 and _encounter_cd <= 0.0
-		mp.step(delta, party.position, chase)
+		mp.step(delta * (4.0 if far else 1.0), party.position, chase)
 		mp.set_near(d < 70.0 and cam_dist < 100.0 or d < 25.0)
 		mp._label.visible = cam_dist < 55.0 or d < 6.0
 		# kuşatma: komutan düşman şehre vardı
@@ -1448,10 +1481,33 @@ func _update_parties(delta: float) -> void:
 		return
 	_war_t = 0.5
 	var ps: Array = parties.filter(func(m): return is_instance_valid(m) and m.kind != "kervan")
-	for i in ps.size():
-		var a: MapParty = ps[i]
-		for j in range(i + 1, ps.size()):
-			var b: MapParty = ps[j]
+	# yakın çiftleri ızgarayla bul (herkesi herkesle karşılaştırmak yerine)
+	var grid := {}
+	for m in ps:
+		var key := Vector2i(int(floor(m.position.x / 2.0)), int(floor(m.position.z / 2.0)))
+		if not grid.has(key):
+			grid[key] = []
+		grid[key].append(m)
+	var pairs: Array = []
+	for key in grid:
+		for ox in [0, 1]:
+			for oz in [-1, 0, 1]:
+				if ox == 0 and oz == -1:
+					continue
+				var k2: Vector2i = key + Vector2i(ox, oz)
+				if not grid.has(k2):
+					continue
+				var A: Array = grid[key]
+				var B: Array = grid[k2]
+				for ia in A.size():
+					for ib in B.size():
+						if k2 == key and ib <= ia:
+							continue
+						pairs.append([A[ia], B[ib]])
+	for pr in pairs:
+		var a: MapParty = pr[0]
+		var b: MapParty = pr[1]
+		if true:
 			if not is_instance_valid(a) or not is_instance_valid(b):
 				continue
 			if absf(a.position.x - b.position.x) > 2.0 or absf(a.position.z - b.position.z) > 2.0:
@@ -1494,7 +1550,7 @@ func _encounter(mp: MapParty) -> void:
 				s.gold = int(s.gold) - price[0]
 				s.food = int(s.food) + 15
 				_update_hud()
-				t.say.text = UI.tr_("“Hayırlı olsun beyim.”"))
+				t.say.text = UI.tr_("“Hayırlı olsun %s.”" % _lordw()))
 			_opt(t, "İKNA: Pazarlık et (%%%d)" % ch, func():
 				if _roll(ch):
 					price[0] = 7
@@ -1546,9 +1602,9 @@ func _lord_talk(mp: MapParty) -> void:
 	var my := GameData.army_total(s.army)
 	var hostile := world.hostile(mp.faction, "kayi")
 	var rank: String = {"hukumdar": "%s hükümdarı" % str(f.name), "asi": "%s lideri" % str(f.name)}.get(str(l.get("rank", "")), "%s komutanı" % str(f.name))
-	var say := "Düşman sancağı! Kılıcını çek %s!" % str(s.hero.name) if hostile else "Selam %s Bey. Yolun açık olsun." % str(s.hero.name)
+	var say := "Düşman sancağı! Kılıcını çek %s!" % str(s.hero.name) if hostile else "Selam %s. Yolun açık olsun." % _hn()
 	if str(l.get("rank", "")) == "asi" and not hostile:
-		say = "Zalim efendimize karşı ayaklandık. Yanımızda savaşacak yiğitlere kapımız açık, %s Bey." % str(s.hero.name)
+		say = "Zalim efendimize karşı ayaklandık. Yanımızda savaşacak yiğitlere kapımız açık, %s." % _hn()
 	var t := _talk({"name": str(mp.title), "fid": mp.faction, "seed": int(l.get("id", mp.pid)) * 31, "weapon": "sword",
 		"title": "%s · Onur %d · %d asker · Kıdem %d   ·   Senin ordun: %d" % [rank, int(l.get("honor", 50)), mp.size, int(l.get("vet", 1)), my], "say": say})
 	if hostile:
@@ -1813,7 +1869,19 @@ func _apply_battle_result() -> void:
 		if str(k).begins_with("m_"):
 			ally_lost += int(r.lost[k])
 			continue
-		s.army[k] = maxi(0, int(s.army.get(k, 0)) - int(r.lost[k]))
+		var lk: int = mini(int(r.lost[k]), int(s.army.get(k, 0)))
+		s.army[k] = maxi(0, int(s.army.get(k, 0)) - lk)
+		# M&B gibi: düşenlerin yarısı yaralı, günler içinde iyileşip orduya döner
+		var wd: Dictionary = s.get("wounded", {})
+		wd[k] = int(wd.get(k, 0)) + int(round(lk * 0.5))
+		s.wounded = wd
+	# şehir saldırısı: garnizon kayıpları kalıcı, düşenlerin bir kısmı yaralı (25+12 gibi)
+	if str(r.target.get("type", "")) == "city" and not r.win:
+		var tci: int = int(r.target.idx)
+		var kk: int = int(r.get("kills", 0))
+		var g0: int = world.garrison(tci)
+		world.set_garrison(tci, g0 - kk)
+		world.add_garrison_wounded(tci, int(kk * 0.6))
 	if ally_lost > 0:
 		var fl := _followers()
 		for l in fl:
@@ -1880,7 +1948,7 @@ func _apply_battle_result() -> void:
 					mp.queue_free()
 			s.gold = int(s.gold) + loot2
 			msgs.append("Ganimet: %d altın." % loot2)
-			if not s.quest.is_empty() and int(s.quest.party) == int(tg.pid):
+			if not s.quest.is_empty() and str(s.quest.get("type", "eskiya")) == "eskiya" and int(s.quest.get("party", -1)) == int(tg.pid):
 				s.gold = int(s.gold) + int(s.quest.reward)
 				add_rel(str(s.quest.faction), 25)
 				s.fame = int(s.fame) + 8
@@ -2070,3 +2138,108 @@ func _ship_panel(ci: int) -> void:
 			_update_hud(), 420.0)
 		b.add_theme_font_size_override("font_size", 16)
 	_btn(box, "GERİ", func(): _close_panel(); _arrive(ci), 200.0)
+
+
+
+# ------------------------------------------------------------------ görevler
+## Şehir ve hükümdarların verdiği çeşitli görevler: eşkıya avı, ulak, erzak, asker, haraç toplama
+func _give_quest(fid: String, ci: int) -> String:
+	var s: Dictionary = GameState.sefer
+	if not s.quest.is_empty():
+		return "Önce verdiğim işi bitir."
+	var c: Dictionary = map.cities[ci]
+	var kinds := ["eskiya", "ulak", "erzak", "asker", "haraç"]
+	var k: String = kinds[randi() % kinds.size()]
+	var reward := 60 + randi() % 80
+	match k:
+		"eskiya":
+			var pid := _spawn_party("eskiya", "eskiya", 12 + randi() % 14, c.pos + Vector3(randf_range(-10, 10), 0, randf_range(-10, 10)))
+			s.quest = {"type": "eskiya", "faction": fid, "party": pid, "reward": reward + 30, "from": c.name}
+			return "Yollarımı eşkıyalar kesiyor. Onları yok et, %d altın ve dostluğumu kazan." % (reward + 30)
+		"ulak":
+			var tg := _near_city(ci, 25.0, 70.0)
+			s.quest = {"type": "ulak", "faction": fid, "target": map.cities[tg].name, "reward": reward, "from": c.name}
+			return "Bu mektubu %s şehrine ulaştır. Karşılığı %d altın." % [map.cities[tg].name, reward]
+		"erzak":
+			s.quest = {"type": "erzak", "faction": fid, "target": c.name, "need": 20, "reward": reward + 20, "from": c.name}
+			return "Ambarlarımız boş. Bana 20 günlük erzak getir, %d altın vereyim." % (reward + 20)
+		"asker":
+			var need := 6 + randi() % 6
+			s.quest = {"type": "asker", "faction": fid, "target": c.name, "need": need, "reward": reward + need * 8, "from": c.name}
+			return "Muhafızlarımız az. Bana %d asker bırak, %d altın öderim." % [need, reward + need * 8]
+		_:
+			var tg2 := _near_city(ci, 10.0, 40.0)
+			s.quest = {"type": "harac", "faction": fid, "target": map.cities[tg2].name, "back": c.name, "step": 0, "reward": reward + 40, "from": c.name}
+			return "%s köylüleri vergisini ödemedi. Git topla, geri getir; %d altın senin." % [map.cities[tg2].name, reward + 40]
+
+
+func _near_city(ci: int, dmin: float, dmax: float) -> int:
+	var p: Vector3 = map.cities[ci].pos
+	var cand: Array = []
+	for i in map.cities.size():
+		var d: float = map.cities[i].pos.distance_to(p)
+		if i != ci and d > dmin and d < dmax:
+			cand.append(i)
+	if cand.is_empty():
+		return (ci + 1) % map.cities.size()
+	return cand[randi() % cand.size()]
+
+
+func _quest_done(msg: String) -> void:
+	var s: Dictionary = GameState.sefer
+	s.gold = int(s.gold) + int(s.quest.reward)
+	add_rel(str(s.quest.faction), 20)
+	_honor(2)
+	s.fame = int(s.get("fame", 0)) + 3
+	toast(msg + "  " + "Görev tamam! %d altın ödül, dostluk arttı." % int(s.quest.reward))
+	s.quest = {}
+
+
+func _check_quest_arrive(ci: int) -> void:
+	var s: Dictionary = GameState.sefer
+	if s.quest.is_empty():
+		return
+	var q: Dictionary = s.quest
+	var nm: String = map.cities[ci].name
+	match str(q.get("type", "eskiya")):
+		"ulak":
+			if nm == str(q.target):
+				_quest_done("Mektup %s şehrine ulaştı." % nm)
+		"erzak":
+			if nm == str(q.target) and int(s.food) >= int(q.need):
+				s.food = int(s.food) - int(q.need)
+				_quest_done("Erzak teslim edildi.")
+		"asker":
+			if nm == str(q.target) and GameData.army_total(s.army) > int(q.need) + 3:
+				var left := int(q.need)
+				for kk in s.army.keys():
+					var take: int = mini(left, int(s.army[kk]))
+					s.army[kk] = int(s.army[kk]) - take
+					left -= take
+					if left <= 0:
+						break
+				_quest_done("Askerler şehre bırakıldı.")
+		"harac":
+			if int(q.step) == 0 and nm == str(q.target):
+				q.step = 1
+				toast("Vergi toplandı. Şimdi %s şehrine geri götür." % str(q.back))
+			elif int(q.step) == 1 and nm == str(q.back):
+				_quest_done("Vergi teslim edildi.")
+
+
+
+## Kahramanın hitabı: Türk ise "Alptekin Bey", Avrupalıysa "Sir Edward", "Don Rodrigo"...
+func _hn() -> String:
+	var s: Dictionary = GameState.sefer
+	var nat: String = str(s.get("nation", "tr"))
+	var nm: String = str(s.hero.name)
+	if nat == "tr":
+		return nm + " Bey"
+	var ttl: String = str(GameData.NATIONS.get(nat, GameData.NATIONS.tr)[3])
+	if ttl in ["Emir", "Baron"]:
+		return "%s %s" % [ttl, nm]
+	return ("%s %s" % [ttl, nm]).strip_edges()
+
+
+func _lordw() -> String:
+	return "beyim" if str(GameState.sefer.get("nation", "tr")) == "tr" else "efendim"

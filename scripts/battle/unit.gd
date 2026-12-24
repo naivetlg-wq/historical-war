@@ -133,6 +133,8 @@ var fled := false
 var elev := 0.0                # sur üstünde duran okçunun yüksekliği
 var wall_pos := Vector3.ZERO
 var wall_seg: Dictionary = {}
+var _descend: Array = []         # [sur üstü, yer]: surdan merdivenle iniş
+var _desc_step := 0
 var _trail := 0.0
 var _step_d := 0.0
 
@@ -216,10 +218,14 @@ func _decide() -> void:
 	if battle.trench and state in [S.SHOOT, S.HOLD] and body.position.y < -0.2:
 		morale = minf(100.0, morale + 1.2)
 	if state == S.FLEE:
-		if morale > 45.0 or (hero_near and morale > 30.0):
+		# saha kenarına kaçmış olan toparlanmaz: savaş alanından çıkıp kaybolur (köşede bekleyip kaçmasın)
+		var far: bool = global_position.distance_to(battle.CENTER) > 50.0
+		if not far and (morale > 45.0 or (hero_near and morale > 30.0)):
 			state = S.HOLD
 			battle.voice_rally(self)
 		return
+	if morale < 20.0 and wall_pos != Vector3.ZERO and battle.siege:
+		start_descend(battle.siege.stair_for(global_position))
 	if morale < 20.0:
 		state = S.FLEE
 		_flee_from = battle.enemy_center(team)
@@ -461,8 +467,52 @@ func _wedge_offset() -> Vector3:
 	return -f * (3.0 + rank * 1.5) + side * s * rank * 1.1
 
 
+## Surdan merdivenle in (düşerek değil)
+func start_descend(st: Array) -> void:
+	if st.is_empty():
+		wall_pos = Vector3.ZERO; wall_seg = {}; elev = 0.0
+		return
+	_descend = st
+	_desc_step = 0
+	wall_seg = {}
+
+
+func _do_descend(delta: float) -> bool:
+	if _descend.is_empty():
+		return false
+	var tgt: Vector3 = _descend[_desc_step]
+	var to := Vector3(tgt.x - global_position.x, 0, tgt.z - global_position.z)
+	var d := to.length()
+	var sp := WALK + 0.6
+	body.set_run_speed(sp)
+	if d < 0.4:
+		if _desc_step == 0:
+			_desc_step = 1
+		else:
+			_descend = []
+			wall_pos = Vector3.ZERO
+			elev = 0.0
+			state = S.HOLD
+		return true
+	var np := global_position + to / d * minf(d, sp * delta)
+	var ground: float = battle.world.height_at(np.x, np.z)
+	if _desc_step == 0:
+		np.y = ground + elev                       # sur üstünde merdivene yürür
+	else:
+		# merdivenden iner: yükseklik yere doğru azalır
+		var full: float = Vector2(_descend[1].x - _descend[0].x, _descend[1].z - _descend[0].z).length()
+		var k: float = clampf(1.0 - d / maxf(full, 0.1), 0.0, 1.0)
+		elev = lerpf(_descend[0].y - battle.world.height_at(_descend[0].x, _descend[0].z), 0.0, k)
+		np.y = ground + elev
+	global_position = np
+	_face_to(np + to, delta)
+	return true
+
+
 # ------------------------------------------------------------------ hareket ve eylem
 func _act(delta: float) -> void:
+	if _do_descend(delta):
+		return
 	var goal := global_position
 	var want_speed := 0.0
 	# siperde: toprağın arkasına çömelir, ateş ederken başını uzatır
@@ -518,7 +568,7 @@ func _act(delta: float) -> void:
 			away.y = 0.0
 			goal = global_position + away.normalized() * 10.0
 			want_speed = RUN * 1.05
-			if global_position.distance_to(battle.CENTER) > 62.0:
+			if global_position.distance_to(battle.CENTER) > 66.0:
 				_vanish()
 		S.DRAG:
 			if drag_target == null or not is_instance_valid(drag_target) or drag_target.state != S.WOUNDED:

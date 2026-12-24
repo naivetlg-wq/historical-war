@@ -158,17 +158,109 @@ func setup(b: Node, t: int, pw: float, outfit: String, seed_: int, type := "topc
 	_add_crew(outfit)
 
 
+var _home: Array = []          # topçuların bekleme yerleri
+
 func _add_crew(outfit: String) -> void:
-	# topçular
+	# topçular: biri doldurur (tokmakçı), biri fitille ateşler; mancınıkta ikisi taş taşır
+	var tre := unit_type == "mancinik"
 	for i in 2:
 		var h := Humanoid.new()
 		add_child(h)
 		h.build(outfit, _rng, "sword")
-		h.position = Vector3(-0.9 if i == 0 else 0.9, 0, 0.9 + i * 0.4)
+		var hp := Vector3(-0.9 if i == 0 else 0.9, 0, 0.9 + i * 0.4) if not tre else Vector3(-1.4 + i * 2.8, 0, 2.6)
+		h.position = hp
 		h.rotation.y = 0.3 if i == 0 else -0.3
 		if h.weapon_node:
 			h.weapon_node.visible = false
 		_crew.append(h)
+		_home.append(hp)
+	_props(tre)
+
+
+## Yanındaki aletler: gülle yığını, barut fıçısı, tokmak; mancınıkta taş yığını
+func _props(tre: bool) -> void:
+	var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.12, 0.12, 0.12); iron.metallic = 0.5
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.4, 0.27, 0.15)
+	var stone_m := StandardMaterial3D.new(); stone_m.albedo_color = Color(0.55, 0.52, 0.48)
+	if tre:
+		for k in 7:
+			var r := MeshInstance3D.new()
+			var sm := SphereMesh.new(); sm.radius = 0.32; sm.height = 0.55; sm.radial_segments = 6; sm.rings = 3
+			r.mesh = sm; r.material_override = stone_m
+			r.position = Vector3(2.6 + (k % 3) * 0.55 - 0.5, 0.25 + (k / 3) * 0.4, 1.6 + (k % 2) * 0.4)
+			add_child(r)
+		return
+	# gülle piramidi
+	var bi := 0
+	for layer in 3:
+		for x in 3 - layer:
+			for z in 3 - layer:
+				var b := MeshInstance3D.new()
+				var sm2 := SphereMesh.new(); sm2.radius = 0.11; sm2.height = 0.22; sm2.radial_segments = 6; sm2.rings = 3
+				b.mesh = sm2; b.material_override = iron
+				b.position = Vector3(1.3 + x * 0.22 + layer * 0.11, 0.11 + layer * 0.18, 1.7 + z * 0.22 + layer * 0.11)
+				add_child(b)
+				bi += 1
+	# barut fıçıları
+	for k in 2:
+		var f := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.22; cm.bottom_radius = 0.22; cm.height = 0.55; cm.radial_segments = 8
+		f.mesh = cm; f.material_override = wood
+		f.position = Vector3(-1.5 - k * 0.5, 0.28, 2.0)
+		add_child(f)
+	# yere yaslı tokmak
+	var rm := MeshInstance3D.new()
+	var rcm := CylinderMesh.new(); rcm.top_radius = 0.03; rcm.bottom_radius = 0.03; rcm.height = 2.4; rcm.radial_segments = 5
+	rm.mesh = rcm; rm.material_override = wood
+	rm.position = Vector3(-1.1, 0.5, 1.6); rm.rotation = Vector3(0.0, 0.0, 1.25)
+	add_child(rm)
+
+
+## Atıştan sonra doldurma: tokmakçı namlunun ağzına gider, üç kez tokmaklar, döner.
+## Mancınıkta iki kişi taş yığınından taşı alıp sapana koyar.
+func _crew_cycle() -> void:
+	if _crew.size() < 2:
+		return
+	var tre := unit_type == "mancinik"
+	var L: float = 2.3 if unit_type in ["balyemez", "sahra_topu"] else 1.8
+	for i in _crew.size():
+		var h: Humanoid = _crew[i]
+		if h.get_meta("dead", false):
+			continue
+		var tw := create_tween()
+		h.set_meta("tw", tw)
+		if tre:
+			var pile := Vector3(2.4 - i * 0.4, 0, 1.9)
+			var sling := Vector3(-0.3 + i * 0.6, 0, -3.6)
+			tw.tween_callback(func(): h.set_run_speed(1.4))
+			tw.tween_property(h, "position", pile, 1.6)
+			tw.tween_callback(func(): h.set_run_speed(0.0); h.play_attack())
+			tw.tween_interval(0.8)
+			tw.tween_callback(func(): h.set_run_speed(1.0))
+			tw.tween_property(h, "position", sling, 2.6)
+			tw.tween_callback(func(): h.set_run_speed(0.0); h.play_attack())
+			tw.tween_interval(0.9)
+			tw.tween_callback(func(): h.set_run_speed(1.2))
+			tw.tween_property(h, "position", _home[i], 2.0)
+			tw.tween_callback(func(): h.set_run_speed(0.0))
+		elif i == 0:
+			var front := Vector3(-0.55, 0, -L - 0.45)
+			tw.tween_interval(0.6)
+			tw.tween_callback(func(): h.set_run_speed(1.3))
+			tw.tween_property(h, "position", front, 1.4)
+			tw.tween_callback(func(): h.set_run_speed(0.0))
+			for k in 3:
+				tw.tween_callback(func(): h.play_attack())
+				tw.tween_property(h, "position", front + Vector3(0, 0, 0.35), 0.35)
+				tw.tween_property(h, "position", front, 0.35)
+			tw.tween_callback(func(): h.set_run_speed(1.2))
+			tw.tween_property(h, "position", _home[i], 1.4)
+			tw.tween_callback(func(): h.set_run_speed(0.0))
+		else:
+			# ateşçi: kenara çekilir, sonra fitille falya deliğine eğilir
+			tw.tween_property(h, "position", _home[i] + Vector3(0.5, 0, 0.6), 0.8)
+			tw.tween_interval(maxf(0.5, _reload - 2.0))
+			tw.tween_property(h, "position", Vector3(0.45, 0, 0.55), 0.9)
 
 
 func _process(delta: float) -> void:
@@ -189,8 +281,12 @@ func _process(delta: float) -> void:
 	if tgt == Vector3.INF:
 		_reload = 1.0
 		return
-	_reload = _rng.randf_range(6.0, 9.0) if unit_type != "sahra_topu" else _rng.randf_range(4.0, 5.5)
+	# ağır, gerçekçi atış: doldurma zaman alır
+	_reload = _rng.randf_range(9.0, 12.0) if unit_type != "sahra_topu" else _rng.randf_range(6.0, 7.5)
+	if unit_type == "mancinik":
+		_reload = _rng.randf_range(12.0, 15.0)
 	_fire(tgt)
+	_crew_cycle()
 
 
 ## Düşman topun yanına gelirse topçuları keser (kahraman ya da askerler)
@@ -218,6 +314,8 @@ func kill_crew(from: Vector3) -> void:
 		if h.get_meta("dead", false):
 			continue
 		h.set_meta("dead", true)
+		if h.has_meta("tw") and is_instance_valid(h.get_meta("tw")):
+			(h.get_meta("tw") as Tween).kill()
 		var dir: Vector3 = (h.global_position - from)
 		h.die(true, _rng.randf_range(-1.0, 1.0))
 		battle.blood(h.global_position + Vector3(0, 1.1, 0), from)
@@ -307,8 +405,9 @@ func _fire(tgt: Vector3) -> void:
 	_recoil = 0.45 if unit_type != "mancinik" else 0.0
 	if _arm:
 		var tw := create_tween()
-		tw.tween_property(_arm, "rotation:x", 1.2, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(_arm, "rotation:x", -0.5, 2.5)
+		tw.tween_property(_arm, "rotation:x", 1.25, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_interval(1.0)
+		tw.tween_property(_arm, "rotation:x", -0.5, 6.0).set_trans(Tween.TRANS_SINE)   # adamlar kolu yavaşça geri çeker
 	for h in _crew:
 		h.flinch(_rng.randf_range(-1.0, 1.0))
 	if unit_type != "mancinik":

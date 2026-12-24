@@ -465,6 +465,9 @@ func set_zoom(dist: float, force := false) -> void:
 
 
 ## Devlet renk paletini şehir sahiplerine göre yeniden yazar (sınırlar anında değişir)
+var _flag_mats := {}
+var _owners_hash := 0
+
 func refresh_owners() -> void:
 	palette_img.fill(Color(0, 0, 0, 0))
 	for i in cities.size():
@@ -472,9 +475,19 @@ func refresh_owners() -> void:
 		var col := faction_color(c.owner)
 		palette_img.set_pixel(i + 1, 0, Color(col.r, col.g, col.b, 1.0))
 		if c.has("flag"):
-			(c.flag as MeshInstance3D).material_override = _mat(col)
+			var key := col.to_html()
+			if not _flag_mats.has(key):
+				_flag_mats[key] = _mat(col)
+			(c.flag as MeshInstance3D).material_override = _flag_mats[key]
 	palette_tex.update(palette_img)
-	update_country_labels()
+	# ülke adlarının yerleşimi pahalı: sahiplik gerçekten değiştiyse yeniden hesapla
+	var sig := ""
+	for c in cities:
+		sig += str(c.owner).substr(0, 3)
+	var h := sig.hash()
+	if h != _owners_hash:
+		_owners_hash = h
+		update_country_labels()
 
 
 # ------------------------------------------------------------------ yol bulma
