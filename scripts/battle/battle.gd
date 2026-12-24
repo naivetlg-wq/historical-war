@@ -138,7 +138,7 @@ func _ready() -> void:
 		_nat = "tr"
 	hero.setup(world, GameData.player_outfit(_nat, "atli", int(pb.get("year", 1299))) if _nat != "tr" else "turk_medieval")
 	hero.battle = self
-	hero.dust_scale = 0.55
+	hero.dust_scale = 0.18
 	if not pb.is_empty() and pb.has("hero"):
 		var hs: Dictionary = pb.hero
 		hero.max_hp += float(hs.get("hp", 0))

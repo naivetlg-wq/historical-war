@@ -29,6 +29,69 @@ func _ready() -> void:
 
 
 var _last_p := 0
+var vs_ai := false
+
+
+## Bilgisayar aynı bütçeyle karışık, dengeli bir ordu kurar
+func _ai_army() -> void:
+	army2.clear()
+	var keys: Array = ENEMY_PRICE.keys()
+	if year < 1450:
+		keys.erase("e_musket"); keys.erase("e_cannon")
+	var w := {"e_inf": 3.0, "e_spear": 2.5, "e_archer": 2.5, "e_axe": 1.2, "e_xbow": 1.2, "e_cav": 2.0, "e_knight": 1.0, "e_hbow": 1.0, "e_musket": 3.0, "e_cannon": 0.4}
+	var left := budget
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var guard := 0
+	while left > 0 and guard < 4000:
+		guard += 1
+		var tot := 0.0
+		for k in keys: tot += float(w.get(k, 1.0))
+		var r := rng.randf() * tot
+		var pick: String = keys[0]
+		for k in keys:
+			r -= float(w.get(k, 1.0))
+			if r <= 0.0:
+				pick = k
+				break
+		var pr := int(ENEMY_PRICE[pick])
+		if pr > left:
+			if left < 8:
+				break
+			continue
+		army2[pick] = int(army2.get(pick, 0)) + 1
+		left -= pr
+
+
+## Savaştan önce iki ordu yan yana
+func _preview() -> void:
+	_clear()
+	_box.add_child(UI.label("İKİ ORDU KARŞI KARŞIYA", 30, UI.CREAM, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 40)
+	_box.add_child(row)
+	for side in 2:
+		var col := VBoxContainer.new()
+		col.custom_minimum_size = Vector2(480, 0)
+		row.add_child(col)
+		var army: Dictionary = army1 if side == 0 else army2
+		var who: String = "SEN (Türkmen alpi)" if side == 0 else ("BİLGİSAYAR · %s" if vs_ai else "ARKADAŞIN · %s") % LANGS[lang_i][1]
+		col.add_child(UI.label(who, 22, UI.GOLD, true))
+		col.add_child(UI.label("Toplam: %d asker" % GameData.army_total(army), 18, Color(0.9, 0.88, 0.8)))
+		for k in army:
+			if int(army[k]) <= 0:
+				continue
+			var nm: String = str(GameData.UNITS[k][3]) if side == 0 else str(ENEMY_NAMES.get(k, k))
+			col.add_child(UI.label("%s  ×%d" % [nm, int(army[k])], 17, Color(0.95, 0.92, 0.85)))
+	var rr := _row()
+	for pair in [["SAVAŞA BAŞLA", false], ["İZLE", true]]:
+		var wt: bool = pair[1]
+		var b := UI.button(pair[0], 22, Vector2(260, 64))
+		b.pressed.connect(func(): _start(wt))
+		rr.add_child(b)
+	var back := UI.button("GERİ", 20, Vector2(160, 64))
+	back.pressed.connect(func(): Sfx.click(); _buy(1) if vs_ai else _buy(2))
+	rr.add_child(back)
 
 
 func _clear() -> VBoxContainer:
@@ -162,17 +225,19 @@ func _buy(p: int) -> void:
 			r.add_child(b)
 	var rr := _row()
 	if p == 1:
-		var nx := UI.button("SIRA ARKADAŞINDA", 22, Vector2(360, 64))
+		var nx := UI.button("SIRA ARKADAŞINDA", 20, Vector2(300, 64))
 		nx.disabled = GameData.army_total(army1) == 0
-		nx.pressed.connect(func(): Sfx.click(); _buy(2))
+		nx.pressed.connect(func(): Sfx.click(); vs_ai = false; _buy(2))
 		rr.add_child(nx)
+		var ai := UI.button("BİLGİSAYARA KARŞI", 20, Vector2(300, 64))
+		ai.disabled = GameData.army_total(army1) == 0
+		ai.pressed.connect(func(): Sfx.click(); vs_ai = true; _ai_army(); _preview())
+		rr.add_child(ai)
 	else:
-		for pair in [["SAVAŞA BAŞLA", false], ["İZLE", true]]:
-			var w: bool = pair[1]
-			var b2 := UI.button(pair[0], 22, Vector2(260, 64))
-			b2.disabled = GameData.army_total(army2) == 0
-			b2.pressed.connect(func(): _start(w))
-			rr.add_child(b2)
+		var b2 := UI.button("ORDULARI GÖR", 22, Vector2(300, 64))
+		b2.disabled = GameData.army_total(army2) == 0
+		b2.pressed.connect(func(): Sfx.click(); _preview())
+		rr.add_child(b2)
 	var back := UI.button("GERİ", 20, Vector2(160, 64))
 	back.pressed.connect(func(): Sfx.click(); _settings() if p == 1 else _buy(1))
 	rr.add_child(back)
@@ -186,7 +251,7 @@ func _start(watch: bool) -> void:
 		"custom": true, "target": {}, "faction": "", "faction_name": LANGS[lang_i][1], "outfit": outfit, "lang": lang,
 		"enemy": GameData.army_total(army2), "enemy_army": army2.duplicate(), "army": army1.duplicate(),
 		"hero": {"dmg": 1.2, "hp": 80.0, "speed": 1.05, "block": 0.15},
-		"title": "Savaş Modu", "goal": "Arkadaşının ordusunu yen!", "win_text": "Zafer senin!", "lose_text": "Arkadaşın kazandı!",
+		"title": "Savaş Modu", "goal": "Bilgisayarın ordusunu yen!" if vs_ai else "Arkadaşının ordusunu yen!", "win_text": "Zafer senin!", "lose_text": "Bilgisayar kazandı!" if vs_ai else "Arkadaşın kazandı!",
 		"watch": watch, "vet": {}, "year": year, "biome": biome, "night": night,
 	}
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")

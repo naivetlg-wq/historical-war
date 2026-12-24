@@ -426,23 +426,18 @@ func toast(t: String) -> void:
 
 
 func _show_intro() -> void:
-	var p := UI.dim_panel()
-	hud.add_child(p)
-	panel = p
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(900, 0)
-	box.position = Vector2(-450, -260)
-	box.add_theme_constant_override("separation", 14)
-	p.add_child(box)
+	# ekrana sığmayan giriş paneli kaydırılabilir kart içinde (YOLA ÇIK hep ulaşılır)
+	var box := _card(UI.GOLD, 940.0)
+	var p: Control = panel
+	box.add_theme_constant_override("separation", 10)
 	var t1 := UI.label("1299 · %s" % str(GameData.NATIONS[str(GameState.sefer.get("nation", "tr"))][1]).to_upper(), 22, UI.GOLD, true, true)
 	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t1)
-	var t2 := UI.label("KENDİ DEVLETİNİ KUR", 44, UI.CREAM, true, true)
+	var t2 := UI.label("KENDİ DEVLETİNİ KUR", 36, UI.CREAM, true, true)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t2)
 	var nat: String = str(GameState.sefer.get("nation", "tr"))
-	var t := UI.label(str(GameData.NATIONS[nat][4]) + "\n\nHaritada bir yere dokun, birliğin oraya gitsin. Köylerden asker topla, kervanlarla ticaret yap, hükümdarlarla başkentlerinde görüş.", 20, Color(0.95, 0.92, 0.86), true)
+	var t := UI.label(str(GameData.NATIONS[nat][4]) + "\n\nHaritada bir yere dokun, birliğin oraya gitsin. Köylerden asker topla, kervanlarla ticaret yap, hükümdarlarla başkentlerinde görüş.", 17, Color(0.95, 0.92, 0.86), true)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
@@ -453,7 +448,7 @@ func _show_intro() -> void:
 	ng.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(ng)
 	for k in GameData.NATIONS:
-		var nb := UI.button(str(GameData.NATIONS[k][0]), 15, Vector2(215, 46))
+		var nb := UI.button(str(GameData.NATIONS[k][0]), 14, Vector2(212, 40))
 		if k == nat:
 			nb.modulate = Color(1.3, 1.15, 0.8)
 		var kk: String = k
@@ -471,11 +466,11 @@ func _show_intro() -> void:
 	name_edit.text = str(GameState.sefer.hero.name)
 	name_edit.max_length = 18
 	name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_edit.custom_minimum_size = Vector2(380, 60)
+	name_edit.custom_minimum_size = Vector2(380, 52)
 	name_edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	name_edit.add_theme_font_size_override("font_size", 28)
 	box.add_child(name_edit)
-	var go := UI.button("YOLA ÇIK", 30, Vector2(320, 74))
+	var go := UI.button("YOLA ÇIK", 28, Vector2(320, 64))
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	go.pressed.connect(func():
 		Sfx.click()
