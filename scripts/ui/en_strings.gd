@@ -1,6 +1,14 @@
 extends RefCounted
 ## İngilizce çeviriler (%s/%d kalıpları da eşleşir)
 const T := {
+	"Tekfur": "Tekfur",
+	"Komutan": "Commander",
+	"Vali": "Governor",
+	"Oba": "Camp",
+	"Hisar": "Castle",
+	"Teber": "Halberd",
+	"%s ÖNÜNDE": "BEFORE %s",
+	"(%s)": "(%s)",
 	"%s, huzuruma neden geldin?": "%s, why have you come before me?",
 	"Topraklarımı yakan %s cesaret edip karşıma çıkmış. Söyle bakalım.": "So %s, who burns my lands, dares to stand before me. Speak.",
 	"Müttefikim %s, hoş geldin. Sözümüz geçerli.": "My ally %s, welcome. Our word stands.",
@@ -238,7 +246,7 @@ const T := {
 	"AYRIL": "LEAVE",
 	"Adın:": "Your name:",
 	"Akıncı": "Raider",
-	"Akıncı (atlı)": "Akinji (raider)",
+	"Akıncı (atlı)": "Raider (cavalry)",
 	"Akıncı atlılar, atlı okçular, yayalar, baltacılar, mızraklılar ve okçular ordunu oluşturur.": "Raiders, horse archers, foot soldiers, axemen, spearmen and archers make up your army.",
 	"Akıncılar: %d (+%d)   •   %s: %d (+%d)": "Your army: %d (+%d)   •   %s: %d (+%d)",
 	"Altın": "Gold",

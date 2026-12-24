@@ -1013,7 +1013,7 @@ func _market_panel(ci: int) -> void:
 	var box := _card(UI.GOLD)
 	box.add_child(UI.label("PAZAR · %s" % c.name, 36, UI.CREAM, true, true))
 	var info := _text(box, "")
-	var refresh := func(): info.text = "Altın: %d   ·   Erzak: %d gün" % [int(s.gold), int(s.food)]
+	var refresh := func(): info.text = UI.tr_("Altın: %d   ·   Erzak: %d gün" % [int(s.gold), int(s.food)])
 	refresh.call()
 	var row := _grid(box, 2)
 	_btn(row, "15 günlük erzak (20 altın)", func():
@@ -1673,7 +1673,7 @@ func _prebattle(sp: Dictionary) -> void:
 	sp.enemy_army = GameData.enemy_mix(lang, int(sp.n), year)
 	sp.lang = lang
 	var box := _card(Color.html(f.color) if str(sp.fname) == "" else Color(0.4, 0.4, 0.4), 1040.0)
-	box.add_child(UI.label(str(sp.title).to_upper(), 40, UI.CREAM, true, true))
+	box.add_child(UI.label(UI.tr_(str(sp.title)).to_upper(), 40, UI.CREAM, true, true))
 	var en_parts: Array = []
 	for k in sp.enemy_army:
 		if int(sp.enemy_army[k]) > 0:
