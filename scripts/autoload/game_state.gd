@@ -52,7 +52,7 @@ var battle_result := {}    # savaştan haritaya dönerken
 
 func new_sefer() -> void:
 	sefer = {
-		"day": 1, "gold": 150, "food": 40,
+		"day": 1, "gold": 100, "food": 40,
 		"army": {"atli": 6, "yaya": 8, "mizrakli": 4, "okcu": 6},
 		"hero": {"name": "Alptekin", "level": 1, "xp": 0, "points": 0,
 			"guc": 1, "liderlik": 1, "binicilik": 1, "kilic": 1, "ikna": 1, "onur": 10,

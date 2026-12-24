@@ -168,7 +168,7 @@ func _make_tracks() -> void:
 			var d := Vector2((x - 15.5) / 14.0, (y - 15.5) / 16.0).length()
 			var a: float = clamp(1.0 - d, 0.0, 1.0)
 			var rim: float = clamp(1.0 - absf(d - 0.85) * 6.0, 0.0, 1.0)
-			img.set_pixel(x, y, Color(0.42, 0.3, 0.18, clamp(a * 1.6, 0.0, 0.85)) if d < 0.8 else Color(0.95, 0.88, 0.75, rim * 0.18))
+			img.set_pixel(x, y, Color(0.42, 0.3, 0.18, clamp(a * 0.7, 0.0, 0.3)) if d < 0.8 else Color(0.95, 0.88, 0.75, rim * 0.06))
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = ImageTexture.create_from_image(img)

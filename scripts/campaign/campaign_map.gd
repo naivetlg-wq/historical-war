@@ -430,9 +430,14 @@ func update_country_labels() -> void:
 			if cc.owner != fid:
 				continue
 			var sc := 0.0
+			var foreign := 1e9
 			for c2 in cities:
 				if c2.owner == fid:
 					sc += 1.0 / (1.0 + cc.pos.distance_to(c2.pos) / 12.0)
+				else:
+					foreign = minf(foreign, cc.pos.distance_to(c2.pos))
+			# başka devletin şehrine yapışık yerlere (Galata-İstanbul gibi) ad yazılmasın
+			sc *= clampf(foreign / 10.0, 0.05, 1.0)
 			if sc > best_s:
 				best_s = sc
 				best_p = cc.pos

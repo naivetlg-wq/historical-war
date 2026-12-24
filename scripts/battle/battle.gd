@@ -82,7 +82,7 @@ func _ready() -> void:
 	_rng.seed = 1071
 	pb = GameState.pending_battle
 	GameState.pending_battle = {}
-	field_cap = [20, 30, 40][clampi(int(GameState.settings.quality), 0, 2)]
+	field_cap = [40, 50, 60][clampi(int(GameState.settings.quality), 0, 2)]
 	if not pb.is_empty():
 		enemy_outfit = str(pb.outfit)
 		if enemy_outfit == "turk_medieval":
@@ -819,8 +819,72 @@ func _slash(r: Rider) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
+# ------------------------------------------------------------------ ayak izleri ve kan izi (tek çizimde yüzlercesi)
+var _fp: MultiMeshInstance3D
+var _fp_i := 0
+var _fp_n := 0
+var _bl: MultiMeshInstance3D
+var _bl_i := 0
+var _bl_n := 0
+
+func _decal_mm(col: Color, size: Vector2, count: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var q := QuadMesh.new(); q.size = size; q.orientation = PlaneMesh.FACE_Y
+	mm.mesh = q
+	mm.instance_count = count
+	mm.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = Cannon._soft_tex()
+	m.albedo_color = col
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 80, 800))
+	add_child(mi)
+	return mi
+
+
+## Silik ayak/nal izi: herkes bırakır
+func footprint(at: Vector3, yaw: float, horse: bool) -> void:
+	if _fp == null:
+		_fp = _decal_mm(Color(0.3, 0.22, 0.14, 0.22), Vector2(0.22, 0.34), 1500)
+	var b := Basis(Vector3.UP, yaw)
+	if horse:
+		b = b.scaled(Vector3(1.4, 1, 1.4))
+	_fp.multimesh.set_instance_transform(_fp_i, Transform3D(b, Vector3(at.x, world.height_at(at.x, at.z) + 0.03, at.z)))
+	_fp_i = (_fp_i + 1) % 1500
+	_fp_n = mini(_fp_n + 1, 1500)
+	_fp.multimesh.visible_instance_count = _fp_n
+
+
+## Yerde kan lekesi (yaralı sürünürken iz bırakır)
+func blood_stain(at: Vector3, s := 1.0) -> void:
+	if _bl == null:
+		_bl = _decal_mm(Color(0.35, 0.02, 0.02, 0.6), Vector2(0.55, 0.55), 600)
+	var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, 1, s))
+	_bl.multimesh.set_instance_transform(_bl_i, Transform3D(b, Vector3(at.x, world.height_at(at.x, at.z) + 0.035, at.z)))
+	_bl_i = (_bl_i + 1) % 600
+	_bl_n = mini(_bl_n + 1, 600)
+	_bl.multimesh.visible_instance_count = _bl_n
+
+
+## Savaş alanının dışına çıkılmaz
+func clamp_to_field(p: Vector3) -> Vector3:
+	var d := Vector2(p.x - CENTER.x, p.z - CENTER.z)
+	if d.length() > 74.0:
+		d = d.normalized() * 74.0
+		p.x = CENTER.x + d.x
+		p.z = CENTER.z + d.y
+	return p
+
+
 ## Vurulan yerde kan/toz sıçrar
 func blood(at: Vector3, from: Vector3) -> void:
+	blood_stain(at, 0.7)
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.95
@@ -1557,6 +1621,10 @@ func _draw_minimap() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_build_grid()
+	if hero_alive():
+		var hc := clamp_to_field(hero.global_position)
+		if hc.x != hero.global_position.x or hc.z != hero.global_position.z:
+			hero.global_position = Vector3(hc.x, hero.global_position.y, hc.z)
 	if hero:
 		world.follow_snow(hero.global_position)
 	_hurt_flash.color.a = max(0.0, _hurt_flash.color.a - delta * 0.8)

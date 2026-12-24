@@ -130,6 +130,8 @@ func _die(from: Vector3) -> void:
 
 
 var fled := false
+var _trail := 0.0
+var _step_d := 0.0
 
 ## Savaş alanından kaçıp gitti: sessizce kaybolur, sayılardan düşer
 func _vanish() -> void:
@@ -148,13 +150,19 @@ func _wound(from: Vector3) -> void:
 	_bleed = _rng.randf_range(24.0, 34.0)
 	recover_t = -1.0
 	# yarısı sürünerek geri çekilir, kalanı yerde kıvranır
-	_crawl = _rng.randf() < 0.5
+	_crawl = _rng.randf() < 0.75
 	_crawl_left = _rng.randf_range(5.0, 11.0)
 	_groan_t = _rng.randf_range(1.0, 3.0)
+	battle.blood_stain(global_position, 1.2)
 	if horse:
-		# attan düşer: at kaçar
+		# attan düşer: at yerinde kalır (askerle birlikte sürüklenmez)
+		var ht := horse.global_transform
+		horse.get_parent().remove_child(horse)
+		battle.add_child(horse)
+		horse.global_transform = ht
 		horse.die(1.0 if _rng.randf() < 0.5 else -1.0)
-		body.position = Vector3(0.6, 0.0, 0.0)
+		horse = null
+		body.position = Vector3(0.0, 0.0, 0.0)
 	body.die((global_position - from).normalized().dot(-global_transform.basis.z) < 0.0, _rng.randf_range(-1.0, 1.0))
 	battle.on_unit_down(self, false)
 
@@ -222,7 +230,7 @@ func _decide() -> void:
 		_melee_mode = want_melee
 		body.set_weapon("sword" if want_melee else base_weapon)
 	# yaralı arkadaşını kurtar (yakın dövüşte değilse)
-	if state != S.MELEE and horse == null and order != "follow" and _rng.randf() < 0.3:
+	if state != S.MELEE and horse == null and order != "follow" and _rng.randf() < 0.1:
 		var w: Unit = battle.find_wounded(self, 16.0)
 		if w:
 			drag_target = w
@@ -372,6 +380,10 @@ func _suffer(delta: float) -> void:
 		if away.length() > 1.0:
 			var step := 0.32 * delta * (0.6 + 0.4 * absf(sin(_bleed * 4.0)))
 			_crawl_left -= step
+			_trail += step
+			if _trail > 0.45:
+				_trail = 0.0
+				battle.blood_stain(global_position, 0.6)
 			var np: Vector3 = global_position + away.normalized() * step
 			np.y = battle.world.height_at(np.x, np.z)
 			global_position = np
@@ -506,11 +518,15 @@ func _act(delta: float) -> void:
 				_face_to(target.global_position, delta)
 				if global_position.distance_to(target.global_position) < 3.0 and _atk_cd <= 0.0:
 					_melee()
-	# yürü (atlılar iki kat hızlı)
+	# yürü (atlılar iki kat hızlı; atlı okçu kılıçlı atlıdan yavaş, yakalanabilir)
 	if horse:
-		want_speed *= 2.1
+		want_speed *= 2.1 if kind != "hbow" else 1.55
 	speed = move_toward(speed, want_speed, delta * (6.0 if horse else 8.0))
 	if speed > 0.05:
+		_step_d += speed * delta
+		if _step_d > (1.5 if horse else 0.9):
+			_step_d = 0.0
+			battle.footprint(global_position, rotation.y, horse != null)
 		var to := goal - global_position
 		to.y = 0.0
 		if to.length() > 0.05:
@@ -519,6 +535,8 @@ func _act(delta: float) -> void:
 			dirv = dirv.normalized()
 			var np := global_position + dirv * speed * delta
 			np = battle.push_out_of_cover(np)
+			if state != S.FLEE:
+				np = battle.clamp_to_field(np)
 			np.y = battle.world.height_at(np.x, np.z)
 			global_position = np
 			if state == S.DRAG and drag_target and drag_target.dragged_by == self:

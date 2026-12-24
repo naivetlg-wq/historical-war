@@ -44,7 +44,8 @@ var _ticker_lbl: Label
 var _ticker_items: Array = []     # sırada bekleyen haber yazıları
 var _offers: Array = []           # elçi teklifleri: dokununca açılır
 var _offer_btn: Button
-var _greeted := {}                # bu ziyarette selam verenler (menüler arası gidip gelince tekrar konuşmasın)
+var _greeted := {}
+var _target_pid := -1                # bu ziyarette selam verenler (menüler arası gidip gelince tekrar konuşmasın)
 var _war_t := 0.0
 
 
@@ -229,8 +230,9 @@ func _new_day() -> void:
 	for c in map.cities:
 		if c.owner == "kayi":
 			income += 1 + int(c.size)
-	if income > 0 and int(s.day) % 3 == 0:
-		s.gold = int(s.gold) + income * (2 if "akce" in s.tech_seen else 1)
+	# altın kazanmak zor: gelir 4 günde bir, az
+	if income > 0 and int(s.day) % 4 == 0:
+		s.gold = int(s.gold) + int(income * (1.5 if "akce" in s.tech_seen else 1.0) * 0.6)
 	if (int(s.day) - 1) % GameState.DAYS_PER_YEAR == 0:
 		toast("Yıl %d" % GameState.year_of(int(s.day)))
 	world.daily()
@@ -318,6 +320,13 @@ func _tap(sp: Vector2) -> void:
 		t += 0.5
 	if not found:
 		return
+	# bir birliğe dokunduysan onunla görüşmeye gidersin (tüccar ve dostlar sen gitmedikçe yanına gelmez)
+	_target_pid = -1
+	for mp in parties:
+		if is_instance_valid(mp) and Vector2(mp.position.x - hit.x, mp.position.z - hit.z).length() < 2.5 + cam_dist * 0.02:
+			_target_pid = mp.pid
+			go_to(mp.position)
+			return
 	var ci := map.city_at(hit, 3.0 + cam_dist * 0.02)
 	if ci >= 0:
 		go_to(map.cities[ci].pos, ci)
@@ -429,7 +438,7 @@ func _show_intro() -> void:
 	var t2 := UI.label("BİR OBADAN BİR DEVLETE", 46, UI.CREAM, true, true)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t2)
-	var t := UI.label("Kayı obası; Bizans tekfurlarının hisarları, güçlü Türkmen beylikleri ve Moğol valileri arasında sıkışmış küçük bir topluluktur. Sen obanın genç beyisin.\n\nHaritada bir yere dokun, birliğin oraya gitsin. Köylerden asker topla, kervanlarla ticaret yap, hükümdarlarla başkentlerinde görüş. Zaman ilerledikçe yeni silahlar ve birlikler ortaya çıkacak.", 21, Color(0.95, 0.92, 0.86), true)
+	var t := UI.label("Anadolu'da doğup büyümüş bir Türkmen aşiretinin alpisin. Kimsenin adamı değilsin: Bizans tekfurlarının hisarları, Osmanlı, Germiyan, Karaman gibi beylikler ve Moğol valileri arasında kendi yolunu çizeceksin.\n\nHaritada bir yere dokun, birliğin oraya gitsin. Köylerden asker topla, kervanlarla ticaret yap, hükümdarlarla başkentlerinde görüş. Zaman ilerledikçe yeni silahlar ve birlikler ortaya çıkacak.", 21, Color(0.95, 0.92, 0.86), true)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
@@ -860,7 +869,7 @@ func _recruit_panel(ci: int) -> void:
 		var price: int = int(u[4])
 		var tt: String = t
 		var per: int = 1 if str(u[0]) == "cannon" else 3
-		var rb := _btn(row, "%s +%d  (%d altın)" % [u[3], per, price * per], func():
+		var rb: Button = _btn(row, "%s +%d  (%d altın)" % [u[3], per, price * per], func():
 			if not willing:
 				toast("Halk sana katılmak istemiyor.")
 				return
@@ -881,6 +890,7 @@ func _recruit_panel(ci: int) -> void:
 			_update_hud(), 420.0)
 		rb.add_theme_font_size_override("font_size", 16)
 		rb.clip_text = true
+		rb.mouse_filter = Control.MOUSE_FILTER_PASS   # parmakla kaydırma düğmenin üstünden de çalışsın
 		rb.custom_minimum_size = Vector2(420, 54)
 	_btn(box, "GERİ", func(): _close_panel(); _arrive(ci), 200.0)
 
@@ -1284,7 +1294,11 @@ func _update_parties(delta: float) -> void:
 			mp.siege_city = -1
 			if mp.position.distance_to(map.cities[ci].pos) < 4.0:
 				world.siege(mp.lord, ci)
-		if d < 1.8 and _encounter_cd <= 0.0:
+		# sadece düşmanlar kendiliğinden üstüne gelir; tüccar ve dostlarla ancak sen gidersen görüşürsün
+		if d < 2.2 and _target_pid == mp.pid and not hostile:
+			path_i = path.size()
+		if d < 1.8 and _encounter_cd <= 0.0 and (hostile or _target_pid == mp.pid):
+			_target_pid = -1
 			_encounter_cd = 4.0
 			_encounter(mp)
 			return
@@ -1692,7 +1706,7 @@ func _apply_battle_result() -> void:
 			var loot2 := 30
 			for mp in parties:
 				if is_instance_valid(mp) and mp.pid == int(tg.pid):
-					loot2 = 15 + mp.size * (6 if mp.kind == "kervan" else 3)
+					loot2 = 8 + mp.size * (4 if mp.kind == "kervan" else 2)
 					if not mp.lord.is_empty():
 						# komutan yenildi: ordusu dağıldı, bir süre sonra başkentte yeniden toplanır
 						mp.lord.size = 0

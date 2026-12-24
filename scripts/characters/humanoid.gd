@@ -1051,6 +1051,10 @@ func set_weapon(kind: String) -> void:
 			# Gerçek el: kabza yumruğun ortasından geçer, namlu parmak eklemleri yönünde (ileri) uzanır
 			weapon_node.position = Vector3(0.0, -0.335, 0.0)
 			_grip = Vector3(-PI * 0.5 + 0.15, 0, 0)
+			# kavisli kılıç ve balta: ağzı ileri bakacak şekilde çevir
+			for ch in weapon_node.get_children():
+				if ch is Node3D:
+					(ch as Node3D).rotate_y(PI)
 			weapon_node.rotation = _carry_pose()[2] + _grip
 
 

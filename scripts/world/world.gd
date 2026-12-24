@@ -360,7 +360,7 @@ func _make_rocks() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = meshes[i % 3]
 		mi.material_override = mat
-		var s := rng.randf_range(1.2, 4.2) if rng.randf() < 0.7 else rng.randf_range(4.0, 7.0)
+		var s := rng.randf_range(0.5, 1.8) if rng.randf() < 0.8 else rng.randf_range(2.0, 3.2)
 		mi.scale = Vector3(s, s * rng.randf_range(0.7, 1.1), s)
 		mi.rotation.y = rng.randf() * TAU
 		mi.position = Vector3(x, height_at(x, z) - s * 0.12, z)
@@ -377,6 +377,7 @@ func add_cover_rock(p: Vector3, s: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _rock_mesh(int(p.x * 7.0 + p.z) % 97 + 5)
 	mi.material_override = mat
+	s *= 0.55
 	mi.scale = Vector3(s, s * 0.8, s)
 	mi.rotation.y = p.x
 	mi.position = Vector3(p.x, height_at(p.x, p.z) - s * 0.1, p.z)
