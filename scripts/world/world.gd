@@ -552,31 +552,54 @@ func follow_snow(p: Vector3) -> void:
 
 ## Siper hattı: toprak yığını, kum torbaları ve önde kazıklar
 func add_trench(center: Vector3, facing: Vector3, width: float) -> void:
+	# yere kazılmış hendek: koyu çukur tabanı, iki yanda kazı duvarı, önde alçak toprak set
 	var side := Vector3(-facing.z, 0, facing.x)
-	var dirt := _mat(Color(0.36, 0.28, 0.2) if biome != "kar" else Color(0.75, 0.75, 0.78), 0.95)
-	var bag := _mat(Color(0.66, 0.58, 0.42), 0.95)
+	var snow := biome == "kar"
+	var pit := _mat(Color(0.13, 0.09, 0.06) if not snow else Color(0.32, 0.3, 0.3), 1.0)
+	var wall := _mat(Color(0.3, 0.22, 0.15) if not snow else Color(0.55, 0.53, 0.55), 1.0)
+	var dirt := _mat(Color(0.4, 0.31, 0.21) if not snow else Color(0.82, 0.82, 0.85), 0.95)
+	var plank := _mat(Color(0.33, 0.23, 0.14))
 	var stake := _mat(Color(0.34, 0.24, 0.16))
 	var rock := _rock_mesh(7)
-	var n := int(width / 2.6) + 1
+	var rot := atan2(side.x, side.z) + PI * 0.5
+	var seg := 2.0
+	var n := int(width / seg) + 1
 	for i in n:
 		var t := (float(i) / maxf(n - 1, 1) - 0.5) * width
 		var p := center + side * t
 		p.y = height_at(p.x, p.z)
+		# çukurun karanlık tabanı (yere yapışık, içi derin görünür)
+		var fl := MeshInstance3D.new()
+		var fm := BoxMesh.new(); fm.size = Vector3(seg + 0.15, 0.04, 1.5)
+		fl.mesh = fm
+		fl.material_override = pit
+		fl.position = p + Vector3(0, 0.03, 0)
+		fl.rotation.y = rot
+		add_child(fl)
+		# ön ve arka kazı duvarları (toprak kenarı)
+		for k in [-1.0, 1.0]:
+			var w := MeshInstance3D.new()
+			var wm := BoxMesh.new(); wm.size = Vector3(seg + 0.15, 0.12, 0.22)
+			w.mesh = wm
+			w.material_override = wall
+			w.position = p + facing * float(k) * 0.82 + Vector3(0, 0.05, 0)
+			w.rotation.y = rot
+			add_child(w)
+		# önde kazıdan çıkan alçak toprak set
 		var mi := MeshInstance3D.new()
 		mi.mesh = rock
 		mi.material_override = dirt
-		mi.scale = Vector3(1.9, 0.55, 1.0)
-		mi.rotation.y = atan2(side.x, side.z) + PI * 0.5 + randf_range(-0.1, 0.1)
-		mi.position = p + Vector3(0, -0.05, 0)
+		mi.scale = Vector3(1.5, 0.26, 0.8)
+		mi.rotation.y = rot + randf_range(-0.1, 0.1)
+		mi.position = p + facing * 1.25 + Vector3(0, -0.04, 0)
 		add_child(mi)
-		# kum torbaları
+		# siper içinde tahta perde direkleri
 		if i % 2 == 0:
 			var b := MeshInstance3D.new()
-			var bm := BoxMesh.new(); bm.size = Vector3(1.6, 0.32, 0.55)
+			var bm := BoxMesh.new(); bm.size = Vector3(0.1, 0.5, 0.1)
 			b.mesh = bm
-			b.material_override = bag
-			b.position = p + Vector3(0, 0.55, 0) - facing * 0.15
-			b.rotation.y = atan2(side.x, side.z) + PI * 0.5
+			b.material_override = plank
+			b.position = p + facing * 0.72 + Vector3(0, 0.1, 0)
 			add_child(b)
 		# önde çapraz kazıklar
 		if i % 3 == 1:
@@ -585,10 +608,9 @@ func add_trench(center: Vector3, facing: Vector3, width: float) -> void:
 				var sm := CylinderMesh.new(); sm.top_radius = 0.02; sm.bottom_radius = 0.07; sm.height = 1.9; sm.radial_segments = 5
 				s.mesh = sm
 				s.material_override = stake
-				var sp: Vector3 = p + facing * 2.6 + side * float(k) * 0.35
+				var sp: Vector3 = p + facing * 3.2 + side * float(k) * 0.35
 				sp.y = height_at(sp.x, sp.z) + 0.6
 				s.position = sp
-				s.rotation = Vector3(0, 0, 0)
 				s.rotate_object_local(Vector3.RIGHT, -0.8)
 				s.rotate(Vector3.UP, atan2(side.x, side.z) + k * 0.5)
 				add_child(s)

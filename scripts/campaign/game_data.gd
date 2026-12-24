@@ -376,3 +376,50 @@ static func player_voice(nation: String, line: String) -> String:
 	if not ResourceLoader.exists("res://assets/audio/%s.wav" % key) and not ResourceLoader.exists("res://assets/audio/%s.ogg" % key):
 		return ""
 	return key
+
+
+## Her milletin kendi tarihî birlik adları (aynı güç/fiyat, kendi adı ve kıyafeti)
+const ROSTER_KEYS := ["yaya", "baltaci", "mizrakli", "teberdar", "gurzlu", "okcu", "atli", "atli_okcu", "sipahi",
+	"tufekci", "cakmakli", "nizam", "suvari", "topcu", "balyemez", "sahra_topu"]
+const NO_HBOW := ["en", "de", "es", "fr", "it", "sr"]
+const UNIT_BASE := {"yaya": "Piyade", "baltaci": "Baltalı", "mizrakli": "Mızraklı", "teberdar": "Teberli muhafız", "gurzlu": "Zırhlı piyade",
+	"okcu": "Okçu", "atli": "Hafif atlı", "atli_okcu": "Atlı okçu", "sipahi": "Ağır süvari", "tufekci": "Arkebüzcü",
+	"cakmakli": "Tüfekçi (musket)", "nizam": "Hat piyadesi", "suvari": "Süvari", "topcu": "Top", "balyemez": "Ağır top", "sahra_topu": "Sahra topu"}
+const UNIT_NAMES := {
+	"en": {"yaya": "Man-at-arms", "mizrakli": "Billman", "okcu": "Longbow okçusu", "atli": "Hobelar (hafif atlı)", "gurzlu": "Zırhlı şövalye piyadesi",
+		"sipahi": "İngiliz şövalyesi", "teberdar": "Teberli muhafız", "cakmakli": "Redcoat tüfekçisi", "nizam": "Redcoat hat piyadesi", "suvari": "Dragon süvarisi"},
+	"de": {"yaya": "Landsknecht", "mizrakli": "Pikenier", "okcu": "Armbruster (arbaletçi)", "atli": "Atlı sergeant", "gurzlu": "Doppelsöldner",
+		"sipahi": "Töton şövalyesi", "teberdar": "Hellebardier", "tufekci": "Hakenbüchse tüfekçisi", "cakmakli": "Musketier", "nizam": "Prusya hat piyadesi", "suvari": "Kürasiyer"},
+	"es": {"yaya": "Almogàver", "mizrakli": "Pikero", "okcu": "Ballestero (arbaletçi)", "atli": "Jinete (hafif atlı)", "gurzlu": "Rodelero",
+		"sipahi": "Caballero", "teberdar": "Alabardero", "tufekci": "Arcabucero", "cakmakli": "Mosquetero (Tercio)", "nizam": "İspanyol hat piyadesi", "suvari": "Dragon"},
+	"ru": {"yaya": "Druzhina piyadesi", "atli": "Druzhina atlısı", "atli_okcu": "Kazak atlı okçu", "gurzlu": "Boyar muhafızı",
+		"sipahi": "Boyar süvarisi", "teberdar": "Berdiş strelets", "tufekci": "Strelets tüfekçisi", "cakmakli": "Rus musketçisi", "nizam": "Rus hat piyadesi", "suvari": "Kazak süvarisi"},
+	"pl": {"atli_okcu": "Tatar atlı okçu", "sipahi": "Kanatlı Hussar", "teberdar": "Haydut teberdar", "tufekci": "Hajduk tüfekçisi", "cakmakli": "Leh musketçisi", "suvari": "Uhlan"},
+	"el": {"yaya": "Skutatos", "baltaci": "Varang muhafızı", "okcu": "Toksotes (okçu)", "atli": "Trapezites (hafif atlı)", "sipahi": "Katafrakt", "gurzlu": "Zırhlı Bizans piyadesi"},
+	"it": {"yaya": "Fante", "mizrakli": "Picchiere", "okcu": "Cenevizli arbaletçi", "gurzlu": "Condottiero piyadesi", "sipahi": "Condottiero şövalyesi",
+		"teberdar": "Alabardiere", "tufekci": "Archibugiere", "cakmakli": "Moschettiere"},
+	"fr": {"yaya": "Sergent", "okcu": "Arbaletçi", "sipahi": "Chevalier (şövalye)", "tufekci": "Arkebüzcü", "cakmakli": "Fusilier", "suvari": "Kürasiyer"},
+	"ar": {"atli": "Bedevi atlı", "atli_okcu": "Memlük atlı okçusu", "gurzlu": "Halka muhafızı", "sipahi": "Memlük süvarisi", "tufekci": "Tüfekli", "nizam": "Nizam askeri"},
+	"fa": {"atli_okcu": "Moğol atlı okçusu", "sipahi": "Kızılbaş süvarisi", "tufekci": "Tüfengçi", "nizam": "Nizam askeri"},
+	"hu": {"atli": "Hussar", "atli_okcu": "Kuman atlı okçusu", "sipahi": "Macar şövalyesi", "tufekci": "Kara Ordu tüfekçisi"},
+	"sr": {"sipahi": "Sırp şövalyesi", "atli": "Hafif atlı"},
+	"bg": {"sipahi": "Boyar süvarisi", "atli_okcu": "Kuman atlı okçusu"},
+	"hy": {"sipahi": "Ermeni şövalyesi", "atli": "Kilikya atlısı"},
+	"ka": {"sipahi": "Monaspa süvarisi", "atli_okcu": "Kıpçak atlı okçusu"},
+}
+
+
+static func unit_name(nat: String, key: String) -> String:
+	if nat == "tr" or nat == "":
+		return str(UNITS.get(key, UNITS.yaya)[3])
+	return str(UNIT_NAMES.get(nat, {}).get(key, UNIT_BASE.get(key, UNITS.get(key, UNITS.yaya)[3])))
+
+
+## Milletin alabileceği birlikler (Türkmen: Osmanlı birlikleri, diğerleri kendi tarihî birlikleri)
+static func roster(nat: String) -> Array:
+	if nat == "tr" or nat == "":
+		return ORDER.filter(func(k): return k != "mancinik")
+	var r: Array = ROSTER_KEYS.duplicate()
+	if nat in NO_HBOW:
+		r.erase("atli_okcu")
+	return r

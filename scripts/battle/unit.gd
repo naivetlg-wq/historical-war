@@ -285,7 +285,13 @@ func _decide() -> void:
 					slot = battle.anchor(team) + battle.formation_offset(self)
 					state = S.MOVE
 			else:
-				state = S.HOLD
+				# düşman uzakta (siperden hücum): düşman tarafına doğru koş
+				var ec: Vector3 = battle.enemy_center(team)
+				if ec != Vector3.ZERO and global_position.distance_to(ec) > 4.0:
+					slot = ec
+					state = S.MOVE
+				else:
+					state = S.HOLD
 
 
 func _decide_archer(order: String, enemy: Node3D, d: float) -> void:
@@ -444,10 +450,12 @@ func _act(delta: float) -> void:
 	var want_speed := 0.0
 	# siperde: toprağın arkasına çömelir, ateş ederken başını uzatır
 	if horse == null and battle.trench:
-		var low: float = -0.42 if (state in [S.SHOOT, S.HOLD] and global_position.distance_to(battle.hold_point(self)) < 2.5) else 0.0
-		if state == S.SHOOT and body.reload_t < 0.0:
-			low = -0.18
-		body.position.y = move_toward(body.position.y, low, delta * 1.5)
+		# siper yere kazılı: içindeyken beline kadar toprağın altında, ateşte omuzları çıkar
+		var in_tr: bool = state in [S.SHOOT, S.HOLD, S.COVER] and global_position.distance_to(battle.hold_point(self)) < 2.8
+		var low: float = -0.95 if in_tr else 0.0
+		if in_tr and state == S.SHOOT and body.reload_t < 0.0:
+			low = -0.62
+		body.position.y = move_toward(body.position.y, low, delta * (2.4 if low == 0.0 else 1.6))
 	match state:
 		S.MOVE:
 			goal = slot

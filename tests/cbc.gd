@@ -1,7 +1,7 @@
 extends Node
 func _ready():
 	GameState.pending_battle = {"custom": true, "target": {}, "faction": "", "faction_name": "Bizans", "outfit": "", "lang": "el",
-		"enemy": 12, "enemy_army": {"e_inf": 10, "e_cannon": 2}, "army": {"azap": 10, "topcu": 2},
+		"enemy": 12, "enemy_army": {"e_inf": 10, "e_cannon": 2}, "army": {"okcu": 10, "sipahi": 4, "topcu": 2}, "player_nation": "en",
 		"hero": {"dmg": 1.2, "hp": 80.0, "speed": 1.05, "block": 0.15}, "title": "t", "goal": "g", "win_text": "w", "lose_text": "l",
 		"watch": false, "vet": {}, "year": 1500, "biome": "yesil", "night": false}
 	var b = load("res://scenes/battle.tscn").instantiate()

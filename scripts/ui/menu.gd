@@ -61,13 +61,15 @@ func _build_ui() -> void:
 	_main_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_main_box.add_theme_constant_override("separation", 10)
 	_root.add_child(_main_box)
-	var logo := Control.new()
-	logo.custom_minimum_size = Vector2(380, 88)
-	logo.draw.connect(func(): _draw_logo(logo))
+	var logo := TextureRect.new()
+	logo.texture = load("res://assets/icons/logo_menu.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(380, 120)
 	_main_box.add_child(logo)
-	var title := UI.label("SANCAK", 76, UI.CREAM, true, true)
+	var title := UI.label("WARBANNER", 70, UI.CREAM, true, true)
 	_main_box.add_child(title)
-	var sub := UI.label(UI.tr_("KILIÇ, TAHT VE SANCAK · 1299-1850"), 20, UI.GOLD, true, true)
+	var sub := UI.label(UI.tr_("DOĞU'NUN İMPARATORLUKLARI · 1299-1850"), 20, UI.GOLD, true, true)
 	_main_box.add_child(sub)
 	var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 14)
 	_main_box.add_child(sp)
@@ -250,16 +252,24 @@ func _process(d: float) -> void:
 
 ## Logo: çapraz iki kılıç ve dalgalanan sancak
 func _draw_logo(c: Control) -> void:
-	var o := Vector2(60, 46)
-	var gold := Color(0.92, 0.74, 0.36)
-	c.draw_line(o + Vector2(-34, 34), o + Vector2(34, -34), gold, 5.0, true)
-	c.draw_line(o + Vector2(34, 34), o + Vector2(-34, -34), gold, 5.0, true)
-	c.draw_line(o + Vector2(-26, 16), o + Vector2(-14, 28), gold, 4.0, true)
-	c.draw_line(o + Vector2(26, 16), o + Vector2(14, 28), gold, 4.0, true)
-	c.draw_line(o + Vector2(0, -44), o + Vector2(0, 44), Color(0.85, 0.8, 0.7), 3.0, true)
-	var pts := PackedVector2Array([o + Vector2(2, -44), o + Vector2(52, -36), o + Vector2(40, -24), o + Vector2(54, -12), o + Vector2(2, -16)])
-	c.draw_colored_polygon(pts, Color(0.7, 0.12, 0.1))
-
+	# kalkan + çapraz kılıçlar + taçlı sancak (uygulama ikonuyla aynı)
+	var o := Vector2(60, 50)
+	var gold := Color(0.93, 0.76, 0.38)
+	var sh := PackedVector2Array()
+	for p in [Vector2(-30, -26), Vector2(30, -26), Vector2(30, -4), Vector2(22, 18), Vector2(0, 34), Vector2(-22, 18), Vector2(-30, -4)]:
+		sh.append(o + p)
+	c.draw_colored_polygon(sh, gold)
+	var inner := PackedVector2Array()
+	for p in [Vector2(-25, -21), Vector2(25, -21), Vector2(25, -4), Vector2(18, 14), Vector2(0, 28), Vector2(-18, 14), Vector2(-25, -4)]:
+		inner.append(o + p)
+	c.draw_colored_polygon(inner, Color(0.45, 0.08, 0.07))
+	c.draw_line(o + Vector2(-20, -18), o + Vector2(18, 24), Color(0.86, 0.87, 0.9), 3.0, true)
+	c.draw_line(o + Vector2(20, -18), o + Vector2(-18, 24), Color(0.86, 0.87, 0.9), 3.0, true)
+	c.draw_line(o + Vector2(-16, 14), o + Vector2(-6, 22), gold, 3.0, true)
+	c.draw_line(o + Vector2(16, 14), o + Vector2(6, 22), gold, 3.0, true)
+	c.draw_line(o + Vector2(0, -44), o + Vector2(0, 26), gold, 3.0, true)
+	var fl := PackedVector2Array([o + Vector2(2, -42), o + Vector2(34, -44), o + Vector2(28, -34), o + Vector2(34, -24), o + Vector2(2, -26)])
+	c.draw_colored_polygon(fl, Color(0.78, 0.12, 0.1))
 
 
 ## Paneli ekranda dikey ortala (yüksekliği belli olunca)

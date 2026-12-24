@@ -133,9 +133,7 @@ func _ready() -> void:
 	_smoke_mesh.size = Vector2(0.9, 0.9)
 	hero = Rider.new()
 	add_child(hero)
-	var _nat: String = str(GameState.sefer.get("nation", "tr")) if not GameState.sefer.is_empty() else "tr"
-	if pb.get("custom", false):
-		_nat = "tr"
+	var _nat: String = _player_nat()
 	hero.setup(world, GameData.player_outfit(_nat, "atli", int(pb.get("year", 1299))) if _nat != "tr" else "turk_medieval")
 	hero.battle = self
 	hero.dust_scale = 0.18
@@ -158,7 +156,7 @@ func _ready() -> void:
 	_make_arrow_assets()
 	Sfx.start_world(world, hero)
 	Sfx.nature_boost = 4.0
-	var _cult: String = str(GameData.NATIONS.get(str(GameState.sefer.get("nation", "tr")) if not GameState.sefer.is_empty() else "tr", GameData.NATIONS.tr)[5])
+	var _cult: String = str(GameData.NATIONS.get(_player_nat(), GameData.NATIONS.tr)[5])
 	Sfx.music("%s_%s" % [_cult, "medieval" if int(pb.get("year", 1299)) < 1550 else "modern"])
 	_make_hud()
 	watch = bool(pb.get("watch", false))
@@ -186,7 +184,7 @@ func _type_info(team: int, t: String) -> Array:
 	if team == 0:
 		var u: Array = GameData.UNITS.get(t.trim_prefix("m_"), GameData.UNITS["yaya"])
 		var vet: int = int(pb.get("vet", {}).get(t, 0)) if not pb.is_empty() else 0
-		var nat: String = "tr" if pb.is_empty() or pb.get("custom", false) or GameState.sefer.is_empty() else str(GameState.sefer.get("nation", "tr"))
+		var nat: String = _player_nat()
 		var of0: String = GameData.player_outfit(nat, t.trim_prefix("m_"), int(pb.get("year", 1299)))
 		var wpn: String = str(u[6])
 		if nat != "tr" and str(u[0]) in ["inf", "cav"] and wpn in ["saber", "sword"]:
@@ -438,9 +436,11 @@ func order_of(team: int) -> String:
 
 
 func order_for(u: Unit) -> String:
-	if u.team == 1:
-		return orders[1]
-	return str(group_orders.get(u.cmd_group(), orders[0]))
+	var o: String = orders[1] if u.team == 1 else str(group_orders.get(u.cmd_group(), orders[0]))
+	# siper savaşında HÜCUM: tüfekliler siperden çıkıp süngüyle saldırır
+	if trench and o == "attack" and u.kind == "musket":
+		return "melee"
+	return o
 
 
 ## SAVUN: asker emri aldığı yerde (ya da birliğinin safında) durur
@@ -1086,8 +1086,8 @@ func voice(team: int, name: String, at: Vector3, cooldown: float) -> void:
 	if ended and name != "bey_7":
 		return
 	# başka milletten oynuyorsan askerlerin kendi dilinde bağırır (tarihî savaş nidaları)
-	if team == 0 and not pb.is_empty() and not pb.get("custom", false) and not GameState.sefer.is_empty():
-		var nat: String = str(GameState.sefer.get("nation", "tr"))
+	if team == 0 and not pb.is_empty() and _player_nat() != "tr":
+		var nat: String = _player_nat()
 		if nat != "tr":
 			name = GameData.player_voice(nat, name)
 			if name == "":
@@ -1901,8 +1901,18 @@ func hero_shoot() -> void:
 
 
 func _crowd_cry(db: float) -> void:
-	var nat: String = "tr" if GameState.sefer.is_empty() or pb.get("custom", false) else str(GameState.sefer.get("nation", "tr"))
+	var nat: String = _player_nat()
 	if nat in ["tr", "ar", "fa"]:
 		Sfx.play("crowd_allah_allah", db)
 	else:
 		Sfx.play("war_horn", db - 2.0)
+
+
+
+## Oyuncunun milleti (Savaş Modu'nda seçtiği, hikâyede seferinki)
+func _player_nat() -> String:
+	if not pb.is_empty() and pb.get("custom", false):
+		return str(pb.get("player_nation", "tr"))
+	if pb.is_empty() or GameState.sefer.is_empty():
+		return "tr"
+	return str(GameState.sefer.get("nation", "tr"))

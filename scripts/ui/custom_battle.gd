@@ -3,7 +3,7 @@ extends Control
 ## Bütün birlikler açık. Savaşta senin kahramanını sen yönetirsin, arkadaşının ordusunu yapay zekâ komuta eder.
 
 const UI := preload("res://scripts/ui/ui_style.gd")
-const LANGS := [["el", "Bizans"], ["fr", "Frank şövalyeleri"], ["it", "Venedik / Ceneviz"], ["ar", "Memlük"], ["fa", "Moğol (İlhanlı)"],
+const LANGS := [["en", "İngiliz"], ["de", "Alman"], ["es", "İspanyol"], ["ru", "Rus"], ["pl", "Leh"], ["el", "Bizans"], ["fr", "Frank şövalyeleri"], ["it", "Venedik / Ceneviz"], ["ar", "Memlük"], ["fa", "Moğol (İlhanlı)"],
 	["hu", "Macar"], ["sr", "Sırp"], ["bg", "Bulgar"], ["hy", "Ermeni"], ["ka", "Gürcü"], ["tr", "Türkmen beyliği"]]
 const ENEMY_NAMES := {"e_inf": "Kılıçlı", "e_axe": "Baltacı", "e_spear": "Mızraklı", "e_archer": "Okçu", "e_xbow": "Arbaletçi",
 	"e_cav": "Atlı", "e_knight": "Ağır atlı (şövalye)", "e_hbow": "Atlı okçu", "e_musket": "Tüfekli", "e_cannon": "Top"}
@@ -13,7 +13,7 @@ var budget := 2000
 var year := 1450
 var biome := "yesil"
 var night := false
-var lang_i := 0
+var lang_i := 5
 var army1 := {}
 var army2 := {}
 var _box: VBoxContainer
@@ -30,6 +30,7 @@ func _ready() -> void:
 
 var _last_p := 0
 var vs_ai := false
+var p1_nat := "tr"
 
 
 ## Bilgisayar aynı bütçeyle karışık, dengeli bir ordu kurar
@@ -75,13 +76,13 @@ func _preview() -> void:
 		col.custom_minimum_size = Vector2(480, 0)
 		row.add_child(col)
 		var army: Dictionary = army1 if side == 0 else army2
-		var who: String = "SEN (Türkmen alpi)" if side == 0 else ("BİLGİSAYAR · %s" if vs_ai else "ARKADAŞIN · %s") % LANGS[lang_i][1]
+		var who: String = "SEN · %s" % str(GameData.NATIONS[p1_nat][0]) if side == 0 else ("BİLGİSAYAR · %s" if vs_ai else "ARKADAŞIN · %s") % LANGS[lang_i][1]
 		col.add_child(UI.label(who, 22, UI.GOLD, true))
 		col.add_child(UI.label("Toplam: %d asker" % GameData.army_total(army), 18, Color(0.9, 0.88, 0.8)))
 		for k in army:
 			if int(army[k]) <= 0:
 				continue
-			var nm: String = str(GameData.UNITS[k][3]) if side == 0 else str(ENEMY_NAMES.get(k, k))
+			var nm: String = GameData.unit_name(p1_nat, k) if side == 0 else str(ENEMY_NAMES.get(k, k))
 			col.add_child(UI.label("%s  ×%d" % [nm, int(army[k])], 17, Color(0.95, 0.92, 0.85)))
 	var rr := _row()
 	for pair in [["SAVAŞA BAŞLA", false], ["İZLE", true]]:
@@ -137,20 +138,31 @@ func _settings() -> void:
 	_choice("Çağ", [[1300, "1300"], [1450, "1450"], [1600, "1600"], [1750, "1750 (siper)"]], year, func(v): year = v)
 	_choice("Arazi", [["yesil", "Yeşil ova"], ["bozkir", "Bozkır"], ["kar", "Karlı"], ["col", "Çöl"], ["sahil", "Sahil"]], biome, func(v): biome = v)
 	_choice("Zaman", [[false, "Gündüz"], [true, "Gece"]], night, func(v): night = v)
-	var opts: Array = []
+	# senin milletin: birliklerin o milletin tarihî askerleri olur
+	_box.add_child(UI.label("Senin milletin", 20, UI.GOLD))
+	var g1 := GridContainer.new()
+	g1.columns = 6
+	_box.add_child(g1)
+	for nk in GameData.NATIONS:
+		var nb := UI.button(str(GameData.NATIONS[nk][0]).split(" (")[0], 14, Vector2(170, 44))
+		nb.mouse_filter = Control.MOUSE_FILTER_PASS
+		if nk == p1_nat:
+			nb.modulate = Color(1.3, 1.15, 0.8)
+		var nv: String = nk
+		nb.pressed.connect(func(): Sfx.click(); p1_nat = nv; army1.clear(); _settings())
+		g1.add_child(nb)
+	_box.add_child(UI.label("Arkadaşının (ya da bilgisayarın) milleti", 20, UI.GOLD))
+	var g2 := GridContainer.new()
+	g2.columns = 6
+	_box.add_child(g2)
 	for i in LANGS.size():
-		opts.append([i, LANGS[i][1]])
-	_box.add_child(UI.label("Arkadaşının milleti", 20, UI.GOLD))
-	var r1 := _row()
-	var r2 := _row()
-	for o in opts:
-		var b := UI.button(str(o[1]), 15, Vector2(170, 46))
+		var b := UI.button(str(LANGS[i][1]), 14, Vector2(170, 44))
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
-		if o[0] == lang_i:
+		if i == lang_i:
 			b.modulate = Color(1.3, 1.15, 0.8)
-		var v: int = o[0]
+		var v: int = i
 		b.pressed.connect(func(): Sfx.click(); lang_i = v; _settings())
-		(r1 if v < 6 else r2).add_child(b)
+		g2.add_child(b)
 	var r := _row()
 	var go := UI.button("1. OYUNCU: ORDUNU KUR", 22, Vector2(380, 66))
 	go.pressed.connect(func(): Sfx.click(); _buy(1))
@@ -190,11 +202,11 @@ func _buy(p: int) -> void:
 				sc_new.scroll_vertical = keep)
 	var army: Dictionary = army1 if p == 1 else army2
 	var left := budget - _spent(p)
-	_box.add_child(UI.label("%s ORDUSU" % ("1. OYUNCU (SEN · Türkmen alpi)" if p == 1 else "2. OYUNCU (ARKADAŞIN · %s)" % LANGS[lang_i][1]), 30, UI.CREAM, true))
+	_box.add_child(UI.label("%s ORDUSU" % ("1. OYUNCU (SEN · %s)" % str(GameData.NATIONS[p1_nat][0]) if p == 1 else "2. OYUNCU (ARKADAŞIN · %s)" % LANGS[lang_i][1]), 30, UI.CREAM, true))
 	_box.add_child(UI.label("Kalan altın: %d / %d   ·   Asker: %d" % [left, budget, GameData.army_total(army)], 20, UI.GOLD))
 	if p == 2:
 		_box.add_child(UI.label("Telefonu arkadaşına ver, ordusunu o kursun.", 17, Color(0.85, 0.82, 0.75)))
-	var keys: Array = GameData.ORDER.filter(func(k): return k != "mancinik") if p == 1 else ENEMY_PRICE.keys()
+	var keys: Array = GameData.roster(p1_nat) if p == 1 else ENEMY_PRICE.keys()
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
@@ -202,7 +214,7 @@ func _buy(p: int) -> void:
 	_box.add_child(grid)
 	for k in keys:
 		var price: int = int(GameData.UNITS[k][4]) if p == 1 else int(ENEMY_PRICE[k])
-		var nm: String = str(GameData.UNITS[k][3]) if p == 1 else str(ENEMY_NAMES[k])
+		var nm: String = GameData.unit_name(p1_nat, k) if p == 1 else str(ENEMY_NAMES[k])
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 6)
 		grid.add_child(r)
@@ -252,6 +264,6 @@ func _start(watch: bool) -> void:
 		"enemy": GameData.army_total(army2), "enemy_army": army2.duplicate(), "army": army1.duplicate(),
 		"hero": {"dmg": 1.2, "hp": 80.0, "speed": 1.05, "block": 0.15},
 		"title": "Savaş Modu", "goal": "Bilgisayarın ordusunu yen!" if vs_ai else "Arkadaşının ordusunu yen!", "win_text": "Zafer senin!", "lose_text": "Bilgisayar kazandı!" if vs_ai else "Arkadaşın kazandı!",
-		"watch": watch, "vet": {}, "year": year, "biome": biome, "night": night,
+		"watch": watch, "vet": {}, "player_nation": p1_nat, "year": year, "biome": biome, "night": night,
 	}
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")
