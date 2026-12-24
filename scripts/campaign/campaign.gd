@@ -548,9 +548,14 @@ func _card(border: Color, width := 980.0) -> VBoxContainer:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	p.add_child(center)
 	center.add_child(card)
+	# uzun paneller ekrana sığsın: içerik kaydırılabilir
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	card.add_child(sc)
+	TouchScroll.attach(sc, true)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
-	card.add_child(box)
+	sc.add_child(box)
 	return box
 
 
@@ -649,7 +654,11 @@ func _talk(person: Dictionary) -> Dictionary:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(760, 0)
 	box.add_theme_constant_override("separation", 8)
-	hb.add_child(box)
+	var tsc := ScrollContainer.new()
+	tsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hb.add_child(tsc)
+	TouchScroll.attach(tsc, true)
+	tsc.add_child(box)
 	box.add_child(UI.label(str(person.name).to_upper(), 38, UI.CREAM, true, true))
 	box.add_child(UI.label(str(person.get("title", "")), 19, UI.GOLD, true))
 	var lang: String = str(person.get("lang", f.get("lang", "tr")))
@@ -856,13 +865,7 @@ func _recruit_panel(ci: int) -> void:
 	if not willing:
 		_text(box, "Bu şehrin halkı sana henüz güvenmiyor. İlişkini düzelt (hediye, görev) ya da kendi topraklarından asker topla.", 19, Color(1, 0.75, 0.6))
 	# liste uzun: parmakla yukarı aşağı kaydırılır, düğmeler ekrana sığar
-	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(880, mini(400, 64 * ((types.size() + 1) / 2)))
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	sc.scroll_deadzone = 12
-	box.add_child(sc)
-	var row := _grid(sc, 2)
+	var row := _grid(box, 2)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for t in types:
 		var u: Array = GameData.UNITS[t]

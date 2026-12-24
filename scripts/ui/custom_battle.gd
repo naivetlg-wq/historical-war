@@ -34,8 +34,8 @@ func _clear() -> VBoxContainer:
 	var sc := ScrollContainer.new()
 	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sc.offset_left = 60; sc.offset_right = -60; sc.offset_top = 30; sc.offset_bottom = -30
-	sc.scroll_deadzone = 12
 	add_child(sc)
+	TouchScroll.attach(sc)
 	_box = VBoxContainer.new()
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 10)
