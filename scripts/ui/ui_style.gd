@@ -43,6 +43,7 @@ const EN := {
 	"OKÇULAR": "ARCHERS",
 	"KILIÇ": "SWORD",
 	"SİLAH: KILIÇ": "WEAPON: SWORD",
+	"SİLAH: ": "WEAPON: ",
 	"SİLAH: YAY": "WEAPON: BOW",
 	"SİLAH: TÜFEK": "WEAPON: MUSKET",
 	"KONTROLÜ AL": "TAKE CONTROL",

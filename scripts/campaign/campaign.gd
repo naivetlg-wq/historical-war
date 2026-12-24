@@ -60,6 +60,7 @@ func _ready() -> void:
 	map = CampaignMap.new()
 	add_child(map)
 	map.build(int(GameState.settings.quality))
+	_refresh_player_realm()
 	# kaydedilmiş şehir sahipleri
 	var owners: Dictionary = GameState.sefer.get("owners", {})
 	for i in map.cities.size():
@@ -414,6 +415,7 @@ func _make_hud() -> void:
 
 
 func _update_hud() -> void:
+	_refresh_player_realm()
 	var s: Dictionary = GameState.sefer
 	_date.text = "%d · %s · Gün %d" % [GameState.year_of(int(s.day)), GameState.season_name(int(s.day)), int(s.day)]
 	_stats.text = "%s Bey   ·   Altın %d   ·   Erzak %d\nOrdu %d/%d: %s" % [str(s.hero.name), int(s.gold), int(s.food), GameData.army_total(s.army), GameState.army_cap(), GameData.army_text(s.army)]
@@ -487,10 +489,27 @@ func _show_intro() -> void:
 
 
 ## Millet seçimi: başlangıç yeri, isim, ilişkiler ve birlik kıyafetleri ona göre
+## Oyuncunun devletinin adı ve rengi milletine göre
+func _refresh_player_realm() -> void:
+	var s: Dictionary = GameState.sefer
+	if s.is_empty() or not map.faction_index.has("kayi"):
+		return
+	var nat: String = str(s.get("nation", "tr"))
+	var n := 0
+	for c in map.cities:
+		if c.owner == "kayi":
+			n += 1
+	var f: Dictionary = map.faction("kayi")
+	f.name = GameData.player_realm_name(nat, str(s.hero.name), n)
+	f.lang = nat
+	f.color = str(GameData.NATION_COLOR.get(nat, "#c0392b"))
+
+
 func _choose_nation(nat: String) -> void:
 	var s: Dictionary = GameState.sefer
 	var old: String = str(s.get("nation", "tr"))
 	s.nation = nat
+	_refresh_player_realm()
 	var info: Array = GameData.NATIONS[nat]
 	if str(s.hero.name) == str(GameData.NATIONS[old][2]) or str(s.hero.name) == "":
 		s.hero.name = str(info[2])
@@ -572,6 +591,10 @@ func rel_name(fid: String) -> String:
 
 # ------------------------------------------------------------------ panel yardımcıları
 func _card(border: Color, width := 980.0) -> VBoxContainer:
+	# yeni kart açılırken eskisi ekranda kalmasın (ör. savaş öncesi -> otomatik sonuç)
+	if panel and is_instance_valid(panel):
+		panel.queue_free()
+		panel = null
 	var p := UI.dim_panel()
 	p.color = Color(0.04, 0.03, 0.02, 0.45)
 	hud.add_child(p)
@@ -988,7 +1011,56 @@ func _market_panel(ci: int) -> void:
 					toast("%s alındı." % nx[0])
 					_close_panel(); _market_panel(ci), 420.0)
 				b.disabled = not avail
+	# silah tüccarı: kahramanın sandığına yeni yakın dövüş silahları
+	if int(c.size) >= 2 or c.kind in ["sehir", "hisar"]:
+		box.add_child(UI.label("Silah tüccarı (sandığına konur, kahraman ekranından kuşanırsın)", 20, UI.GOLD, true))
+		var row3 := _grid(box, 2)
+		var chest: Array = s.hero.get("chest", ["kilic"])
+		for wk in GameData.HERO_WEAPONS:
+			if wk in chest:
+				continue
+			var wi: Array = GameData.HERO_WEAPONS[wk]
+			var wkk: String = wk
+			_btn(row3, "%s (%d altın)" % [wi[0], int(wi[1])], func():
+				if int(s.gold) < int(wi[1]):
+					toast("Altının yetmiyor."); return
+				s.gold = int(s.gold) - int(wi[1])
+				var ch: Array = s.hero.get("chest", ["kilic"])
+				ch.append(wkk)
+				s.hero.chest = ch
+				toast("%s sandığına kondu." % wi[0])
+				_close_panel(); _market_panel(ci), 420.0)
 	_btn(box, "GERİ", func(): _close_panel(); _arrive(ci), 200.0)
+
+
+## Sandık: alınan silahlar burada durur, biri kuşanılır
+func _chest_panel() -> void:
+	var s: Dictionary = GameState.sefer
+	var box := _card(UI.GOLD, 900.0)
+	box.add_child(UI.label("SANDIK · SİLAHLARIN", 34, UI.CREAM, true, true))
+	var chest: Array = s.hero.get("chest", ["kilic"])
+	var cur: String = str(s.hero.get("melee", "kilic"))
+	for wk in chest:
+		if not GameData.HERO_WEAPONS.has(wk):
+			continue
+		var wi: Array = GameData.HERO_WEAPONS[wk]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		box.add_child(row)
+		var l := UI.label("%s   ·   hasar ×%.2f · menzil %.1f · %d düşmana değer" % [wi[0], float(wi[3]), float(wi[4]), int(wi[5])], 18, UI.GOLD if wk == cur else Color(0.95, 0.92, 0.85))
+		l.custom_minimum_size = Vector2(600, 0)
+		row.add_child(l)
+		if wk == cur:
+			row.add_child(UI.label("KUŞANILDI", 18, UI.GOLD, true))
+		else:
+			var wkk: String = wk
+			_btn(row, "KUŞAN", func():
+				s.hero.melee = wkk
+				toast("%s kuşanıldı." % wi[0])
+				_chest_panel(), 180.0)
+	if chest.size() <= 1:
+		_text(box, "Sandığında sadece kılıcın var. Şehir pazarlarındaki silah tüccarından teber, gürz, mızrak ve balta alabilirsin.", 18)
+	_btn(box, "GERİ", func(): _close_panel(); _hero_panel(), 200.0)
 
 
 # ------------------------------------------------------------------ hükümdarla görüşme
@@ -1244,6 +1316,10 @@ func _hero_panel() -> void:
 			next = "Sıradaki gelişme: %s (%d)" % [t.title, int(t.year)]
 			break
 	_text(box, "Yıl %d.  %s" % [year, next], 19, Color(0.85, 0.8, 0.7))
+	var crow := _grid(box, 2)
+	_btn(crow, "SANDIK / SİLAHLARIM", func(): _close_panel(); _chest_panel(), 300.0)
+	var mk: String = str(h.get("melee", "kilic"))
+	crow.add_child(UI.label("Kuşanılan: %s" % str(GameData.HERO_WEAPONS.get(mk, GameData.HERO_WEAPONS.kilic)[0]), 18, UI.GOLD))
 	_btn(box, "KAPAT", _close_panel, 200.0)
 
 

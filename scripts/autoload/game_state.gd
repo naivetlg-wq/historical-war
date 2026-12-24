@@ -120,6 +120,7 @@ func hero_stats() -> Dictionary:
 	out.hp += float(GameData.GEAR.zirh[int(g.zirh)][3].hp) + 15.0 * (int(h.guc) - 1)
 	out.block += float(GameData.GEAR.kalkan[int(g.kalkan)][3].block)
 	out.speed *= float(GameData.GEAR.at[int(g.at)][3].speed)
+	out.melee = str(h.get("melee", "kilic"))
 	return out
 
 

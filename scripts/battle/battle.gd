@@ -69,7 +69,8 @@ var cannons: Array = []        # Cannon
 var trench := false            # 1700 sonrası: siperden tüfek ateşi, emirle hücum
 var siege: Siege               # şehir kuşatması (surlar)
 var night := false
-var hero_weapon := "kilic"     # kilic / yay / tufek
+var hero_weapon := "kilic"     # kilic (yakın dövüş) / yay / tufek
+var hero_melee := "kilic"      # kuşanılan yakın dövüş silahı: kilic / mizrak / balta / gurz / teber
 var _wpn_btn: Button
 var _hero_cd := 0.0
 var _grid := {}                # yakın asker araması için ızgara (yavaşlamayı önler)
@@ -143,6 +144,9 @@ func _ready() -> void:
 		hero.hp = hero.max_hp
 		hero.speed_mul = float(hs.get("speed", 1.0))
 		hero_dmg = float(hs.get("dmg", 1.0))
+		hero_melee = str(hs.get("melee", "kilic"))
+		if not GameData.HERO_WEAPONS.has(hero_melee):
+			hero_melee = "kilic"
 		hero.block = float(hs.get("block", 0.0))
 	hero.place(CENTER + Vector3(0, 0, 29), 0.0)
 	hero.died.connect(_on_hero_died)
@@ -822,12 +826,13 @@ func hero_swing(r: Rider) -> void:
 			if u.team == 1 and u.alive:
 				var d: Vector3 = u.global_position - r.global_position
 				d.y = 0.0
-				if d.length() < 3.9 and fwd.dot(d.normalized()) > -0.35:
+				if d.length() < float(GameData.HERO_WEAPONS[hero_melee][4]) and fwd.dot(d.normalized()) > -0.35:
 					cands.append([d.length(), u])
 		cands.sort_custom(func(a, b): return a[0] < b[0])
-		for i in min(2, cands.size()):
+		var wi: Array = GameData.HERO_WEAPONS[hero_melee]
+		for i in min(int(wi[5]), cands.size()):
 			var u: Unit = cands[i][1]
-			u.take_hit(_rng.randf_range(38.0, 52.0) * (1.0 if i == 0 else 0.6) * hero_dmg, r.global_position)
+			u.take_hit(_rng.randf_range(38.0, 52.0) * (1.0 if i == 0 else 0.6) * hero_dmg * float(wi[3]), r.global_position)
 			hits += 1
 			if not u.alive:
 				kills += 1
@@ -1363,7 +1368,9 @@ func _make_hud() -> void:
 		else:
 			hero_shoot())
 	# silah değiştir: kılıç / yay / tüfek
-	_wpn_btn = UI.button("SİLAH: KILIÇ", 16, Vector2(170, 50))
+	_wpn_btn = UI.button(_wpn_text(), 16, Vector2(170, 50))
+	if hero and hero.body and hero_melee != "kilic":
+		hero.body.set_weapon(str(GameData.HERO_WEAPONS[hero_melee][2]))
 	_wpn_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_wpn_btn.position = Vector2(-200, -300)
 	_wpn_btn.pressed.connect(_cycle_weapon)
@@ -1858,9 +1865,14 @@ func _cycle_weapon() -> void:
 	if year >= 1430 or GameData.TRIAL_ALL_OPEN:
 		order.append("tufek")
 	hero_weapon = order[(order.find(hero_weapon) + 1) % order.size()]
-	_wpn_btn.text = UI.tr_("SİLAH: " + {"kilic": "KILIÇ", "yay": "YAY", "tufek": "TÜFEK"}[hero_weapon])
+	_wpn_btn.text = _wpn_text()
 	if hero and hero.body:
-		hero.body.set_weapon({"kilic": "saber", "yay": "bow", "tufek": "musket"}[hero_weapon])
+		hero.body.set_weapon({"kilic": str(GameData.HERO_WEAPONS[hero_melee][2]), "yay": "bow", "tufek": "musket"}[hero_weapon])
+
+
+func _wpn_text() -> String:
+	var nm: String = {"kilic": str(GameData.HERO_WEAPONS[hero_melee][0]).split(" (")[0].to_upper(), "yay": "YAY", "tufek": "TÜFEK"}[hero_weapon]
+	return UI.tr_("SİLAH: ") + nm
 
 
 func hero_shoot() -> void:

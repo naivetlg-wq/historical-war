@@ -423,3 +423,32 @@ static func roster(nat: String) -> Array:
 	if nat in NO_HBOW:
 		r.erase("atli_okcu")
 	return r
+
+
+
+## Oyuncunun kendi devletinin adı (Kayı Obası yalnız Türkmen için)
+const NATION_ADJ := {"el": "Bizanslı", "it": "Venedikli", "fr": "Frank", "ar": "Arap", "fa": "Acem", "hu": "Macar", "sr": "Sırp",
+	"bg": "Bulgar", "hy": "Ermeni", "ka": "Gürcü", "en": "İngiliz", "de": "Alman", "es": "İspanyol", "ru": "Rus", "pl": "Leh"}
+const NATION_COLOR := {"tr": "#c0392b", "el": "#8e44ad", "it": "#16a085", "fr": "#2e86de", "ar": "#218c74", "fa": "#00a8ff",
+	"hu": "#e1b12c", "sr": "#b33939", "bg": "#4cd137", "hy": "#e84118", "ka": "#ff9f43", "en": "#d63031", "de": "#2d3436", "es": "#fdcb6e", "ru": "#0984e3", "pl": "#ff7675"}
+
+
+static func player_realm_name(nat: String, hero: String, cities: int) -> String:
+	if nat == "tr" or nat == "":
+		return "Kayı Obası" if cities < 6 else "%s Beyliği" % hero
+	var adj: String = str(NATION_ADJ.get(nat, ""))
+	if cities >= 6:
+		return "%s %s Krallığı" % [hero, adj]
+	return "%s İsyancıları" % adj
+
+
+
+## Kahramanın yakın dövüş silahları (sandıkta saklanır, biri kuşanılır)
+## ad, fiyat, görünüm, hasar çarpanı, menzil, bir savuruşta vurulan düşman
+const HERO_WEAPONS := {
+	"kilic":  ["Kılıç", 0, "saber", 1.0, 3.9, 2],
+	"mizrak": ["Mızrak (kargı)", 70, "spear", 1.1, 5.2, 1],
+	"balta":  ["Savaş baltası", 80, "axe", 1.25, 3.6, 2],
+	"gurz":   ["Gürz", 90, "mace", 1.35, 3.4, 1],
+	"teber":  ["Teber", 120, "halberd", 1.4, 4.5, 2],
+}
