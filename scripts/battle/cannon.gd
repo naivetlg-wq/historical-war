@@ -196,12 +196,12 @@ func _process(delta: float) -> void:
 ## Düşman topun yanına gelirse topçuları keser (kahraman ya da askerler)
 func _check_attackers(delta: float) -> void:
 	var near := 0
-	if team == 1 and battle.hero_alive() and battle.hero.global_position.distance_to(global_position) < 3.6:
+	if team == 1 and battle.hero_alive() and battle.hero.global_position.distance_to(global_position) < 5.0:
 		near += 2
 	for u in battle.units:
-		if u.team != team and u.alive and u.horse == null and u.global_position.distance_to(global_position) < 2.8:
+		if u.team != team and u.alive and u.horse == null and u.global_position.distance_to(global_position) < 3.6:
 			near += 1
-		elif u.team != team and u.alive and u.horse != null and u.global_position.distance_to(global_position) < 3.6:
+		elif u.team != team and u.alive and u.horse != null and u.global_position.distance_to(global_position) < 4.6:
 			near += 2
 	if near == 0:
 		_kill_t = maxf(0.0, _kill_t - delta)

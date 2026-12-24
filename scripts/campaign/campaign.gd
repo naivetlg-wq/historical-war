@@ -427,6 +427,8 @@ func _make_hud() -> void:
 
 
 func _update_hud() -> void:
+	if GameData.TRIAL_ALL_OPEN and not GameState.sefer.is_empty() and int(GameState.sefer.gold) < 9000000:
+		GameState.trial_max()
 	_refresh_player_realm()
 	var s: Dictionary = GameState.sefer
 	_date.text = "%d · %s · Gün %d" % [GameState.year_of(int(s.day)), GameState.season_name(int(s.day)), int(s.day)]

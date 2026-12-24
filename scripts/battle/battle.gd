@@ -97,6 +97,9 @@ func _ready() -> void:
 		enemy_lang = str(pb.lang)
 	world = World.new()
 	add_child(world)
+	# siper savaşı: siper hatları arazi kurulmadan önce oyulur
+	if not pb.is_empty() and int(pb.get("year", 1299)) >= 1700 and not pb.get("siege", false):
+		world.trench_lines = [[CENTER + Vector3(0, 0, 32), Vector3(0, 0, -1), 60.0], [CENTER + Vector3(0, 0, -34), Vector3(0, 0, 1), 60.0]]
 	world.build(int(GameState.settings.quality), str(pb.get("biome", "sahil")) if not pb.is_empty() else "sahil")
 	trench = not pb.is_empty() and int(pb.get("year", 1299)) >= 1700 and not pb.get("siege", false)
 	night = bool(pb.get("night", false))
@@ -137,7 +140,7 @@ func _ready() -> void:
 	var _nat: String = _player_nat()
 	hero.setup(world, GameData.player_outfit(_nat, "atli", int(pb.get("year", 1299))) if _nat != "tr" else "turk_medieval")
 	hero.battle = self
-	hero.dust_scale = 0.18
+	hero.dust_scale = 0.06
 	if not pb.is_empty() and pb.has("hero"):
 		var hs: Dictionary = pb.hero
 		hero.max_hp += float(hs.get("hp", 0))
@@ -253,7 +256,7 @@ func _spawn_armies() -> void:
 	if trench:
 		for t in 2:
 			var w: float = maxf(maxf(_archer_count[t], 12) * FILE_W * 1.25 + 8.0, 76.0)
-			world.add_trench(anchors[t] + facings[t] * 0.25, facings[t], w)
+			world.add_trench(anchors[t], facings[t], 120.0)
 	if siege:
 		_place_wall_archers()
 	elif not pb.is_empty() and pb.get("near_town", false):
@@ -316,7 +319,7 @@ func cannon_impact(c: Cannon, at: Vector3, r: float, dmg: float) -> void:
 			u.morale -= 6.0 if not trench else 2.5
 			var k: float = 1.1 - d / r
 			# siperde çömelen asker toprağın arkasında daha az yaralanır
-			if trench and u.body.position.y < -0.2:
+			if trench and u.body.position.y > 0.1:
 				k *= 0.45
 			u.take_hit(dmg * k, at)
 		elif d < r * 2.5:
@@ -416,7 +419,7 @@ func formation_offset(u: Unit) -> Vector3:
 			return side * sg * (58.0 + (idx / 2 % 5) * 2.2 + jit.x) - f * (16.0 + (idx / 10) * 2.5)
 		if u.is_ranged():
 			var tot: int = _archer_count[u.team]
-			var per := 30
+			var per := maxi(tot, 1)   # bütün tüfekliler siperde yan yana tek hat
 			var r := idx / per
 			var in_r: int = mini(per, tot - r * per)
 			return side * ((idx % per - (in_r - 1) * 0.5) * FILE_W * 1.25 + jit.x * 0.3) - f * (r * 1.5 + jit.y * 0.2)
@@ -838,6 +841,11 @@ func hero_swing(r: Rider) -> void:
 					cands.append([d.length(), u])
 		cands.sort_custom(func(a, b): return a[0] < b[0])
 		var wi: Array = GameData.HERO_WEAPONS[hero_melee]
+		# kahramanın kılıcı düşman topçularına da değer
+		for cn in cannons:
+			if cn.team == 1 and not cn.dead and cn.global_position.distance_to(r.global_position) < float(wi[4]) + 2.2:
+				cn.kill_crew(r.global_position)
+				hits += 1
 		for i in min(int(wi[5]), cands.size()):
 			var u: Unit = cands[i][1]
 			u.take_hit(_rng.randf_range(38.0, 52.0) * (1.0 if i == 0 else 0.6) * hero_dmg * float(wi[3]), r.global_position)
@@ -923,7 +931,7 @@ func _decal_mm(col: Color, size: Vector2, count: int) -> MultiMeshInstance3D:
 ## Silik ayak/nal izi: herkes bırakır
 func footprint(at: Vector3, yaw: float, horse: bool) -> void:
 	if _fp == null:
-		_fp = _decal_mm(Color(0.3, 0.22, 0.14, 0.22), Vector2(0.22, 0.34), 1500)
+		_fp = _decal_mm(Color(0.28, 0.2, 0.12, 0.3), Vector2(0.24, 0.36), 1500)
 	var b := Basis(Vector3.UP, yaw)
 	if horse:
 		b = b.scaled(Vector3(1.4, 1, 1.4))
@@ -931,6 +939,59 @@ func footprint(at: Vector3, yaw: float, horse: bool) -> void:
 	_fp_i = (_fp_i + 1) % 1500
 	_fp_n = mini(_fp_n + 1, 1500)
 	_fp.multimesh.visible_instance_count = _fp_n
+
+
+## Koşan askerin ayağından hafif toz (havuzlu, ucuz)
+var _puff: MultiMeshInstance3D
+var _puffs: Array = []      # [konum, yaş]
+var _puff_i := 0
+const PUFF_N := 90
+
+func dust_puff(at: Vector3, big: bool) -> void:
+	if world == null or world.biome == "kar" or night:
+		return
+	if _puff == null:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		var q := QuadMesh.new(); q.size = Vector2(1, 1)
+		mm.mesh = q
+		mm.instance_count = PUFF_N
+		_puff = MultiMeshInstance3D.new()
+		_puff.multimesh = mm
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = Cannon._soft_tex()
+		m.vertex_color_use_as_albedo = true
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		_puff.material_override = m
+		_puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_puff.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 80, 800))
+		add_child(_puff)
+		for i in PUFF_N:
+			_puffs.append([Vector3.ZERO, 9.0, 1.0])
+			mm.set_instance_color(i, Color(0, 0, 0, 0))
+	_puffs[_puff_i] = [at + Vector3(_rng.randf_range(-0.2, 0.2), 0.25, _rng.randf_range(-0.2, 0.2)), 0.0, 1.6 if big else 1.0]
+	_puff_i = (_puff_i + 1) % PUFF_N
+
+
+func _update_puffs(delta: float) -> void:
+	if _puff == null:
+		return
+	var mm := _puff.multimesh
+	var col: Color = Color(0.72, 0.62, 0.46) if world.biome in ["col", "bozkir", "sahil"] else Color(0.6, 0.55, 0.45)
+	for i in PUFF_N:
+		var p: Array = _puffs[i]
+		if float(p[1]) > 1.6:
+			continue
+		p[1] = float(p[1]) + delta
+		var k: float = float(p[1]) / 1.6
+		var sz: float = (0.5 + k * 1.3) * float(p[2])
+		var pos: Vector3 = p[0] + Vector3(0, k * 0.5, 0)
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(sz, sz, sz)), pos))
+		mm.set_instance_color(i, Color(col.r, col.g, col.b, 0.22 * (1.0 - k)))
 
 
 ## Yerde kan lekesi (yaralı sürünürken iz bırakır)
@@ -1161,7 +1222,12 @@ func give_order(o: String) -> void:
 		elif g != "okcu" and o == "melee":
 			go = "attack"
 		group_orders[g] = go
-		if go == "defend":
+		if go == "defend" and trench:
+			# SİPERDE KAL: herkes siperdeki kendi yerine döner
+			for u in units:
+				if u.team == 0 and u.cmd_group() == g:
+					_hold.erase(u)
+		elif go == "defend":
 			for u in units:
 				if u.team == 0 and u.alive and u.cmd_group() == g:
 					_hold[u] = u.global_position + f * 0.8
@@ -1743,6 +1809,7 @@ func _draw_minimap() -> void:
 # ------------------------------------------------------------------ döngü
 func _process(delta: float) -> void:
 	_update_aim(delta)
+	_update_puffs(delta)
 	_t += delta
 	_build_grid()
 	_hero_cd -= delta
@@ -1928,6 +1995,17 @@ func _player_nat() -> String:
 		return "tr"
 	return str(GameState.sefer.get("nation", "tr"))
 
+
+
+func near_enemy_cannon(u: Unit, r: float) -> Node3D:
+	var best: Node3D = null
+	var bd := r
+	for cn in cannons:
+		if cn.team != u.team and not cn.dead:
+			var d: float = u.global_position.distance_to(cn.global_position)
+			if d < bd:
+				bd = d; best = cn
+	return best
 
 
 func on_cannon_silenced(c: Cannon) -> void:

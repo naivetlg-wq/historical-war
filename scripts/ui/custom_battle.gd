@@ -3,8 +3,8 @@ extends Control
 ## Bütün birlikler açık. Savaşta senin kahramanını sen yönetirsin, arkadaşının ordusunu yapay zekâ komuta eder.
 
 const UI := preload("res://scripts/ui/ui_style.gd")
-const LANGS := [["en", "İngiliz"], ["de", "Alman"], ["es", "İspanyol"], ["ru", "Rus"], ["pl", "Leh"], ["el", "Bizans"], ["fr", "Frank şövalyeleri"], ["it", "Venedik / Ceneviz"], ["ar", "Memlük"], ["fa", "Moğol (İlhanlı)"],
-	["hu", "Macar"], ["sr", "Sırp"], ["bg", "Bulgar"], ["hy", "Ermeni"], ["ka", "Gürcü"], ["tr", "Türkmen beyliği"]]
+const LANGS := [["en", "İngiliz"], ["de", "Alman"], ["es", "İspanyol"], ["ru", "Rus"], ["pl", "Leh"], ["el", "Bizans"], ["fr", "Fransız"], ["it", "Venedik"], ["ar", "Arap"], ["fa", "İran"],
+	["hu", "Macar"], ["sr", "Sırp"], ["bg", "Bulgar"], ["hy", "Ermeni"], ["ka", "Gürcü"], ["tr", "Türk"]]
 const ENEMY_NAMES := {"e_inf": "Kılıçlı", "e_axe": "Baltacı", "e_spear": "Mızraklı", "e_archer": "Okçu", "e_xbow": "Arbaletçi",
 	"e_cav": "Atlı", "e_knight": "Ağır atlı (şövalye)", "e_hbow": "Atlı okçu", "e_musket": "Tüfekli", "e_cannon": "Top"}
 const ENEMY_PRICE := {"e_inf": 8, "e_axe": 10, "e_spear": 9, "e_archer": 10, "e_xbow": 14, "e_cav": 18, "e_knight": 34, "e_hbow": 22, "e_musket": 32, "e_cannon": 120}
@@ -28,7 +28,7 @@ func _ready() -> void:
 	_settings()
 
 
-var _last_p := 0
+var _last_p := -1
 var vs_ai := false
 var p1_nat := "tr"
 
@@ -131,7 +131,19 @@ func _choice(title: String, opts: Array, cur, fn: Callable) -> void:
 
 
 func _settings() -> void:
+	# millet seçerken liste yukarı zıplamasın
+	var keep := 0
+	if _box and is_instance_valid(_box) and _box.get_parent() is ScrollContainer and _last_p == 0:
+		keep = (_box.get_parent() as ScrollContainer).scroll_vertical
+	_last_p = 0
 	_clear()
+	var sc0 := _box.get_parent() as ScrollContainer
+	if keep > 0:
+		var tw0 := create_tween()
+		tw0.tween_interval(0.05)
+		tw0.tween_callback(func():
+			if is_instance_valid(sc0):
+				sc0.scroll_vertical = keep)
 	_box.add_child(UI.label("SAVAŞ MODU", 44, UI.CREAM, true))
 	_box.add_child(UI.label("Sen ve arkadaşın aynı altınla ordu kurun, sonra karşı karşıya savaşın. Bütün birlikler açık.\nSavaşta kahramanını sen yönetirsin; arkadaşının kurduğu orduyu yapay zekâ komuta eder.", 17, Color(0.9, 0.86, 0.78)))
 	_choice("Altın", [[1000, "1000"], [2000, "2000"], [3000, "3000"], [5000, "5000"]], budget, func(v): budget = v)
@@ -144,7 +156,7 @@ func _settings() -> void:
 	g1.columns = 6
 	_box.add_child(g1)
 	for nk in GameData.NATIONS:
-		var nb := UI.button(str(GameData.NATIONS[nk][0]).split(" (")[0], 14, Vector2(170, 44))
+		var nb := UI.button(str(GameData.NATIONS[nk][0]), 14, Vector2(170, 44))
 		nb.mouse_filter = Control.MOUSE_FILTER_PASS
 		if nk == p1_nat:
 			nb.modulate = Color(1.3, 1.15, 0.8)

@@ -12,12 +12,12 @@ func _ready():
 	var cam := Camera3D.new(); b.add_child(cam); cam.current = true
 	var f: Vector3 = b.facings[0]; var side := Vector3(-f.z, 0, f.x); var a: Vector3 = b.anchors[0]
 	for i in 40: await get_tree().process_frame
-	cam.global_position = a - f * 7.0 + side * -12.0 + Vector3(0, 4.0, 0)
-	cam.look_at(a + f * 6.0 + side * 2.0, Vector3.UP)
+	cam.global_position = a - f * 6.0 + side * -10.0 + Vector3(0, 5.0, 0)
+	cam.look_at(a + f * 4.0 + side * 3.0, Vector3.UP)
 	for i in 3: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_jpg("/tmp/tr_a.jpg")
-	cam.global_position = a + f * 9.0 + side * 4.0 + Vector3(0, 3.0, 0)
-	cam.look_at(a, Vector3.UP)
+	cam.global_position = a + f * 11.0 + side * 6.0 + Vector3(0, 4.0, 0)
+	cam.look_at(a + Vector3(0, 0.5, 0), Vector3.UP)
 	for i in 3: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_jpg("/tmp/tr_b.jpg")
 	get_tree().quit()

@@ -62,6 +62,21 @@ func new_sefer() -> void:
 		"tech_seen": [], "prisoners": 0, "parties": [], "quest": {},
 		"lords": [], "wars": [], "unrest": {}, "garrison": {}, "merc": {}, "vet": {}, "extra_factions": [], "events_done": [], "rebellions": [],
 	}
+	# deneme sürümü: her şey açık, altın sınırsız, onur ve beceriler en üstte
+	if GameData.TRIAL_ALL_OPEN:
+		trial_max()
+
+
+func trial_max() -> void:
+	var h: Dictionary = sefer.hero
+	sefer.gold = 9999999
+	sefer.fame = maxi(int(sefer.get("fame", 0)), 400)
+	for k in ["guc", "liderlik", "binicilik", "kilic", "ikna"]:
+		h[k] = 10
+	h.onur = 100
+	h.chest = GameData.HERO_WEAPONS.keys()
+	for slot in GameData.GEAR:
+		h.gear[slot] = int(GameData.GEAR[slot].size()) - 1
 
 
 func load_sefer() -> bool:
@@ -126,6 +141,8 @@ func hero_stats() -> Dictionary:
 
 ## Ordunun alabileceği en çok asker
 func army_cap() -> int:
+	if GameData.TRIAL_ALL_OPEN:
+		return 500
 	return 30 + 8 * (int(sefer.hero.liderlik) - 1) + int(sefer.fame) / 4 + maxi(0, int(sefer.hero.get("onur", 10))) / 2
 
 

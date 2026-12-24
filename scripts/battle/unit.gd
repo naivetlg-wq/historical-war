@@ -272,6 +272,12 @@ func _decide() -> void:
 				slot = battle.hero_pos() + _wedge_offset()
 			state = S.MELEE if (enemy and d < 5.0) else S.MOVE
 		_:  # attack / melee
+			# yakında susturulmamış düşman topu varsa topçuları kesmeye git
+			var cn: Node3D = battle.near_enemy_cannon(self, 14.0)
+			if cn and (enemy == null or global_position.distance_to(cn.global_position) < d):
+				slot = cn.global_position
+				state = S.MOVE
+				return
 			if enemy:
 				var near_front: bool = battle.anchor(team).distance_to(enemy.global_position) < 15.0
 				# atlılar safı beklemez, doğrudan hücum eder
@@ -311,6 +317,13 @@ func _decide_archer(order: String, enemy: Node3D, d: float) -> void:
 		slot = global_position + away * 8.0
 		state = S.MOVE
 		return
+	# siper savaşında SİPERDE KAL / ATEŞ: önce siperdeki yerine dön, oradan ateş et
+	if battle.trench and order in ["defend", "fire"]:
+		var hp: Vector3 = battle.hold_point(self)
+		if global_position.distance_to(hp) > 1.2:
+			slot = hp
+			state = S.MOVE
+			return
 	var max_r := 52.0 if order == "fire" else 42.0
 	if kind == "musket":
 		max_r = 40.0 if order == "fire" else 34.0
@@ -355,7 +368,11 @@ func _decide_horse_archer(order: String, enemy: Node3D, d: float) -> void:
 				return
 		"defend":
 			slot = battle.hold_point(self)
-			state = S.SHOOT if (enemy and d < 40.0) else S.MOVE
+			# SİPERDE KAL: önce siperdeki yerine döner, oradan ateş eder
+			if battle.trench and global_position.distance_to(slot) > 1.2:
+				state = S.MOVE
+				return
+			state = S.SHOOT if (enemy and d < (78.0 if battle.trench else 40.0)) else S.MOVE
 			return
 		"melee":
 			if enemy:
@@ -452,9 +469,10 @@ func _act(delta: float) -> void:
 	if horse == null and battle.trench:
 		# siper yere kazılı: içindeyken beline kadar toprağın altında, ateşte omuzları çıkar
 		var in_tr: bool = state in [S.SHOOT, S.HOLD, S.COVER] and global_position.distance_to(battle.hold_point(self)) < 2.8
-		var low: float = -0.4 if in_tr else 0.0
+		# kazılı siperin içinde: tabanda durur, ateşte basamağa çıkıp torbaların üstünden nişan alır
+		var low: float = 0.2 if in_tr else 0.0
 		if in_tr and state == S.SHOOT and body.reload_t < 0.0:
-			low = -0.12
+			low = 0.65
 		body.position.y = move_toward(body.position.y, low, delta * (2.4 if low == 0.0 else 1.6))
 	match state:
 		S.MOVE:
@@ -538,6 +556,9 @@ func _act(delta: float) -> void:
 		if _step_d > (1.5 if horse else 0.9):
 			_step_d = 0.0
 			battle.footprint(global_position, rotation.y, horse != null)
+			# koşarken az toz (her adımda değil, ara ara)
+			if speed > (RUN * 0.8) and _rng.randf() < (0.35 if horse else 0.15):
+				battle.dust_puff(global_position, horse != null)
 		var to := goal - global_position
 		to.y = 0.0
 		if to.length() > 0.05:

@@ -50,16 +50,16 @@ func _ready() -> void:
 			m._preview()
 			return
 		"field":
-			dur = 13.0
+			dur = 9.0
 			GameState.pending_battle = _pb({"enemy_army": {"e_knight": 14, "e_inf": 16, "e_spear": 12, "e_xbow": 10}, "faction_name": "Fransa Krallığı", "lang": "fr", "outfit": "fr_knight", "biome": "yesil", "player_nation": "tr"})
 		"siege":
-			dur = 14.0
+			dur = 9.0
 			GameState.pending_battle = _pb({"siege": true, "wall": "stone", "near_town": true, "year": 1460, "enemy": 40, "army": {"yeniceri": 14, "tufekci": 12, "azap": 12, "sipahi": 8, "balyemez": 3, "topcu": 3}})
 		"trench":
 			dur = 13.0
 			GameState.pending_battle = _pb({"year": 1760, "biome": "yesil", "enemy": 50, "lang": "de", "faction_name": "Kutsal Roma", "army": {"nizam": 24, "cakmakli": 16, "suvari": 10, "sahra_topu": 3}})
 		"night":
-			dur = 9.0
+			dur = 6.0
 			GameState.pending_battle = _pb({"night": true, "biome": "col", "lang": "ar", "faction_name": "Memlük Sultanlığı", "outfit": "umayyad"})
 	b = load("res://scenes/battle.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(b)

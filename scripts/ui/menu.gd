@@ -97,6 +97,7 @@ func _build_ui() -> void:
 	_nat_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_nat_lbl.position = Vector2(-380, -70)
 	_root.add_child(_nat_lbl)
+	_nat_lbl.visible = false
 	_main_box.modulate.a = 0.0
 	create_tween().tween_property(_main_box, "modulate:a", 1.0, 1.6).set_delay(0.4)
 

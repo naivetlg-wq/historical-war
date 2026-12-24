@@ -365,22 +365,22 @@ const COLLAPSES := [[1335, "ilhanli"], [1381, "karesi"], [1390, "germiyan"], [13
 # ================================================================= OYUNCUNUN MİLLETİ
 ## dil -> [ad, başlangıç şehri, varsayılan isim, unvan, hikâye, müzik kültürü]
 const NATIONS := {
-	"tr": ["Türkmen alpi", "Söğüt", "Alptekin", "Bey", "Anadolu'da doğup büyümüş bir Türkmen aşiretinin alpisin. Kimsenin adamı değilsin; kendi yolunu çizeceksin.", "turk"],
-	"el": ["Bizanslı", "İznik", "Yorgios", "", "Çöken bir imparatorluğun küçük bir toprak sahibisin. Ya Bizans'ı ayağa kaldıracak ya da kendi devletini kuracaksın.", "it"],
-	"it": ["Venedikli / Cenevizli", "Galata", "Marco", "", "Doğu'ya ticaret için gelmiş bir İtalyan maceracısın. Kılıcın ve altının seni nereye götürürse.", "it"],
-	"fr": ["Frank şövalyesi", "Limasol", "Guy", "Sir", "Haçlı devletlerinden geriye kalan Latin şövalyelerindensin. Doğu'da kendine bir krallık arıyorsun.", "fr"],
-	"ar": ["Arap (Memlük diyarı)", "Halep", "Yusuf", "Emir", "Suriye çöllerinde yetişmiş bir Arap savaşçısısın. Memlük sultanlarının gölgesinde adını duyuracaksın.", "arab"],
-	"fa": ["Acem (İlhanlı)", "Tebriz", "Rüstem", "", "İlhanlı ülkesinde doğmuş bir İranlı savaşçısın. Moğolların gücü sarsılırken fırsatını kollayacaksın.", "arab"],
+	"tr": ["Türk", "Söğüt", "Alptekin", "Bey", "Anadolu'da doğup büyümüş bir Türkmen aşiretinin alpisin. Kimsenin adamı değilsin; kendi yolunu çizeceksin.", "turk"],
+	"el": ["Bizans", "İznik", "Yorgios", "", "Çöken bir imparatorluğun küçük bir toprak sahibisin. Ya Bizans'ı ayağa kaldıracak ya da kendi devletini kuracaksın.", "it"],
+	"it": ["Venedik", "Galata", "Marco", "", "Doğu'ya ticaret için gelmiş bir İtalyan maceracısın. Kılıcın ve altının seni nereye götürürse.", "it"],
+	"fr": ["Fransız", "Limasol", "Guy", "Sir", "Haçlı devletlerinden geriye kalan Latin şövalyelerindensin. Doğu'da kendine bir krallık arıyorsun.", "fr"],
+	"ar": ["Arap", "Halep", "Yusuf", "Emir", "Suriye çöllerinde yetişmiş bir Arap savaşçısısın. Memlük sultanlarının gölgesinde adını duyuracaksın.", "arab"],
+	"fa": ["İran", "Tebriz", "Rüstem", "", "İlhanlı ülkesinde doğmuş bir İranlı savaşçısın. Moğolların gücü sarsılırken fırsatını kollayacaksın.", "arab"],
 	"hu": ["Macar", "Budin", "András", "", "Macar ovalarında yetişmiş bir atlısın. Krallık karışıklık içindeyken kendi kaderini çizeceksin.", "de"],
 	"sr": ["Sırp", "Üsküp", "Stefan", "", "Balkan dağlarında doğmuş bir Sırp savaşçısısın. Krallar ve despotlar arasında kendi yerini edineceksin.", "de"],
 	"bg": ["Bulgar", "Tırnova", "İvan", "", "Bulgar çarlığının bir boyar oğlusun. Komşular sınırlarını zorlarken kılıcını kuşanacaksın.", "de"],
 	"hy": ["Ermeni", "Sis", "Levon", "Baron", "Kilikya dağlarında yetişmiş bir Ermeni savaşçısısın. Küçük krallığın büyük komşuları arasında hayatta kalacaksın.", "it"],
 	"ka": ["Gürcü", "Tiflis", "Giorgi", "", "Kafkas dağlarından bir Gürcü savaşçısısın. Moğol ve Türk akınları arasında yurdunu koruyacaksın.", "de"],
-	"en": ["İngiliz şövalyesi", "Londra", "Edward", "Sir", "Kral Edward'ın İngiltere'sinde topraksız bir şövalyesin. İskoç ve Fransız savaşlarının ortasında kendi sancağını dikeceksin.", "en"],
-	"de": ["Alman şövalyesi", "Nürnberg", "Konrad", "Ritter", "Kutsal Roma İmparatorluğu'nun küçük bir şövalyesisin. Prensler birbirini yerken kılıcınla kendine toprak kazanacaksın.", "de"],
-	"es": ["İspanyol (Kastilyalı)", "Toledo", "Rodrigo", "Don", "Kastilya'nın sınır boylarında yetişmiş bir şövalyesin. Reconquista sürerken kendi adını duyuracaksın.", "it"],
+	"en": ["İngiliz", "Londra", "Edward", "Sir", "Kral Edward'ın İngiltere'sinde topraksız bir şövalyesin. İskoç ve Fransız savaşlarının ortasında kendi sancağını dikeceksin.", "en"],
+	"de": ["Alman", "Nürnberg", "Konrad", "Ritter", "Kutsal Roma İmparatorluğu'nun küçük bir şövalyesisin. Prensler birbirini yerken kılıcınla kendine toprak kazanacaksın.", "de"],
+	"es": ["İspanyol", "Toledo", "Rodrigo", "Don", "Kastilya'nın sınır boylarında yetişmiş bir şövalyesin. Reconquista sürerken kendi adını duyuracaksın.", "it"],
 	"ru": ["Rus", "Moskova", "Dmitri", "Knyaz", "Altın Orda'ya haraç veren Rus knezliklerinde doğdun. Moğol boyunduruğundan çıkıp kendi knezliğini kuracaksın.", "de"],
-	"pl": ["Leh (Polonyalı)", "Krakov", "Bolesław", "Pan", "Parçalanmış Leh krallığının bir soylu atlısısın. Prensler taç için çekişirken kendi yerini alacaksın.", "de"],
+	"pl": ["Leh", "Krakov", "Bolesław", "Pan", "Parçalanmış Leh krallığının bir soylu atlısısın. Prensler taç için çekişirken kendi yerini alacaksın.", "de"],
 }
 
 
@@ -464,7 +464,7 @@ static func roster(nat: String) -> Array:
 
 
 ## Oyuncunun kendi devletinin adı (Kayı Obası yalnız Türkmen için)
-const NATION_ADJ := {"el": "Bizanslı", "it": "Venedikli", "fr": "Frank", "ar": "Arap", "fa": "Acem", "hu": "Macar", "sr": "Sırp",
+const NATION_ADJ := {"el": "Bizanslı", "it": "Venedikli", "fr": "Fransız", "ar": "Arap", "fa": "İran", "hu": "Macar", "sr": "Sırp",
 	"bg": "Bulgar", "hy": "Ermeni", "ka": "Gürcü", "en": "İngiliz", "de": "Alman", "es": "İspanyol", "ru": "Rus", "pl": "Leh"}
 const NATION_COLOR := {"tr": "#c0392b", "el": "#8e44ad", "it": "#16a085", "fr": "#2e86de", "ar": "#218c74", "fa": "#00a8ff",
 	"hu": "#e1b12c", "sr": "#b33939", "bg": "#4cd137", "hy": "#e84118", "ka": "#ff9f43", "en": "#d63031", "de": "#2d3436", "es": "#fdcb6e", "ru": "#0984e3", "pl": "#ff7675"}
@@ -472,7 +472,7 @@ const NATION_COLOR := {"tr": "#c0392b", "el": "#8e44ad", "it": "#16a085", "fr": 
 
 static func player_realm_name(nat: String, hero: String, cities: int) -> String:
 	if nat == "tr" or nat == "":
-		return "Kayı Obası" if cities < 6 else "%s Beyliği" % hero
+		return "Türk Beyliği" if cities < 6 else "%s Beyliği" % hero
 	var adj: String = str(NATION_ADJ.get(nat, ""))
 	if cities >= 6:
 		return "%s %s Krallığı" % [hero, adj]
