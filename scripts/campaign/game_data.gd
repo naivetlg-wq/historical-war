@@ -277,6 +277,11 @@ const ENEMY_OUTFITS := {
 	"hu": {"inf": "landsknecht+blue", "spear": "landsknecht+red", "archer": "landsknecht", "e_xbow": "landsknecht", "cav": "turk_ancient+blue", "e_knight": "fr_knight+hre", "hbow": "turk_ancient+teal", "musket": "fr_line+white"},
 	"it": {"inf": "tercio", "spear": "landsknecht", "archer": "landsknecht+red", "e_xbow": "landsknecht+red", "cav": "fr_knight+cru", "e_knight": "fr_knight+cru", "hbow": "landsknecht+red", "musket": "fr_line+green"},
 	"fr": {"inf": "fr_knight+en", "spear": "landsknecht+blue", "archer": "landsknecht+blue", "e_xbow": "landsknecht+blue", "cav": "fr_knight", "e_knight": "fr_knight+cru", "hbow": "fr_knight", "musket": "fr_line"},
+	"en": {"inf": "fr_knight+en", "spear": "landsknecht+red", "archer": "landsknecht+red", "e_xbow": "landsknecht+red", "cav": "fr_knight+en", "e_knight": "fr_knight+en", "hbow": "landsknecht+white", "musket": "fr_line+red"},
+	"de": {"inf": "landsknecht", "spear": "landsknecht+brown", "archer": "landsknecht+ochre", "e_xbow": "landsknecht+ochre", "cav": "fr_knight+hre", "e_knight": "fr_knight+hre", "hbow": "landsknecht+white", "musket": "fr_line+blue"},
+	"es": {"inf": "tercio+red", "spear": "tercio", "archer": "landsknecht+saffron", "e_xbow": "landsknecht+saffron", "cav": "fr_knight+cru", "e_knight": "fr_knight+cru", "hbow": "tercio+ochre", "musket": "fr_line+white"},
+	"ru": {"inf": "byzantine+red", "spear": "byzantine+brown", "archer": "turk_ancient+red", "e_axe": "landsknecht+brown", "cav": "turk_ancient+brown", "e_knight": "byzantine+saffron", "hbow": "turk_ancient+green", "musket": "fr_line+green"},
+	"pl": {"inf": "landsknecht+red", "spear": "landsknecht+white", "archer": "landsknecht+red", "e_xbow": "landsknecht+white", "cav": "sipahi+red", "e_knight": "fr_knight+hre", "hbow": "sipahi+white", "musket": "fr_line+white"},
 	"tr": {"inf": "turk_ancient+green", "spear": "turk_medieval+brown", "archer": "turk_medieval+ochre", "e_axe": "turk_ancient+red", "cav": "sipahi+purple", "e_knight": "sipahi+green", "hbow": "turk_ancient+saffron", "musket": "yeniceri+green"},
 }
 
@@ -288,11 +293,11 @@ static func enemy_outfit(lang: String, type: String, fallback: String, year := 1
 	# çağ değiştikçe kıyafet de değişir
 	var e0: Array = ENEMY_UNITS.get(type, ENEMY_UNITS.e_inf)
 	var k0: String = str(e0[0])
-	var euro: bool = lang in ["it", "fr", "hu", "sr", "bg", "el", "hy", "ka"]
+	var euro: bool = lang in ["it", "fr", "hu", "sr", "bg", "el", "hy", "ka", "en", "de", "es", "ru", "pl"]
 	if year >= 1700 and k0 in ["inf", "spear", "archer", "musket"]:
 		return str(t.get("musket", "fr_line"))
 	if year >= 1500 and euro and k0 in ["inf", "spear"]:
-		return {"it": "tercio", "fr": "tercio+blue", "hu": "landsknecht+blue", "sr": "landsknecht+red", "bg": "landsknecht+green", "el": "landsknecht+purple"}.get(lang, "landsknecht")
+		return {"it": "tercio", "fr": "tercio+blue", "hu": "landsknecht+blue", "sr": "landsknecht+red", "bg": "landsknecht+green", "el": "landsknecht+purple", "en": "tercio+red", "es": "tercio", "de": "landsknecht", "pl": "landsknecht+red", "ru": "byzantine+red"}.get(lang, "landsknecht")
 	if t.has(type):
 		return t[type]
 	var e: Array = ENEMY_UNITS.get(type, ENEMY_UNITS.e_inf)
@@ -334,6 +339,11 @@ const NATIONS := {
 	"bg": ["Bulgar", "Tırnova", "İvan", "", "Bulgar çarlığının bir boyar oğlusun. Komşular sınırlarını zorlarken kılıcını kuşanacaksın.", "de"],
 	"hy": ["Ermeni", "Sis", "Levon", "Baron", "Kilikya dağlarında yetişmiş bir Ermeni savaşçısısın. Küçük krallığın büyük komşuları arasında hayatta kalacaksın.", "it"],
 	"ka": ["Gürcü", "Tiflis", "Giorgi", "", "Kafkas dağlarından bir Gürcü savaşçısısın. Moğol ve Türk akınları arasında yurdunu koruyacaksın.", "de"],
+	"en": ["İngiliz şövalyesi", "Limasol", "Edward", "Sir", "İngiltere'den Doğu'ya gelmiş bir şövalyesin. Hospitalier'lerin yanında başladın; artık kendi sancağını dikeceksin.", "en"],
+	"de": ["Alman şövalyesi", "Budin", "Konrad", "Ritter", "Alman diyarından Macar kralının hizmetine gelmiş bir şövalyesin. Kılıcınla kendine toprak kazanacaksın.", "de"],
+	"es": ["İspanyol (Katalan)", "Gelibolu", "Rodrigo", "Don", "Bizans'a paralı asker olarak gelen Katalan Kumpanyası'ndansın. Gelibolu'yu üs yaptınız; şimdi sıra kendi devletinde.", "it"],
+	"ru": ["Rus", "Azak", "Dmitri", "Knyaz", "Rus knezliklerinden Don boylarına inmiş bir savaşçısın. Altın Orda'nın gölgesinden çıkıp adını duyuracaksın.", "de"],
+	"pl": ["Leh (Polonyalı)", "Varna", "Bolesław", "Pan", "Leh krallığından güneye inmiş bir soylu atlısın. Karadeniz kıyısında kendi beyliğini kuracaksın.", "de"],
 }
 
 
@@ -361,4 +371,8 @@ static func player_voice(nation: String, line: String) -> String:
 		return ""
 	if lang == "el":
 		return "biz_%d" % [0, 1, 2, 3, 4][int(m[line])]
-	return "sav_%s_%d" % [lang, int(m[line])]
+	var key := "sav_%s_%d" % [lang, int(m[line])]
+	# bu millet için savaş sözü kaydı yoksa sessiz geç (yanlış dilde bağırmasın)
+	if not ResourceLoader.exists("res://assets/audio/%s.wav" % key) and not ResourceLoader.exists("res://assets/audio/%s.ogg" % key):
+		return ""
+	return key

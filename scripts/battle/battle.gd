@@ -124,8 +124,13 @@ func _ready() -> void:
 	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# yumuşak kenarlı duman (kare/pikselli görünmesin)
+	_smoke_mat.albedo_texture = Cannon._soft_tex()
+	_smoke_mat.albedo_color = Color(1, 1, 1, 1)
+	_smoke_mat.vertex_color_use_as_albedo = true
+	_smoke_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_smoke_mesh = QuadMesh.new()
-	_smoke_mesh.size = Vector2(0.5, 0.5)
+	_smoke_mesh.size = Vector2(0.9, 0.9)
 	hero = Rider.new()
 	add_child(hero)
 	var _nat: String = str(GameState.sefer.get("nation", "tr")) if not GameState.sefer.is_empty() else "tr"
@@ -260,9 +265,11 @@ func _spawn_armies() -> void:
 ## Toplar ordunun kanatlarına (kahramanın sağına ve soluna) dizilir
 func _spawn_cannons(team: int, army: Dictionary) -> void:
 	# toplar ve mancınıklar sadece şehir kuşatmasında
-	if siege == null or team == 1:
+	# toplar: harita oyununda sadece kuşatmada; Savaş Modu'nda (arkadaşla) alınırsa her iki tarafta
+	var custom: bool = not pb.is_empty() and pb.get("custom", false)
+	if not custom and (siege == null or team == 1):
 		return
-	var list: Array = ["mancinik", "mancinik"]
+	var list: Array = ["mancinik", "mancinik"] if siege != null and team == 0 else []
 	for t in army:
 		if str(_type_info(team, t)[0]) == "cannon":
 			for i in mini(int(army[t]), 6):
@@ -698,17 +705,30 @@ func fire_bullet(shooter: Unit, from: Vector3, target: Node3D) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.9
-	p.amount = 10
-	p.lifetime = 1.6
+	p.amount = 14
+	p.lifetime = 2.4
 	p.mesh = _smoke_mesh
 	p.material_override = _smoke_mat
 	p.direction = (target.global_position - from).normalized()
-	p.spread = 20.0
-	p.initial_velocity_min = 0.6
-	p.initial_velocity_max = 1.5
-	p.gravity = Vector3(0, 0.3, 0)
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.6
+	p.spread = 16.0
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 2.2
+	p.damping_min = 0.8
+	p.damping_max = 1.4
+	p.gravity = Vector3(0, 0.25, 0)
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.35)); sc.add_point(Vector2(0.4, 1.0)); sc.add_point(Vector2(1, 1.8))
+	p.scale_amount_curve = sc
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.95, 0.94, 0.9, 0.0))
+	gr.set_color(1, Color(0.8, 0.8, 0.78, 0.0))
+	gr.add_point(0.08, Color(0.97, 0.96, 0.92, 0.55))
+	gr.add_point(0.5, Color(0.88, 0.87, 0.84, 0.32))
+	p.color_ramp = gr
 	add_child(p)
 	p.global_position = from
 	p.emitting = true

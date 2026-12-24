@@ -6,8 +6,8 @@ const UI := preload("res://scripts/ui/ui_style.gd")
 const LANGS := [["el", "Bizans"], ["fr", "Frank şövalyeleri"], ["it", "Venedik / Ceneviz"], ["ar", "Memlük"], ["fa", "Moğol (İlhanlı)"],
 	["hu", "Macar"], ["sr", "Sırp"], ["bg", "Bulgar"], ["hy", "Ermeni"], ["ka", "Gürcü"], ["tr", "Türkmen beyliği"]]
 const ENEMY_NAMES := {"e_inf": "Kılıçlı", "e_axe": "Baltacı", "e_spear": "Mızraklı", "e_archer": "Okçu", "e_xbow": "Arbaletçi",
-	"e_cav": "Atlı", "e_knight": "Ağır atlı (şövalye)", "e_hbow": "Atlı okçu", "e_musket": "Tüfekli"}
-const ENEMY_PRICE := {"e_inf": 8, "e_axe": 10, "e_spear": 9, "e_archer": 10, "e_xbow": 14, "e_cav": 18, "e_knight": 34, "e_hbow": 22, "e_musket": 32}
+	"e_cav": "Atlı", "e_knight": "Ağır atlı (şövalye)", "e_hbow": "Atlı okçu", "e_musket": "Tüfekli", "e_cannon": "Top"}
+const ENEMY_PRICE := {"e_inf": 8, "e_axe": 10, "e_spear": 9, "e_archer": 10, "e_xbow": 14, "e_cav": 18, "e_knight": 34, "e_hbow": 22, "e_musket": 32, "e_cannon": 120}
 
 var budget := 2000
 var year := 1450
@@ -26,6 +26,9 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_settings()
+
+
+var _last_p := 0
 
 
 func _clear() -> VBoxContainer:
@@ -106,7 +109,22 @@ func _spent(p: int) -> int:
 
 
 func _buy(p: int) -> void:
+	# alım yaparken liste yukarı zıplamasın: kaydırma yerini koru
+	var keep := 0
+	if _box and is_instance_valid(_box) and _box.get_parent() is ScrollContainer and _last_p == p:
+		keep = (_box.get_parent() as ScrollContainer).scroll_vertical
+	_last_p = p
 	_clear()
+	var sc_new := _box.get_parent() as ScrollContainer
+	if keep > 0:
+		get_tree().process_frame.connect(func():
+			if is_instance_valid(sc_new):
+				sc_new.scroll_vertical = keep, CONNECT_ONE_SHOT)
+		var tw := create_tween()
+		tw.tween_interval(0.05)
+		tw.tween_callback(func():
+			if is_instance_valid(sc_new):
+				sc_new.scroll_vertical = keep)
 	var army: Dictionary = army1 if p == 1 else army2
 	var left := budget - _spent(p)
 	_box.add_child(UI.label("%s ORDUSU" % ("1. OYUNCU (SEN · Türkmen alpi)" if p == 1 else "2. OYUNCU (ARKADAŞIN · %s)" % LANGS[lang_i][1]), 30, UI.CREAM, true))

@@ -15,6 +15,9 @@ func _ready():
 	for i in 10: await get_tree().process_frame
 	c._choose_nation("fr"); c._close_panel(); c._show_intro()
 	print("nation ok ", GameState.sefer.hero.name, " ", GameState.sefer.nation)
+	for nn in ["en", "de", "es", "ru", "pl"]:
+		c._choose_nation(nn); c._close_panel(); c._show_intro()
+		print("nat ", nn, " ", GameState.sefer.hero.name, " ", c.city_index(str(GameData.NATIONS[nn][1])), " ", GameData.player_outfit(nn, "atli", 1300), " ", GameData.player_voice(nn, "bey_1"))
 	c._close_panel()
 	var ci = c.city_index("Limasol")
 	print("port ", c.is_port(ci)); c._ship_panel(ci); print("ship ok")
