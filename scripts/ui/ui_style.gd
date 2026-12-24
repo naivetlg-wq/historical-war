@@ -5,6 +5,103 @@ const CREAM := Color(0.98, 0.94, 0.86)
 const GOLD := Color(0.93, 0.74, 0.38)
 const INK := Color(0.09, 0.06, 0.04)
 static var _font: Font
+## İngilizce: menülerde, savaş ekranında ve harita düğmelerinde
+const EN := {
+	"HİKÂYE": "STORY",
+	"SAVAŞ MODU": "BATTLE MODE",
+	"AYARLAR": "SETTINGS",
+	"KILIÇ, TAHT VE SANCAK · 1299-1850": "SWORD, THRONE AND BANNER · 1299-1850",
+	"SEFERE DEVAM ET": "CONTINUE CAMPAIGN",
+	"SEFER HARİTASI · 1299": "CAMPAIGN MAP · 1299",
+	"YENİ SEFER": "NEW CAMPAIGN",
+	"GERİ": "BACK",
+	"Müzik": "Music",
+	"Ses efektleri": "Sound effects",
+	"Grafik kalitesi": "Graphics quality",
+	"DÜŞÜK": "LOW",
+	"ORTA": "MEDIUM",
+	"YÜKSEK": "HIGH",
+	"KAYDET VE DÖN": "SAVE AND RETURN",
+	"Kalite değişikliği bir sonraki oyunda uygulanır.": "Quality change applies next game.",
+	"Dil": "Language",
+	"SALDIR": "ATTACK",
+	"SAVUN": "DEFEND",
+	"BENİ TAKİP ET": "FOLLOW ME",
+	"OK AT": "LOOSE ARROWS",
+	"KILIÇLA SALDIR": "MELEE ATTACK",
+	"GERİ ÇEKİL": "RETREAT",
+	"HÜCUM!": "CHARGE!",
+	"SİPERDE KAL": "HOLD TRENCH",
+	"ATEŞ SERBEST": "FIRE AT WILL",
+	"SÜNGÜ HÜCUMU": "BAYONET CHARGE",
+	"SİPERE DÖN": "BACK TO TRENCH",
+	"HEPSİ": "ALL",
+	"ATLILAR": "CAVALRY",
+	"KILIÇLILAR": "SWORDSMEN",
+	"MIZRAKLILAR": "SPEARMEN",
+	"OKÇULAR": "ARCHERS",
+	"KILIÇ": "SWORD",
+	"SİLAH: KILIÇ": "WEAPON: SWORD",
+	"SİLAH: YAY": "WEAPON: BOW",
+	"SİLAH: TÜFEK": "WEAPON: MUSKET",
+	"KONTROLÜ AL": "TAKE CONTROL",
+	"SEFER HARİTASINA DÖN": "BACK TO CAMPAIGN MAP",
+	"ANA MENÜ": "MAIN MENU",
+	"KAHRAMAN": "HERO",
+	"MENÜ": "MENU",
+	"DEVAM": "CONTINUE",
+	"KAPAT": "CLOSE",
+	"ASKER TOPLA": "RECRUIT",
+	"PAZAR": "MARKET",
+	"DİNLEN (3 gün)": "REST (3 days)",
+	"HÜKÜMDARLA GÖRÜŞ": "MEET THE RULER",
+	"AYRIL": "LEAVE",
+	"Haber sor": "Ask for news",
+	"LİMAN: GEMİ KİRALA": "PORT: HIRE A SHIP",
+	"SAVAŞA KATIL": "JOIN BATTLE",
+	"İZLE (yapay zekâ savaşsın)": "WATCH (AI fights)",
+	"SONUCU HESAPLA": "AUTO-RESOLVE",
+	"SAVAŞ": "FIGHT",
+	"UZAKLAŞ": "GET AWAY",
+	"YOLA ÇIK": "SET OUT",
+	"Adın:": "Your name:",
+	"Milletin:": "Your people:",
+	"KENDİ DEVLETİNİ KUR": "FOUND YOUR OWN REALM",
+	"HABERLER": "NEWS",
+	"ZAFER": "VICTORY",
+	"BOZGUN": "DEFEAT",
+	"ORDUYA KAT": "JOIN MY ARMY",
+	"FİDYE İSTE": "RANSOM",
+	"SERBEST BIRAK": "SET FREE",
+	"YAĞMALA": "PLUNDER",
+	"ŞEHRİ KORU": "SPARE THE CITY",
+	"1. OYUNCU: ORDUNU KUR": "PLAYER 1: BUILD YOUR ARMY",
+	"SIRA ARKADAŞINDA": "FRIEND'S TURN",
+	"SAVAŞA BAŞLA": "START BATTLE",
+	"İZLE": "WATCH",
+	"Altın": "Gold",
+	"Çağ": "Era",
+	"Arazi": "Terrain",
+	"Zaman": "Time",
+	"Gündüz": "Day",
+	"Gece": "Night",
+	"Yeşil ova": "Green plain",
+	"Bozkır": "Steppe",
+	"Karlı": "Snow",
+	"Çöl": "Desert",
+	"Sahil": "Coast",
+	"Arkadaşının milleti": "Friend's people",
+	"MÜTTEFİK ORDULARINI ÇAĞIR": "CALL ALLIED ARMIES",
+	"TEKLİF": "OFFER",
+	"GEMİ KİRALA": "HIRE A SHIP"
+}
+
+
+static func tr_(t: String) -> String:
+	var gs = Engine.get_main_loop().root.get_node_or_null("/root/GameState") if Engine.get_main_loop() else null
+	if gs and str(gs.settings.get("lang", "tr")) == "en":
+		return str(EN.get(t, t))
+	return t
 
 
 static func font() -> Font:
@@ -15,7 +112,7 @@ static func font() -> Font:
 
 static func label(text: String, size: int, col: Color, shadow := false, serif := false) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = tr_(text)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	if serif or size >= 36:
@@ -44,7 +141,7 @@ static func _box(bg: Color, border: Color) -> StyleBoxFlat:
 
 static func button(text: String, size: int, min_size: Vector2) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = tr_(text)
 	b.custom_minimum_size = min_size
 	b.add_theme_font_override("font", font())
 	b.add_theme_font_size_override("font_size", size)

@@ -128,7 +128,10 @@ func _ready() -> void:
 	_smoke_mesh.size = Vector2(0.5, 0.5)
 	hero = Rider.new()
 	add_child(hero)
-	hero.setup(world, "turk_medieval")
+	var _nat: String = str(GameState.sefer.get("nation", "tr")) if not GameState.sefer.is_empty() else "tr"
+	if pb.get("custom", false):
+		_nat = "tr"
+	hero.setup(world, GameData.player_outfit(_nat, "atli", int(pb.get("year", 1299))) if _nat != "tr" else "turk_medieval")
 	hero.battle = self
 	hero.dust_scale = 0.55
 	if not pb.is_empty() and pb.has("hero"):
@@ -150,7 +153,8 @@ func _ready() -> void:
 	_make_arrow_assets()
 	Sfx.start_world(world, hero)
 	Sfx.nature_boost = 4.0
-	Sfx.music("game")
+	var _cult: String = str(GameData.NATIONS.get(str(GameState.sefer.get("nation", "tr")) if not GameState.sefer.is_empty() else "tr", GameData.NATIONS.tr)[5])
+	Sfx.music("%s_%s" % [_cult, "medieval" if int(pb.get("year", 1299)) < 1550 else "modern"])
 	_make_hud()
 	watch = bool(pb.get("watch", false))
 	if watch:
@@ -177,7 +181,12 @@ func _type_info(team: int, t: String) -> Array:
 	if team == 0:
 		var u: Array = GameData.UNITS.get(t.trim_prefix("m_"), GameData.UNITS["yaya"])
 		var vet: int = int(pb.get("vet", {}).get(t, 0)) if not pb.is_empty() else 0
-		return [u[0], u[1], float(u[2]) * (1.0 + 0.07 * vet), str(u[6])]
+		var nat: String = "tr" if pb.is_empty() or pb.get("custom", false) or GameState.sefer.is_empty() else str(GameState.sefer.get("nation", "tr"))
+		var of0: String = GameData.player_outfit(nat, t.trim_prefix("m_"), int(pb.get("year", 1299)))
+		var wpn: String = str(u[6])
+		if nat != "tr" and str(u[0]) in ["inf", "cav"] and wpn in ["saber", "sword"]:
+			wpn = "sword"
+		return [u[0], of0, float(u[2]) * (1.0 + 0.07 * vet), wpn]
 	var e: Array = GameData.ENEMY_UNITS.get(t, GameData.ENEMY_UNITS["e_inf"])
 	var of: String = enemy_outfit
 	if not pb.is_empty() and enemy_name != "Eşkıyalar":
@@ -1056,6 +1065,13 @@ func voice_drag(u: Unit) -> void:
 func voice(team: int, name: String, at: Vector3, cooldown: float) -> void:
 	if ended and name != "bey_7":
 		return
+	# başka milletten oynuyorsan askerlerin kendi dilinde bağırır (tarihî savaş nidaları)
+	if team == 0 and not pb.is_empty() and not pb.get("custom", false) and not GameState.sefer.is_empty():
+		var nat: String = str(GameState.sefer.get("nation", "tr"))
+		if nat != "tr":
+			name = GameData.player_voice(nat, name)
+			if name == "":
+				return
 	var key := name
 	if _voice_cd.get(key, -100.0) > _t:
 		return
@@ -1134,7 +1150,7 @@ func give_order(o: String) -> void:
 		_voice_cd["team0"] = -100.0
 		voice(0, "asker_0" if o != "attack" else "asker_1", hero.global_position + f * 6.0, 2.0))
 	if o == "attack" and sel_group in ["hepsi", "piyade", "atli"]:
-		Sfx.play("crowd_allah_allah", -9.0)
+		_crowd_cry( -9.0)
 		if trench:
 			Sfx.play("war_horn", -6.0)
 			if sel_group in ["hepsi", "atli"]:
@@ -1156,7 +1172,7 @@ func _refresh_group_btns() -> void:
 			if u.team == 0 and u.alive and (g == "hepsi" or u.cmd_group() == g):
 				cnt += 1
 		var sub: String = "" if g == "hepsi" else str(ORDER_NAMES.get(group_orders[g], ""))
-		b.text = "%s (%d)\n%s" % [GROUP_NAMES[g], cnt, sub] if sub != "" else "%s (%d)" % [GROUP_NAMES[g], cnt]
+		b.text = "%s (%d)\n%s" % [UI.tr_(GROUP_NAMES[g]), cnt, sub] if sub != "" else "%s (%d)" % [UI.tr_(GROUP_NAMES[g]), cnt]
 		b.add_theme_color_override("font_color", UI.GOLD if g == sel_group else UI.CREAM)
 		b.modulate = Color(1.15, 1.05, 0.85) if g == sel_group else Color(1, 1, 1)
 	# okçu emirleri yalnız okçular (ya da hepsi) seçiliyken anlamlı
@@ -1526,7 +1542,7 @@ func _end(win: bool) -> void:
 	if win:
 		_voice_cd["team0"] = -100.0
 		voice(0, "bey_7", hero.global_position, 1.0)
-		get_tree().create_timer(1.8, false).timeout.connect(func(): Sfx.play("crowd_allah_allah", -7.0))
+		get_tree().create_timer(1.8, false).timeout.connect(func(): _crowd_cry( -7.0))
 	var p := UI.dim_panel()
 	hud.add_child(p)
 	var box := VBoxContainer.new()
@@ -1773,7 +1789,7 @@ func on_breach(sg: Dictionary) -> void:
 	anchors[1] = (sg.pos as Vector3) - Vector3(0, 0, 4)
 	_pop(_hit_label, "SURDA GEDİK AÇILDI! HÜCUM!", UI.GOLD)
 	Sfx.play("war_horn", -6.0)
-	Sfx.play("crowd_allah_allah", -10.0)
+	_crowd_cry( -10.0)
 
 
 # ------------------------------------------------------------------ gece: meşaleler ve alevli oklar
@@ -1819,7 +1835,7 @@ func _cycle_weapon() -> void:
 	if year >= 1430 or GameData.TRIAL_ALL_OPEN:
 		order.append("tufek")
 	hero_weapon = order[(order.find(hero_weapon) + 1) % order.size()]
-	_wpn_btn.text = "SİLAH: " + {"kilic": "KILIÇ", "yay": "YAY", "tufek": "TÜFEK"}[hero_weapon]
+	_wpn_btn.text = UI.tr_("SİLAH: " + {"kilic": "KILIÇ", "yay": "YAY", "tufek": "TÜFEK"}[hero_weapon])
 	if hero and hero.body:
 		hero.body.set_weapon({"kilic": "saber", "yay": "bow", "tufek": "musket"}[hero_weapon])
 
@@ -1861,3 +1877,12 @@ func hero_shoot() -> void:
 	add_child(mi)
 	_arrows.append([mi, from, to2, 0.0, from.distance_to(to2) / 40.0, 0, best, 0.75])
 	sfx_at("w_turk_yayi", from, -2.0, 1.0)
+
+
+
+func _crowd_cry(db: float) -> void:
+	var nat: String = "tr" if GameState.sefer.is_empty() or pb.get("custom", false) else str(GameState.sefer.get("nation", "tr"))
+	if nat in ["tr", "ar", "fa"]:
+		Sfx.play("crowd_allah_allah", db)
+	else:
+		Sfx.play("war_horn", db - 2.0)

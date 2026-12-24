@@ -83,7 +83,10 @@ func _ready() -> void:
 	_make_hud()
 	cam_focus = party.position
 	_update_camera(0.0)
-	Sfx.music("game")
+	# milletine ve çağa göre müzik
+	var _nt: String = str(GameData.NATIONS.get(str(GameState.sefer.get("nation", "tr")), GameData.NATIONS.tr)[5])
+	var _yr := GameState.year_of(int(GameState.sefer.get("day", 1)))
+	Sfx.music("%s_%s" % [_nt, "medieval" if _yr < 1550 else "modern"])
 	_update_hud()
 	if GameState.sefer.day == 1 and not GameState.sefer.get("intro_seen", false):
 		_show_intro()
@@ -432,17 +435,36 @@ func _show_intro() -> void:
 	box.position = Vector2(-450, -260)
 	box.add_theme_constant_override("separation", 14)
 	p.add_child(box)
-	var t1 := UI.label("1299 · SÖĞÜT", 22, UI.GOLD, true, true)
+	var t1 := UI.label("1299 · %s" % str(GameData.NATIONS[str(GameState.sefer.get("nation", "tr"))][1]).to_upper(), 22, UI.GOLD, true, true)
 	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t1)
-	var t2 := UI.label("BİR OBADAN BİR DEVLETE", 46, UI.CREAM, true, true)
+	var t2 := UI.label("KENDİ DEVLETİNİ KUR", 44, UI.CREAM, true, true)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t2)
-	var t := UI.label("Anadolu'da doğup büyümüş bir Türkmen aşiretinin alpisin. Kimsenin adamı değilsin: Bizans tekfurlarının hisarları, Osmanlı, Germiyan, Karaman gibi beylikler ve Moğol valileri arasında kendi yolunu çizeceksin.\n\nHaritada bir yere dokun, birliğin oraya gitsin. Köylerden asker topla, kervanlarla ticaret yap, hükümdarlarla başkentlerinde görüş. Zaman ilerledikçe yeni silahlar ve birlikler ortaya çıkacak.", 21, Color(0.95, 0.92, 0.86), true)
+	var nat: String = str(GameState.sefer.get("nation", "tr"))
+	var t := UI.label(str(GameData.NATIONS[nat][4]) + "\n\nHaritada bir yere dokun, birliğin oraya gitsin. Köylerden asker topla, kervanlarla ticaret yap, hükümdarlarla başkentlerinde görüş.", 20, Color(0.95, 0.92, 0.86), true)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var nl := UI.label("Beyin adı:", 22, UI.GOLD, true)
+	# hangi milletten başlayacaksın
+	box.add_child(UI.label("Milletin:", 20, UI.GOLD, true))
+	var ng := GridContainer.new()
+	ng.columns = 4
+	ng.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(ng)
+	for k in GameData.NATIONS:
+		var nb := UI.button(str(GameData.NATIONS[k][0]), 15, Vector2(215, 46))
+		if k == nat:
+			nb.modulate = Color(1.3, 1.15, 0.8)
+		var kk: String = k
+		nb.pressed.connect(func():
+			Sfx.click()
+			_choose_nation(kk)
+			p.queue_free()
+			panel = null
+			_show_intro())
+		ng.add_child(nb)
+	var nl := UI.label("Adın:", 22, UI.GOLD, true)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(nl)
 	var name_edit := LineEdit.new()
@@ -458,13 +480,36 @@ func _show_intro() -> void:
 	go.pressed.connect(func():
 		Sfx.click()
 		var n := name_edit.text.strip_edges()
-		GameState.sefer.hero.name = n if n != "" else "Alptekin"
+		GameState.sefer.hero.name = n if n != "" else str(GameData.NATIONS[str(GameState.sefer.get("nation", "tr"))][2])
 		GameState.sefer.intro_seen = true
 		p.queue_free()
 		panel = null
 		_update_hud()
 		_check_tech())
 	box.add_child(go)
+
+
+## Millet seçimi: başlangıç yeri, isim, ilişkiler ve birlik kıyafetleri ona göre
+func _choose_nation(nat: String) -> void:
+	var s: Dictionary = GameState.sefer
+	var old: String = str(s.get("nation", "tr"))
+	s.nation = nat
+	var info: Array = GameData.NATIONS[nat]
+	if str(s.hero.name) == str(GameData.NATIONS[old][2]) or str(s.hero.name) == "":
+		s.hero.name = str(info[2])
+	var ci := city_index(str(info[1]))
+	if ci >= 0:
+		party.position = map.cities[ci].pos + Vector3(1.5, 0, 1.0)
+		party.position.y = map.height_at(party.position.x, party.position.z)
+		cam_focus = party.position
+		s.pos = [party.position.x, party.position.z]
+	# kendi milletinden devletlerle dost başla
+	for f in map.factions:
+		if f.id == "kayi":
+			continue
+		var base := int(f.rel) * 20
+		s.rel[f.id] = base + (40 if str(f.lang) == nat else 0)
+	Sfx.music(str(info[5]) + "_medieval")
 
 
 func _menu() -> void:
@@ -760,6 +805,8 @@ func _arrive(ci: int) -> void:
 			toast("Ordu dinlendi."))
 		if not own and is_cap:
 			_opt(t, "HÜKÜMDARLA GÖRÜŞ", func(): _diplomacy(c.owner, ci))
+		if is_port(ci):
+			_opt(t, "LİMAN: GEMİ KİRALA", func(): _ship_panel(ci))
 		if not own and c.kind in ["koy", "oba"]:
 			var ch := _chance(25 + rel(c.owner) / 3.0)
 			_opt(t, "İKNA: Gençleri ordumuza ver (%%%d)" % ch, func():
@@ -1150,7 +1197,7 @@ func _hero_panel() -> void:
 	var s: Dictionary = GameState.sefer
 	var h: Dictionary = s.hero
 	var box := _card(UI.GOLD, 1040.0)
-	box.add_child(UI.label("%s BEY" % str(h.name).to_upper(), 40, UI.CREAM, true, true))
+	box.add_child(UI.label(("%s %s" % [str(h.name), str(GameData.NATIONS.get(str(s.get("nation", "tr")), GameData.NATIONS.tr)[3])]).strip_edges().to_upper(), 40, UI.CREAM, true, true))
 	var need := 100 * int(h.level)
 	box.add_child(UI.label("Seviye %d   ·   Tecrübe %d/%d   ·   Şöhret %d   ·   Dağıtılacak puan: %d" % [int(h.level), int(h.xp), need, int(s.fame), int(h.points)], 20, UI.GOLD, true))
 	box.add_child(UI.label("Onur %d   ·   (onurun arttıkça ordun büyür; yağma, haraç ve ihanet onuru düşürür)" % int(h.get("onur", 10)), 18, Color(0.9, 0.85, 0.72), true))
@@ -1865,3 +1912,71 @@ func _army_with_allies() -> Dictionary:
 		a["m_mizrakli"] = int(n * 0.15)
 		a["m_atli"] = n - int(n * 0.45) - int(n * 0.25) - int(n * 0.15)
 	return a
+
+
+
+# ------------------------------------------------------------------ liman ve gemi
+var _ports_cache: Array = []
+
+## Kıyıdaki şehir: etrafında deniz var
+func is_port(ci: int) -> bool:
+	if _ports_cache.is_empty():
+		for i in map.cities.size():
+			var p: Vector3 = map.cities[i].pos
+			var sea := 0
+			for dx in [-3, 0, 3]:
+				for dz in [-3, 0, 3]:
+					if not map.is_land(p.x + dx, p.z + dz):
+						sea += 1
+			if sea >= 2 and map.cities[i].kind != "oba":
+				_ports_cache.append(i)
+	return ci in _ports_cache
+
+
+## Gemi kirala: başka bir limana ya da adaya geç
+func _ship_panel(ci: int) -> void:
+	var s: Dictionary = GameState.sefer
+	var here: Vector3 = map.cities[ci].pos
+	var box := _card(Color(0.3, 0.55, 0.8))
+	box.add_child(UI.label("LİMAN · %s" % map.cities[ci].name, 36, UI.CREAM, true, true))
+	_text(box, "Gemi kiralayıp ordunla başka bir limana ya da adaya geçebilirsin. Ücret ve yolculuk süresi uzaklığa göre. Altın: %d" % int(s.gold), 19)
+	var list: Array = []
+	for i in map.cities.size():
+		if i == ci or not is_port(i):
+			continue
+		var c: Dictionary = map.cities[i]
+		if at_war(c.owner):
+			continue
+		var d: float = here.distance_to(c.pos)
+		if d < 12.0:
+			continue
+		list.append([d, i])
+	list.sort_custom(func(a, b): return a[0] < b[0])
+	var row := _grid(box, 2)
+	var men := GameData.army_total(s.army)
+	for e in list.slice(0, 16):
+		var i: int = e[1]
+		var d: float = e[0]
+		var cost := int(15 + d * 0.5 + men * 0.4)
+		var days := maxi(1, int(d / 30.0))
+		var b := _btn(row, "%s  (%d altın, %d gün)" % [map.cities[i].name, cost, days], func():
+			if int(s.gold) < cost:
+				toast("Altının yetmiyor.")
+				return
+			s.gold = int(s.gold) - cost
+			_close_panel()
+			for k in days:
+				_new_day()
+				if panel:
+					_close_panel()
+			party.position = map.cities[i].pos + Vector3(1.2, 0, 0.8)
+			party.position.y = map.height_at(party.position.x, party.position.z)
+			cam_focus = party.position
+			path = []
+			path_i = 0
+			s.pos = [party.position.x, party.position.z]
+			Sfx.play("wave", -6.0)
+			toast("%s limanına vardın." % map.cities[i].name)
+			_update_hud(), 420.0)
+		b.add_theme_font_size_override("font_size", 16)
+	_btn(box, "GERİ", func(): _close_panel(); _arrive(ci), 200.0)

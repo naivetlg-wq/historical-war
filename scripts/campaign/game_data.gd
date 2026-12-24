@@ -285,6 +285,14 @@ static func enemy_outfit(lang: String, type: String, fallback: String, year := 1
 	var t: Dictionary = ENEMY_OUTFITS.get(lang, {})
 	if t.is_empty():
 		return fallback
+	# çağ değiştikçe kıyafet de değişir
+	var e0: Array = ENEMY_UNITS.get(type, ENEMY_UNITS.e_inf)
+	var k0: String = str(e0[0])
+	var euro: bool = lang in ["it", "fr", "hu", "sr", "bg", "el", "hy", "ka"]
+	if year >= 1700 and k0 in ["inf", "spear", "archer", "musket"]:
+		return str(t.get("musket", "fr_line"))
+	if year >= 1500 and euro and k0 in ["inf", "spear"]:
+		return {"it": "tercio", "fr": "tercio+blue", "hu": "landsknecht+blue", "sr": "landsknecht+red", "bg": "landsknecht+green", "el": "landsknecht+purple"}.get(lang, "landsknecht")
 	if t.has(type):
 		return t[type]
 	var e: Array = ENEMY_UNITS.get(type, ENEMY_UNITS.e_inf)
@@ -309,3 +317,48 @@ const OTTOMAN_RULERS := [[1299, "Osman Gazi"], [1324, "Orhan Gazi"], [1362, "I. 
 	[1703, "III. Ahmed"], [1789, "III. Selim"], [1808, "II. Mahmud"], [1839, "Abdülmecid"]]
 ## Çöküşler: o yıl gelince devlet dağılır, toprakları isyancılara/komşulara geçer
 const COLLAPSES := [[1335, "ilhanli"], [1381, "karesi"], [1390, "germiyan"], [1390, "candar"], [1402, "aydin"], [1461, "trabzon"], [1453, "bizans"], [1517, "memluk"]]
+
+
+
+# ================================================================= OYUNCUNUN MİLLETİ
+## dil -> [ad, başlangıç şehri, varsayılan isim, unvan, hikâye, müzik kültürü]
+const NATIONS := {
+	"tr": ["Türkmen alpi", "Söğüt", "Alptekin", "Bey", "Anadolu'da doğup büyümüş bir Türkmen aşiretinin alpisin. Kimsenin adamı değilsin; kendi yolunu çizeceksin.", "turk"],
+	"el": ["Bizanslı", "İznik", "Yorgios", "", "Çöken bir imparatorluğun küçük bir toprak sahibisin. Ya Bizans'ı ayağa kaldıracak ya da kendi devletini kuracaksın.", "it"],
+	"it": ["Venedikli / Cenevizli", "Galata", "Marco", "", "Doğu'ya ticaret için gelmiş bir İtalyan maceracısın. Kılıcın ve altının seni nereye götürürse.", "it"],
+	"fr": ["Frank şövalyesi", "Limasol", "Guy", "Sir", "Haçlı devletlerinden geriye kalan Latin şövalyelerindensin. Doğu'da kendine bir krallık arıyorsun.", "fr"],
+	"ar": ["Arap (Memlük diyarı)", "Halep", "Yusuf", "Emir", "Suriye çöllerinde yetişmiş bir Arap savaşçısısın. Memlük sultanlarının gölgesinde adını duyuracaksın.", "arab"],
+	"fa": ["Acem (İlhanlı)", "Tebriz", "Rüstem", "", "İlhanlı ülkesinde doğmuş bir İranlı savaşçısın. Moğolların gücü sarsılırken fırsatını kollayacaksın.", "arab"],
+	"hu": ["Macar", "Budin", "András", "", "Macar ovalarında yetişmiş bir atlısın. Krallık karışıklık içindeyken kendi kaderini çizeceksin.", "de"],
+	"sr": ["Sırp", "Üsküp", "Stefan", "", "Balkan dağlarında doğmuş bir Sırp savaşçısısın. Krallar ve despotlar arasında kendi yerini edineceksin.", "de"],
+	"bg": ["Bulgar", "Tırnova", "İvan", "", "Bulgar çarlığının bir boyar oğlusun. Komşular sınırlarını zorlarken kılıcını kuşanacaksın.", "de"],
+	"hy": ["Ermeni", "Sis", "Levon", "Baron", "Kilikya dağlarında yetişmiş bir Ermeni savaşçısısın. Küçük krallığın büyük komşuları arasında hayatta kalacaksın.", "it"],
+	"ka": ["Gürcü", "Tiflis", "Giorgi", "", "Kafkas dağlarından bir Gürcü savaşçısısın. Moğol ve Türk akınları arasında yurdunu koruyacaksın.", "de"],
+}
+
+
+## Oyuncunun milletine göre birliklerin kıyafeti
+static func player_outfit(nation: String, type: String, year: int) -> String:
+	var u: Array = UNITS.get(type, UNITS.yaya)
+	if nation == "tr" or nation == "":
+		return str(u[1])
+	var kind: String = str(u[0])
+	var t: Dictionary = ENEMY_OUTFITS.get(nation, {})
+	if kind == "cannon":
+		kind = "musket" if year >= 1450 else "inf"
+	if year >= 1700 and kind in ["inf", "spear", "archer"]:
+		kind = "musket"
+	return str(t.get(kind, t.get("inf", u[1])))
+
+
+## Oyuncunun ordusunun savaş sözü: Türkçe satır -> o milletin dilindeki karşılığı
+static func player_voice(nation: String, line: String) -> String:
+	if nation == "tr" or nation == "":
+		return line
+	var lang := nation
+	var m := {"bey_1": 0, "asker_1": 0, "bey_0": 0, "bey_2": 1, "asker_0": 1, "bey_3": 1, "bey_4": 2, "v_turk_old_ok": 2, "bey_5": 3, "bey_6": 3, "asker_6": 3, "asker_3": 4, "asker_9": 0, "v_turk_old_kill": 0, "bey_7": 0}
+	if not m.has(line):
+		return ""
+	if lang == "el":
+		return "biz_%d" % [0, 1, 2, 3, 4][int(m[line])]
+	return "sav_%s_%d" % [lang, int(m[line])]

@@ -7,6 +7,7 @@ var settings := {
 	"sfx": 0.9,          # 0..1
 	"quality": 2,        # 0 düşük, 1 orta, 2 yüksek
 	"real_models": true,
+	"lang": "tr",        # tr / en
 }
 ## Karakter kodu (HISTORICAL WAR'dan) bunları sorar
 var selected_era := "turk_medieval"

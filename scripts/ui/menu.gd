@@ -57,9 +57,13 @@ func _build_ui() -> void:
 	_main_box.position = Vector2(90, -200)
 	_main_box.add_theme_constant_override("separation", 14)
 	_root.add_child(_main_box)
-	var title := UI.label("AKINCI", 96, UI.CREAM, true, true)
+	var logo := Control.new()
+	logo.custom_minimum_size = Vector2(380, 92)
+	logo.draw.connect(func(): _draw_logo(logo))
+	_main_box.add_child(logo)
+	var title := UI.label("SANCAK", 96, UI.CREAM, true, true)
 	_main_box.add_child(title)
-	var sub := UI.label("KUM, KILIÇ VE RÜZGÂR", 22, UI.GOLD, true, true)
+	var sub := UI.label(UI.tr_("KILIÇ, TAHT VE SANCAK · 1299-1850"), 20, UI.GOLD, true, true)
 	_main_box.add_child(sub)
 	var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 34)
 	_main_box.add_child(sp)
@@ -72,11 +76,21 @@ func _build_ui() -> void:
 	var settings := UI.button("AYARLAR", 32, Vector2(380, 76))
 	settings.pressed.connect(_open_settings)
 	_main_box.add_child(settings)
-	var ver := UI.label("Deneme sürümü 0.9  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
+	var ver := UI.label("Deneme sürümü 1.0  •  HANAK GAME STUDIOS", 15, Color(1, 1, 1, 0.6), true)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.position = Vector2(90, -46)
 	_root.add_child(ver)
 	# giriş: yazılar yavaşça belirir
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_fade)
+	_root.move_child(_fade, 0)
+	_nat_lbl = UI.label("TÜRKMEN", 30, Color(1, 1, 1, 0.75), true, true)
+	_nat_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_nat_lbl.position = Vector2(-380, -70)
+	_root.add_child(_nat_lbl)
 	_main_box.modulate.a = 0.0
 	create_tween().tween_property(_main_box, "modulate:a", 1.0, 1.6).set_delay(0.4)
 
@@ -116,16 +130,6 @@ func _start_story() -> void:
 			GameState.save_sefer()
 			get_tree().change_scene_to_file("res://scenes/campaign.tscn"))
 		box.add_child(yeni)
-	box.add_child(UI.label("Denemeler", 18, Color(1, 1, 1, 0.6), true))
-	for ch in [["BÖLÜM I", "Sahil Gözcüsü", "res://scenes/game.tscn"], ["BÖLÜM II", "Kumsaldaki Çarpışma", "res://scenes/battle.tscn"]]:
-		var b := UI.button("%s  –  %s" % [ch[0], ch[1]], 24, Vector2(488, 70))
-		var path: String = ch[2]
-		b.pressed.connect(func():
-			Sfx.click()
-			Sfx.music("game")
-			Sfx.stop_world()
-			get_tree().change_scene_to_file(path))
-		box.add_child(b)
 	var back := UI.button("GERİ", 22, Vector2(488, 56))
 	back.pressed.connect(func():
 		Sfx.click()
@@ -178,6 +182,21 @@ func _open_settings() -> void:
 		_quality_btns.append(b)
 	_mark_quality()
 	v.add_child(UI.label("Kalite değişikliği bir sonraki oyunda uygulanır.", 15, Color(1, 1, 1, 0.6)))
+	v.add_child(UI.label("Dil", 20, UI.GOLD, true))
+	var lrow := HBoxContainer.new()
+	lrow.add_theme_constant_override("separation", 8)
+	v.add_child(lrow)
+	for pair in [["tr", "TÜRKÇE"], ["en", "ENGLISH"]]:
+		var lb := UI.button(pair[1], 18, Vector2(170, 52))
+		if str(GameState.settings.get("lang", "tr")) == pair[0]:
+			lb.add_theme_color_override("font_color", UI.GOLD)
+		var lc: String = pair[0]
+		lb.pressed.connect(func():
+			Sfx.click()
+			GameState.settings.lang = lc
+			GameState.save()
+			get_tree().reload_current_scene())
+		lrow.add_child(lb)
 	var back := UI.button("KAYDET VE DÖN", 24, Vector2(440, 62))
 	back.pressed.connect(func():
 		Sfx.click()
@@ -193,5 +212,44 @@ func _mark_quality() -> void:
 		(_quality_btns[i] as Button).add_theme_color_override("font_color", UI.GOLD if i == int(GameState.settings.quality) else UI.CREAM)
 
 
-func _process(_d: float) -> void:
+var _cycle_t := 0.0
+var _cycle_i := 0
+var _fade: ColorRect
+var _nat_lbl: Label
+const MENU_NATIONS := [["turk_medieval", "TÜRKMEN"], ["fr_knight+cru", "VENEDİK"], ["byzantine", "BİZANS"], ["landsknecht+red", "CENEVİZ"],
+	["fr_knight+en", "İNGİLİZ"], ["fr_knight", "FRANSIZ"], ["safavid", "ARAP"], ["sipahi", "OSMANLI"], ["fr_line", "1800 · AVRUPA"]]
+
+func _process(d: float) -> void:
 	Sfx.update_world(rider)
+	# menü arka planı: milletler sırayla, geçişli
+	_cycle_t += d
+	if _cycle_t > 6.5 and _fade:
+		_cycle_t = 0.0
+		_cycle_i = (_cycle_i + 1) % MENU_NATIONS.size()
+		var tw := create_tween()
+		tw.tween_property(_fade, "color:a", 1.0, 0.6)
+		tw.tween_callback(func():
+			var nb := Humanoid.new()
+			var rr := RandomNumberGenerator.new(); rr.seed = 1071 + _cycle_i
+			rider.remove_child(rider.body)
+			rider.body.queue_free()
+			rider.add_child(nb)
+			nb.build(MENU_NATIONS[_cycle_i][0], rr, "saber")
+			nb.mounted = true
+			nb.position = Vector3(0, 0.72, 0.05)
+			rider.body = nb
+			_nat_lbl.text = MENU_NATIONS[_cycle_i][1])
+		tw.tween_property(_fade, "color:a", 0.0, 0.8)
+
+
+## Logo: çapraz iki kılıç ve dalgalanan sancak
+func _draw_logo(c: Control) -> void:
+	var o := Vector2(60, 46)
+	var gold := Color(0.92, 0.74, 0.36)
+	c.draw_line(o + Vector2(-34, 34), o + Vector2(34, -34), gold, 5.0, true)
+	c.draw_line(o + Vector2(34, 34), o + Vector2(-34, -34), gold, 5.0, true)
+	c.draw_line(o + Vector2(-26, 16), o + Vector2(-14, 28), gold, 4.0, true)
+	c.draw_line(o + Vector2(26, 16), o + Vector2(14, 28), gold, 4.0, true)
+	c.draw_line(o + Vector2(0, -44), o + Vector2(0, 44), Color(0.85, 0.8, 0.7), 3.0, true)
+	var pts := PackedVector2Array([o + Vector2(2, -44), o + Vector2(52, -36), o + Vector2(40, -24), o + Vector2(54, -12), o + Vector2(2, -16)])
+	c.draw_colored_polygon(pts, Color(0.7, 0.12, 0.1))
