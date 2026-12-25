@@ -3,7 +3,7 @@ workflows:
   barbaros-ios:
     name: BARBAROS iPhone
     instance_type: mac_mini_m2
-    max_build_duration: 15
+    max_build_duration: 25
     triggering:
       events:
         - push
@@ -16,14 +16,44 @@ workflows:
       - name: iPhone uygulamasını derle (imzasız)
         script: |
           set -e
+          xcodebuild -version
           A=Payload/Barbaros.app
           mkdir -p $A
-          xcrun -sdk iphoneos swiftc -O -parse-as-library -target arm64-apple-ios15.0 App.swift -o $A/Barbaros -framework UIKit -framework WebKit
+          xcrun -sdk iphoneos swiftc -O -parse-as-library -module-name Barbaros -target arm64-apple-ios15.0 App.swift -o $A/Barbaros -framework UIKit -framework WebKit
           cp Info.plist Icon60@2x.png Icon60@3x.png $A/
           cp -R www $A/www
           plutil -lint $A/Info.plist
           codesign -s - --force $A
           zip -qry Barbaros.ipa Payload
           ls -la Barbaros.ipa
+      - name: Sanal iPhone'da uygulama açılıyor mu
+        script: |
+          set -e
+          S=sim/Barbaros.app
+          mkdir -p $S
+          xcrun -sdk iphonesimulator swiftc -O -parse-as-library -module-name Barbaros -target arm64-apple-ios15.0-simulator App.swift -o $S/Barbaros -framework UIKit -framework WebKit
+          cp Info.plist Icon60@2x.png Icon60@3x.png $S/
+          cp -R www $S/www
+          plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' $S/Info.plist
+          codesign -s - --force $S
+          D=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[(k,x['udid']) for k in d if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')]; print(sorted(l)[-1][1])")
+          xcrun simctl bootstatus $D -b
+          xcrun simctl install $D $S
+          xcrun simctl launch $D com.barbaros.riseoftheadmiral
+          F=$(xcrun simctl get_app_container $D com.barbaros.riseoftheadmiral data)/Documents/durum.txt
+          for i in $(seq 40); do sleep 3; grep -qE "HAZIR|HATA" "$F" 2>/dev/null && break; done
+          sleep 5
+          xcrun simctl io $D screenshot ekran.png || true
+          cat "$F" | tee durum.txt
+          grep -q ACILDI "$F"
+          xcrun simctl spawn $D launchctl list | grep com.barbaros.riseoftheadmiral
+      - name: Oyun sayfası hatasız yüklendi mi
+        ignore_failure: true
+        script: |
+          set -e
+          grep -q HAZIR durum.txt
+          ! grep -qE "HATA|COKTU" durum.txt
     artifacts:
       - Barbaros.ipa
+      - ekran.png
+      - durum.txt
