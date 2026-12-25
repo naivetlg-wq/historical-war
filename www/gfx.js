@@ -6,15 +6,17 @@ export const MW={L0:-8,L1:37.5,B0:30,B1:46.2,SX:200,SZ:250,PX:7,W:1300,H:578};
 export const toX=lon=>(lon-14)*MW.SX,toZ=lat=>-(lat-38)*MW.SZ;
 export const X0=toX(MW.L0),Z0=toZ(MW.B1),X1=X0+MW.W*MW.PX,Z1=Z0+MW.H*MW.PX;
 const V3=THREE.Vector3;
-export const GU={uT:{value:0},uSun:{value:new V3(.3,.4,-.87).normalize()},uHor:{value:new THREE.Color()},uHorS:{value:new THREE.Color()},uZen:{value:new THREE.Color()},uSunC:{value:new THREE.Color()},uFog:{value:.001},uCl:{value:.4},uNight:{value:0},uDim:{value:1},uWav:{value:1},uRain:{value:0},uSdf:{value:null},uWind:{value:new THREE.Vector2(0,-1)}};
+export const GU={uT:{value:0},uSun:{value:new V3(.3,.4,-.87).normalize()},uHor:{value:new THREE.Color()},uHorS:{value:new THREE.Color()},uZen:{value:new THREE.Color()},uSunC:{value:new THREE.Color()},uFog:{value:.001},uCl:{value:.4},uNight:{value:0},uDim:{value:1},uWav:{value:1},uRain:{value:0},uFl:{value:0},uWnd:{value:new THREE.Vector2(0,-1)},uSdf:{value:null},uWind:{value:new THREE.Vector2(0,-1)}};
 const NOISE=`float h21(vec2 p){p=fract(p*vec2(.12334,.45621)+vec2(.17,.31));p+=dot(p,p+45.32);return fract(p.x*p.y*91.7);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}`;
-const FOGC=`uniform vec3 uSun,uHor,uHorS,uZen,uSunC;uniform float uFog,uT,uCl,uNight,uDim,uWav,uRain;
+const FOGC=`uniform vec3 uSun,uHor,uHorS,uZen,uSunC;uniform float uFog,uT,uCl,uNight,uDim,uWav,uRain,uFl;uniform vec2 uWnd;
 vec3 fogCol(vec3 d){float s=max(dot(normalize(vec3(d.x,max(d.y,0.),d.z)),uSun),0.);return mix(uHor,uHorS,pow(s,4.)*.8)+uSunC*pow(s,18.)*.16;}
 float fogAmt(float d){return 1.-exp(-pow(d*uFog,1.25));}`;
 const SKY=NOISE+FOGC+`vec3 skyCol(vec3 d,float hi){float y=max(d.y,0.);float s=max(dot(d,uSun),0.);vec3 c=mix(uHor,uZen,pow(y,.55));c=mix(c,fogCol(d),exp(-y*6.));c+=uSunC*(pow(s,8.)*.10+pow(s,60.)*.45);
- vec2 p=d.xz/(y+.16)+uT*.004;float n=fbm(p*1.15+vec2(3.7,9.1)),m=hi>.5?fbm(p*1.15+vec2(3.7,9.1)+uSun.xz*.13):n-.03;float k=smoothstep(.72-uCl*.45,.86-uCl*.36,n+.08)*smoothstep(.02,.16,y);vec3 cc=mix(uHor*.75,uHor*.75+uSunC*.42+vec3(.10)*uDim,clamp(.5+(n-m)*5.,0.,1.))*(1.-uRain*.35);c=mix(c,cc,k*.85);
+ vec2 p=d.xz/(y+.13)+uWnd*.0022*uT+uT*.0015;vec2 wp=p*.85+vec2(3.7,9.1);float wr=vn(wp*1.7+4.),n=fbm(wp+vec2(wr,-wr)*.55);if(hi>.5)n+=(vn(wp*17.+wr*3.)-.5)*.055+(vn(wp*39.)-.5)*.028;float m=hi>.5?fbm(wp+vec2(wr,-wr)*.55+uSun.xz*.16):n-.03;
+ float lo=.70-uCl*.52,k=smoothstep(lo,lo+.17-uCl*.03,n+.06)*smoothstep(.015,.26,y),th=smoothstep(lo+.05,lo+.42,n);float ov=smoothstep(.45,1.,uCl);
+ vec3 lit=uHor*.86+uSunC*(.40+.9*pow(s,5.))+vec3(.09)*uDim,drk=mix(uHor*.62,uZen*.55+uHor*.12,ov);float sh=clamp(.55+(n-m)*5.5-th*(.35+.55*ov),0.,1.);vec3 cc=mix(drk,lit,sh)*(1.-uRain*.25);cc+=uSunC*pow(s,10.)*(1.-th)*1.1;cc+=vec3(.85,.9,1.)*uFl*(.25+.9*th);c=mix(c,cc,k*mix(.88,.97,ov));
  if(uNight>.01&&hi>.5){vec2 q=d.xz/(d.y+.4)*70.;float st=h21(floor(q));c+=vec3(.8,.85,1.)*step(.992,st)*smoothstep(.45,.0,length(fract(q)-.5))*uNight*(1.-k)*.9;}return c;}`;
 THREE.ShaderChunk.fog_pars_vertex='#ifdef USE_FOG\nvarying vec3 vFW;\n#endif';
 THREE.ShaderChunk.fog_vertex='#ifdef USE_FOG\n{vec4 fwp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nfwp=instanceMatrix*fwp;\n#endif\nvFW=(modelMatrix*fwp).xyz;}\n#endif';
@@ -48,14 +50,14 @@ export function initPorts(){for(const p of PORTS){let x=toX(p.lon),z=toZ(p.lat);
   const e=48,gx=sdf(x+e,z)-sdf(x-e,z),gz=sdf(x,z+e)-sdf(x,z-e),l=Math.hypot(gx,gz)||1;p.nx=gx/l;p.nz=gz/l;p.x=x;p.z=z;{p.cf=mkCity(p);p.cf.R2=(p.cf.W+p.cf.D*.7+130)**2}p.tx=x+p.nx*45;p.tz=z+p.nz*45;let d=62;while(d<150&&sdf(x-p.nx*d,z-p.nz*d)>-34)d+=6;p.dx=x-p.nx*d;p.dz=z-p.nz*d}flats=PORTS}
 // ---------- dalga (CPU ve GPU aynı)
 const WV=[[.9,.4,.16,47],[-.5,.85,.12,26],[.2,-1,.085,15],[1,-.3,.045,8.3],[-.8,-.6,.022,4.6]].map(w=>{const l=Math.hypot(w[0],w[1]),k=6.2832/w[3];return[w[0]/l*k,w[1]/l*k,w[2],Math.sqrt(9.8*k)]});
-const WG='float wh(vec2 p,float t){return ('+WV.map(w=>`${w[2].toFixed(4)}*sin(p.x*${w[0].toFixed(4)}+p.y*${w[1].toFixed(4)}-t*${w[3].toFixed(3)})`).join('+')+')*uWav;}';
-export const wh=(x,z)=>{const t=GU.uT.value;let s=0;for(const w of WV)s+=w[2]*Math.sin(x*w[0]+z*w[1]-t*w[3]);return s*GU.uWav.value};
+const WG='float sw(float a){return sin(a)-.24*cos(2.*a);}float wh(vec2 p,float t){return ('+WV.map(w=>`${w[2].toFixed(4)}*sw(p.x*${w[0].toFixed(4)}+p.y*${w[1].toFixed(4)}-t*${w[3].toFixed(3)})`).join('+')+')*uWav;}';
+export const wh=(x,z)=>{const t=GU.uT.value;let s=0;for(const w of WV){const a=x*w[0]+z*w[1]-t*w[3];s+=w[2]*(Math.sin(a)-.24*Math.cos(2*a))}return s*GU.uWav.value};
 // ---------- su
-export function makeWater(wn,foam,ref){const U={...GU,wn:{value:wn},fo:{value:foam},tR:{value:ref},uRef:{value:ref?1:0},rM:{value:new THREE.Matrix4()},cen:{value:new V3()}};
+export function makeWater(wn,foam,ref){const U={...GU,wn:{value:wn},fo:{value:foam},tR:{value:ref},uRef:{value:ref?1:0},rM:{value:new THREE.Matrix4()},cen:{value:new V3()},gp:{value:[0,1,2,3].map(()=>new THREE.Vector4())},gd:{value:[0,1,2,3].map(()=>new THREE.Vector4())}};
  const NR=120,NA=170,P=[],I=[];for(let j=0;j<=NR;j++){const r=.8*Math.pow(4200/.8,j/NR)-.8;for(let i=0;i<NA;i++){const a=i/NA*6.28318;P.push(Math.cos(a)*r,0,Math.sin(a)*r);if(j<NR){const q=j*NA+i,n=j*NA+(i+1)%NA;I.push(q,n,q+NA,n,n+NA,q+NA)}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);
  const m=new THREE.ShaderMaterial({transparent:true,side:2,uniforms:U,vertexShader:`uniform float uT,uWav;uniform vec3 cen;uniform mat4 rM;varying vec3 w;varying vec4 rp;${WG}void main(){w=position+vec3(cen.x,0.,cen.z);float d=length(position.xz);w.y=wh(w.xz,uT)*exp(-d*.0035);rp=rM*vec4(w.x,0.,w.z,1.);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
- fragmentShader:SKY+WG+`uniform sampler2D wn,fo,tR,uSdf;uniform float uRef;varying vec3 w;varying vec4 rp;vec2 nn(vec2 p){return texture2D(wn,p).xy*2.-1.;}
+ fragmentShader:SKY+WG+`uniform sampler2D wn,fo,tR,uSdf;uniform vec4 gp[4],gd[4];uniform float uRef;varying vec3 w;varying vec4 rp;vec2 nn(vec2 p){return texture2D(wn,p).xy*2.-1.;}
  void main(){vec3 v=w-cameraPosition;float d=length(v);v/=d;vec2 p=w.xz;float T=uT;
  float sd=(texture2D(uSdf,(p-vec2(${X0.toFixed(1)},${Z0.toFixed(1)}))/vec2(${(MW.W*MW.PX).toFixed(1)},${(MW.H*MW.PX).toFixed(1)})).r*255.-128.)/1.6;float cn=d<900.?(fbm(p*.022+vec2(5.,9.))-.44)*20.:0.;sd+=cn;float dep=max(0.,-sd*.26);
  vec2 n=nn(p*.018+vec2(T*.010,T*.006))*.55+nn(p*.047-vec2(T*.016,-T*.011))*.55+nn(p*.13+vec2(-T*.02,T*.035))*.5/(1.+d*.012);
@@ -67,7 +69,8 @@ export function makeWater(wn,foam,ref){const U={...GU,wn:{value:wn},fo:{value:fo
  vec2 n2=(nn(p*.071+vec2(T*.03,-T*.02))+nn(p*.163-vec2(T*.05,T*.04))*.9+nn(p*.41+vec2(-T*.07,T*.06))*.6)*.30;vec3 H=normalize(uSun-v),Ns=normalize(vec3(-n.x*1.5-n2.x,1.,-n.y*1.5-n2.y));float al=.030+.06*smoothstep(20.,320.,d),nh=max(dot(Ns,H),0.),a2=al*al,D=a2/(3.1416*pow(nh*nh*(a2-1.)+1.,2.)),fh=.02+.98*pow(1.-max(dot(H,-v),0.),5.);float sp=min(D*fh*1.1,11.);col+=uSunC*sp*.75;a=max(a,min(1.,sp*.5));
  float f2=texture2D(fo,p*.21+vec2(vn(p*.4),vn(p*.4+7.))*.35).r,f3=vn(p*.22+T*.15),f4=texture2D(fo,p*.031-T*.004+n*.1).r;
  float F=smoothstep(2.2+sin(T*.8+p.x*.05+p.y*.04)*.9,.1,dep)*step(d,700.)*smoothstep(.35,.95,f2*.45+f3*.45+vn(p*.9-T*.2)*.4);
- float cap=smoothstep(.55,1.2,h0/max(uWav,.6)*2.6)*smoothstep(1.5,3.2,uWav);F=max(F,cap*smoothstep(.2,.7,f2*.6+f4*.6)*.85*exp(-d*.003));
+ float cap=smoothstep(.42,1.05,h0/max(uWav,.6)*2.6+(f3-.5)*.5)*smoothstep(.95,2.3,uWav);F=max(F,cap*smoothstep(.2,.7,f2*.6+f4*.6)*.85*exp(-d*.003));
+ for(int i=0;i<4;i++){vec4 S=gp[i],D=gd[i];if(D.x<1.)continue;vec2 q=p-S.xy;float al=dot(q,S.zw),bt=abs(q.x*S.w-q.y*S.z),u=al/D.x;if(abs(u)>1.25||bt>D.y+7.)continue;float hw=D.y*sqrt(max(0.,1.-pow(abs(u),u>0.?2.6:7.))),e=bt-hw+max(0.,abs(u)-1.)*D.x;float sp=clamp(D.z*.16+uWav*.16,0.,1.),wd=.35+sp*(1.1+1.6*smoothstep(.2,1.,u))+f3*.7;float k=smoothstep(wd,0.,e)*step(-1.6,e);F=max(F,k*smoothstep(.30-.25*sp,.95-.45*sp,f2*.55+f4*.25+.35*k)*(.55+.45*sp));col*=1.-.30*smoothstep(3.2,0.,max(e,0.));}
  col=mix(col,vec3(.80,.85,.86)*(uDim*1.05+.03),F*.85);a=max(a,F);
  if(uRain>.02&&d<90.){vec2 c=p*1.6;vec2 id=floor(c);float t=fract(T*1.4+h21(id)*9.);float q=length(fract(c)-.5);col+=vec3(.25)*uDim*smoothstep(.05,.0,abs(q-t*.45))*(1.-t)*uRain*(1.-d/90.);}
  col=mix(col,fogCol(v),fogAmt(d));gl_FragColor=vec4(col,a);${OUT}}`});
@@ -121,5 +124,5 @@ const C=h=>new THREE.Color(h);const mixc=(o,a,b,t)=>o.value.copy(a).lerp(b,t);
 const DAY={hor:C('#a9c0cf'),horS:C('#f2ecdf'),zen:C('#356397'),sun:C('#fff0dc')},DUSK={hor:C('#b08a86'),horS:C('#ffb070'),zen:C('#36456f'),sun:C('#ff9a55')},NGT={hor:C('#141d30'),horS:C('#26334d'),zen:C('#05080f'),sun:C('#8fa8d8')};
 export function setSky(hr,w,L){const a=(hr-6)/24*Math.PI*2,el=Math.sin(a);const night=THREE.MathUtils.smoothstep(-el,-.04,.12),dusk=Math.max(0,1-Math.abs(el-.05)/.32)*(1-night);const m=night>.5?-1:1;const s=GU.uSun.value;s.set(Math.cos(a)*m,Math.max(.10,el*m*.82),-.62).normalize();
  for(const[u,k]of[['uHor','hor'],['uHorS','horS'],['uZen','zen'],['uSunC','sun']]){mixc(GU[u],DAY[k],DUSK[k],dusk);GU[u].value.lerp(NGT[k],night)}
- const ov=w.cloud,g=C('#7f8a92').multiplyScalar(1-night*.88);GU.uHor.value.lerp(g,ov*.75);GU.uHorS.value.lerp(g,ov*.75);GU.uZen.value.lerp(g.clone().multiplyScalar(.6),ov*.8);const dim=(1-night*.82)*(1-ov*.45)*(1-dusk*.22);GU.uDim.value=dim;const si=(1-night*.86)*(1-ov*.80);GU.uSunC.value.multiplyScalar(si*.95);GU.uNight.value=night*(1-ov);GU.uCl.value=.25+ov*.75;GU.uRain.value=w.rain;GU.uFog.value=.00062+w.fog*.0085+w.rain*.0012;
+ const ov=w.cloud,g=C('#7f8a92').multiplyScalar(1-night*.88);GU.uHor.value.lerp(g,ov*.75);GU.uHorS.value.lerp(g,ov*.75);GU.uZen.value.lerp(g.clone().multiplyScalar(.6),ov*.8);const dim=(1-night*.82)*(1-ov*.45)*(1-dusk*.22);GU.uDim.value=dim*(1-w.storm*.22);GU.uHor.value.multiplyScalar(1-w.storm*.34);GU.uHorS.value.multiplyScalar(1-w.storm*.22);GU.uZen.value.multiplyScalar(1-w.storm*.48);const si=(1-night*.86)*(1-ov*.66);GU.uSunC.value.multiplyScalar(si*.95);GU.uNight.value=night*(1-ov);GU.uCl.value=.25+ov*.75;GU.uRain.value=w.rain;GU.uWnd.value.copy(GU.uWind.value);GU.uFog.value=.00062+w.fog*.0085+w.rain*.0012;
  L.sun.color.copy(night>.5?NGT.sun:DAY.sun).lerp(DUSK.sun,dusk*.8);L.sun.intensity=4.3*si+.05;L.hemi.color.copy(GU.uZen.value).lerp(GU.uHor.value,.6).multiplyScalar(1.6);L.hemi.groundColor.set('#6b6a55').multiplyScalar(dim);L.hemi.intensity=1.15+night*3.4}
