@@ -3,7 +3,7 @@ import WebKit
 import AVFoundation
 final class Files: NSObject, WKURLSchemeHandler {
   let root = Bundle.main.resourceURL!.appendingPathComponent("www")
-  let mime = ["html":"text/html","js":"text/javascript","css":"text/css","png":"image/png","jpg":"image/jpeg","woff2":"font/woff2","mp3":"audio/mpeg"]
+  let mime = ["html":"text/html","js":"text/javascript","css":"text/css","png":"image/png","jpg":"image/jpeg","webp":"image/webp","woff2":"font/woff2","mp3":"audio/mpeg"]
   func webView(_ v: WKWebView, start t: WKURLSchemeTask) {
     let u = t.request.url!; let p = u.path == "/" || u.path.isEmpty ? "/index.html" : u.path
     let f = root.appendingPathComponent(p).standardizedFileURL
