@@ -1,0 +1,16 @@
+name: Barbaros iPhone
+on: [push, workflow_dispatch]
+permissions: {contents: read}
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          A=Payload/Barbaros.app; mkdir -p $A
+          xcrun -sdk iphoneos swiftc -O -parse-as-library -target arm64-apple-ios15.0 App.swift -o $A/Barbaros -framework UIKit -framework WebKit
+          cp Info.plist Icon60@2x.png Icon60@3x.png $A/; cp -R www $A/www; plutil -lint $A/Info.plist
+          codesign -s - --force $A
+          zip -qry Barbaros.ipa Payload; ls -la Barbaros.ipa
+      - uses: actions/upload-artifact@v4
+        with: {name: Barbaros-ipa, path: Barbaros.ipa}
