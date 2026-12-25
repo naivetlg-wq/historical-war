@@ -18,7 +18,7 @@ let bridge = """
 (function(){var p=function(t,m){try{webkit.messageHandlers.durum.postMessage(t+': '+m)}catch(e){}};
 var box=function(m){var d=document.getElementById('hata');if(!d){d=document.createElement('div');d.id='hata';d.style.cssText='position:fixed;left:60px;right:60px;bottom:10px;z-index:99;background:#7a1c16;color:#fff;font:14px sans-serif;padding:10px;border-radius:8px;white-space:pre-wrap';(document.body||document.documentElement).appendChild(d);d.onclick=function(){d.remove()}}d.textContent='Hata (ekran goruntusunu gonder): '+m};
 addEventListener('error',function(e){var m=e.message?(e.message+' @'+(e.filename||'').split('/').pop()+':'+e.lineno):('yuklenemedi '+((e.target&&(e.target.src||e.target.href))||''));p('HATA',m);box(m)},true);
-addEventListener('unhandledrejection',function(e){var r=e.reason;var m=String(r&&(r.stack||r.message)||r);p('HATA',m);box(m)});
+addEventListener('unhandledrejection',function(e){var r=e.reason;var m=String(r&&(r.stack||r.message)||r);if(/audio device|InvalidStateError|NotAllowedError|AbortError/.test(String(r))){p('SES',m);return}p('HATA',m);box(m)});
 var n=0,t=setInterval(function(){if(document.getElementById('yn')){p('HAZIR',innerWidth+'x'+innerHeight);clearInterval(t)}else if(++n>240)clearInterval(t)},250)})();
 """
 final class Game: UIViewController, WKScriptMessageHandler, WKNavigationDelegate {
@@ -74,6 +74,11 @@ final class Game: UIViewController, WKScriptMessageHandler, WKNavigationDelegate
 }
 @objc(SceneDelegate) final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
+  // öne gelince ses aygıtını geri al
+  func sceneDidBecomeActive(_ scene: UIScene) {
+    try? AVAudioSession.sharedInstance().setCategory(.playback)
+    try? AVAudioSession.sharedInstance().setActive(true)
+  }
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
     guard let s = scene as? UIWindowScene else { return }
     UIApplication.shared.isIdleTimerDisabled = true
