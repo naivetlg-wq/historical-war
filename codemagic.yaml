@@ -19,7 +19,7 @@ workflows:
           xcodebuild -version
           A=Payload/Barbaros.app
           mkdir -p $A
-          xcrun -sdk iphoneos swiftc -O -parse-as-library -module-name Barbaros -target arm64-apple-ios15.0 App.swift -o $A/Barbaros -framework UIKit -framework WebKit
+          xcrun -sdk iphoneos swiftc -O -parse-as-library -module-name Barbaros -target arm64-apple-ios15.0 App.swift -o $A/Barbaros -framework UIKit -framework WebKit -framework AVFoundation
           cp Info.plist Icon60@2x.png Icon60@3x.png $A/
           cp -R www $A/www
           plutil -lint $A/Info.plist
@@ -31,7 +31,7 @@ workflows:
           set -e
           S=sim/Barbaros.app
           mkdir -p $S
-          xcrun -sdk iphonesimulator swiftc -O -parse-as-library -module-name Barbaros -target arm64-apple-ios15.0-simulator App.swift -o $S/Barbaros -framework UIKit -framework WebKit
+          xcrun -sdk iphonesimulator swiftc -O -parse-as-library -module-name Barbaros -target arm64-apple-ios15.0-simulator App.swift -o $S/Barbaros -framework UIKit -framework WebKit -framework AVFoundation
           cp Info.plist Icon60@2x.png Icon60@3x.png $S/
           cp -R www $S/www
           plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' $S/Info.plist

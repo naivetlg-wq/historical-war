@@ -1,8 +1,9 @@
 import UIKit
 import WebKit
+import AVFoundation
 final class Files: NSObject, WKURLSchemeHandler {
   let root = Bundle.main.resourceURL!.appendingPathComponent("www")
-  let mime = ["html":"text/html","js":"text/javascript","css":"text/css","png":"image/png","jpg":"image/jpeg","woff2":"font/woff2"]
+  let mime = ["html":"text/html","js":"text/javascript","css":"text/css","png":"image/png","jpg":"image/jpeg","woff2":"font/woff2","mp3":"audio/mpeg"]
   func webView(_ v: WKWebView, start t: WKURLSchemeTask) {
     let u = t.request.url!; let p = u.path == "/" || u.path.isEmpty ? "/index.html" : u.path
     let f = root.appendingPathComponent(p).standardizedFileURL
@@ -80,7 +81,9 @@ final class Game: UIViewController, WKScriptMessageHandler, WKNavigationDelegate
   }
 }
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
-  func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { true }
+  func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    try? AVAudioSession.sharedInstance().setCategory(.playback); return true
+  }
   func application(_ a: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
     let c = UISceneConfiguration(name: "Oyun", sessionRole: s.role); c.delegateClass = SceneDelegate.self; return c
   }

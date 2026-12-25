@@ -13,6 +13,20 @@ export const NAT={
  sv:{n:'Rodos Şövalyeleri',c:'#c01818',coat:[0xb01616,0x222226,0xb01616],hat:'barbuta',port:'iberia',yell:['Pour la Foi!','Saint Jean!'],hail:'Halte! Au nom de la Religion!'},
  pr:{n:'Korsanlar',c:'#333333',coat:[0x4a3a2a,0x5a2a2a,0x3a4a4a],hat:'turban',port:'maghreb',yell:['Yağma!','Kaçırman!'],hail:'...'}
 };
+// kaptan sözleri: [yazı, ses kaydı]
+export const SOZ={pl:['Vira bismillah! Yelken fora!','Çekin kürekleri, yiğitlerim!','Orsa! Orsa alabanda!','Topçular! Ateş!','Bismillah! Rampaya, yürüyün!','Yâ Allah! Hücum!','Aman vermen! Vurun!','Geri durun! Kalkanları kaldırın!','Tüfekçiler, nişan alın! Ateş!','Gemi bizimdir! Elhamdülillah!','Dayanın yiğitler! Gemi su alıyor!','Kara göründü!','Teslim olun! Canınız bağışlanacaktır!','Selâmün aleyküm! Yolunuz açık ola!'],
+os:['Selâmün aleyküm kapudan! Rüzgârın mübârek ola!','Allah Allah! Yürüyün yiğitler!','Vurun bre! Ya gazi!','Devlet-i Aliyye’nin sancağına mı karşı gelirsin?','Aman reis! Teslimiz, vurma!'],
+es:['¡Alto! ¿Quién vive?','¡Santiago y cierra, España!','¡A ellos! ¡Al abordaje!','¡Rendíos, corsarios, o al fondo iréis!','¡Cuartel! ¡Pedimos cuartel!'],
+ve:['Bon dì, capitanio! Da dove vegnìu?','San Marco! San Marco!','Dài, fioi! A l’arrembaggio!','Basta! Arrendève, in nome de la Serenissima!','Pietà! Se arendemo!'],
+ge:['Bongiorno, patron! Cose portæ?','San Zorzo! Pe Zena!','Avanti! A l’arrembaggio!','Zù e veie, ò ve mandemmo a fondo!','Pietæ! Se rendemmo!'],
+fr:['Holà du navire! Qui êtes-vous?','Montjoie! Saint Denis!','À l’abordage!','Amenez les voiles, ou je vous coule!','Quartier! Nous nous rendons!'],
+en:['Ahoy! What ship be that?','Saint George for England!','Have at them, lads!','Strike your sails, or be sunk!','Quarter! We yield, we yield!'],
+pt:['Ó da nau! Donde vindes?','São Jorge! São Jorge!','Por Portugal! À abordagem!','Amainai as velas, ou ides ao fundo!','Misericórdia! Rendemo-nos!'],
+me:['Es-selâmu aleyküm yâ reyyis!','Allahu ekber! Allahu ekber!','Yâ Mansûr! Uhcumû!','Tevakkafû! Hâzâ bahru’s-sultân!','El-emân! El-emân! İsteslemnâ!'],
+ka:['Merhaba yâ reyyis, ehlen ve sehlen!','Yallah! Yallah yâ rical!','Allahu ekber! Aleyhim!','Vakkıf el-merkeb! Vakkıf!','El-emân yâ reyyis! Sellemnâ!'],
+sv:['Halte! Au nom de la Religion!','Pour la Foi!','Saint Jean! Saint Jean!','Corsaire! Tu ne passeras pas!','Grâce! Nous rendons les armes!'],
+pr:['Dur bakalım reis!','Yağma! Yağma!','Kaçırman! Rampa edin!','Yükünü bırak, canını kurtar!','Aman reis, vurma! Teslim!']};
+for(const k in SOZ)if(k!=='pl'){NAT[k].hail=SOZ[k][0]}
 export const NK=Object.keys(NAT);
 // başlangıç ilişkileri: 1 müttefik, 0 tarafsız, -1 savaş
 export const WARS=[['os','ve',0],['os','sv',-1],['es','ka',-1],['sv','me',-1],['sv','ka',-1],['os','me',0],['es','fr',-1],['pt','me',-1],['pt','ka',-1],['fr','ge',0],['en','fr',0],['en','es',1],['es','sv',1],['ve','sv',0],['es','ve',0]];
@@ -61,50 +75,50 @@ export const SHIPS=[
 // Kuzey Afrika / Barbaros
 s('feluka','Feluka','ka',1,11,3,'g',3,[[.05,.75,'L']],1,14,60,14,8.6,.62,.45,450,0),
 s('tartana','Tartana','ka',2,15,4.6,'r',0,[[.08,.85,'L']],2,18,95,55,8.2,.42,.6,1100,0,{low:1}),
-s('firkate','Fırkate','ka',3,18,3.6,'g',10,L1,3,46,120,24,10.6,.55,.5,2300,8,{low:1}),
-s('kalyata','Kalyata','ka',4,24,4.1,'g',14,L1,5,85,190,38,10.8,.47,.55,5200,20),
-s('kadirgaka','Mağrip kadırgası','ka',5,33,4.8,'g',20,L1,7,150,290,55,10.6,.39,.6,10500,45),
+s('firkate','Fırkate','ka',3,20,3.6,'g',12,L1,3,50,120,24,10.6,.55,.5,2300,8,{low:1}),
+s('kalyata','Kalyata','ka',4,30,4.4,'g',19,L1,5,100,190,38,10.8,.47,.55,5200,20),
+s('kadirgaka','Mağrip kadırgası','ka',5,37,5.3,'g',23,L1,7,150,290,55,10.6,.39,.6,10500,45),
 // Osmanlı
 s('kayik','Kayık','os',1,10,2.7,'g',4,[[.05,.7,'L']],0,12,55,10,8.8,.66,.4,400,0),
-s('cektirme','Osmanlı çektirmesi','os',4,26,4.7,'g',13,L1,6,95,215,45,10.9,.46,.6,6200,22,{kiosk:1}),
+s('cektirme','Osmanlı çektirmesi','os',4,28,4.7,'g',16,L1,6,95,215,45,10.9,.46,.6,6200,22,{kiosk:1}),
 s('karamursel','Karamürsel','os',2,14,4.4,'r',0,[[.1,.85,'L'],[-.25,.55,'L']],2,18,95,50,8.4,.43,.55,1050,0,{low:1}),
-s('kadirga','Osmanlı kadırgası','os',5,36,5,'g',22,L1,8,170,320,55,10.8,.38,.6,12000,50,{kiosk:1}),
-s('mavna','Mavna','os',6,40,7.4,'g',22,L2,16,240,480,150,9.2,.27,.72,24000,95,{kiosk:1}),
-s('bastarda','Baştarda','os',7,44,5.8,'g',27,L2,13,290,470,80,11.2,.34,.66,30000,130,{kiosk:2,gilt:1}),
+s('kadirga','Osmanlı kadırgası','os',5,39.6,5.7,'g',25,L1,8,170,320,55,10.8,.38,.6,12000,50,{kiosk:1}),
+s('mavna','Mavna','os',6,42,8,'g',26,L2,24,240,480,150,9.2,.27,.72,24000,95,{kiosk:1}),
+s('bastarda','Baştarda','os',7,48,6.4,'g',28,L2,13,290,470,80,11.2,.34,.66,30000,130,{kiosk:2,gilt:1}),
 s('barca','Barça','os',9,28,8.8,'r',0,C3,10,75,360,240,8.2,.24,.85,15500,40),
 s('goke','Göke','os',10,42,12,'r',0,C4,38,330,850,260,8.6,.17,.95,64000,230,{castle:1.15}),
 // İspanya
-s('carabela','Carabela latina','es',2,19,6,'r',0,CL,4,28,150,80,9.6,.40,.8,2800,5),
-s('galeraes','Galera','es',5,37,5.2,'g',23,L1,8,190,340,50,10.4,.36,.6,12500,55,{box:1}),
+s('carabela','Carabela latina','es',2,20,6.8,'r',0,CL,4,28,150,80,9.6,.40,.8,2800,5),
+s('galeraes','Galera','es',5,41,5.4,'g',24,L1,8,190,340,50,10.4,.36,.6,12500,55,{box:1}),
 s('naoes','Nao','es',9,27,8.4,'r',0,C3,14,80,390,230,8.4,.25,.9,17000,45),
 s('galeon','Galeón','es',8,37,9.2,'r',0,C3,30,210,680,220,9.6,.23,.95,46000,170,{galleon:1}),
 // Venedik
-s('sottile','Galea sottile','ve',5,38,4.9,'g',25,L1,7,185,310,48,11.1,.38,.6,13000,55,{tent:1}),
+s('sottile','Galea sottile','ve',5,42,5.1,'g',25,L1,7,185,310,48,11.1,.38,.6,13000,55,{tent:1}),
 s('grossa','Galea grossa da mercato','ve',6,45,7.8,'g',24,L2,16,210,520,260,9.4,.25,.78,29000,95,{tent:1}),
-s('lanterna','Galea lanterna','ve',7,45,6,'g',28,L2,13,280,480,75,11.0,.33,.66,31000,130,{tent:1,gilt:1}),
+s('lanterna','Galea lanterna','ve',7,48,6.2,'g',28,L2,13,280,480,75,11.0,.33,.66,31000,130,{tent:1,gilt:1}),
 s('cocca','Cocca veneziana','ve',9,28,9,'r',0,C3,12,75,400,260,8.0,.23,.88,17500,45),
 s('trabaccolo','Barca adriatica','ve',2,14,4.6,'r',0,[[.1,.8,'L']],1,15,90,60,8,.42,.55,1000,0,{low:1}),
 // Ceneviz
 s('leudo','Leudo','ge',2,14,4.4,'r',0,[[.12,.85,'L']],1,14,85,55,8.4,.44,.55,950,0,{low:1}),
-s('galeage','Galea genovese','ge',5,37,5,'g',24,L1,7,185,315,50,10.9,.37,.6,12800,55,{box:1}),
+s('galeage','Galea genovese','ge',5,41,5.2,'g',24,L1,7,185,315,50,10.9,.37,.6,12800,55,{box:1}),
 s('caracca','Caracca genovese','ge',9,36,11,'r',0,C3,20,130,620,380,7.9,.19,.95,33000,90,{castle:1.1}),
 // Fransa
-s('galerefr','Galère','fr',5,37,5.1,'g',23,L1,8,185,325,50,10.6,.37,.6,12500,55,{tent:1}),
+s('galerefr','Galère','fr',5,41,5.3,'g',24,L1,8,185,325,50,10.6,.37,.6,12500,55,{tent:1}),
 s('nef','Nef','fr',9,28,8.8,'r',0,C3,14,85,400,230,8.3,.24,.9,17000,45),
 s('grande','Grande nef','fr',10,43,12.5,'r',0,C4,40,330,880,280,8.3,.17,.96,66000,240,{castle:1.2}),
 // Portekiz
-s('caravelapt','Caravela redonda','pt',4,24,6.6,'r',0,[[.32,.55,'S'],[.02,.72,'L'],[-.3,.5,'L']],10,55,240,110,10.2,.37,.9,7600,25),
+s('caravelapt','Caravela redonda','pt',4,24,6.6,'r',0,[[.34,.52,'S'],[.09,.70,'L'],[-.15,.56,'L'],[-.36,.42,'L']],10,55,240,110,10.2,.37,.9,7600,25),
 s('nau','Nau','pt',9,34,10.4,'r',0,C3,24,150,600,360,8.5,.21,.96,34000,95,{castle:1.05}),
 // İngiltere
 s('balinger','Balinger','en',4,20,5.6,'r',0,[[.04,.8,'S'],[-.3,.5,'L']],8,50,210,90,9.2,.38,.88,6200,20),
 s('carracken','Carrack','en',9,33,9.8,'r',0,C3,26,150,590,300,8.5,.21,.96,33000,90),
-s('greatship','Great ship','en',10,44,12.6,'r',0,C4,44,340,900,260,8.5,.17,.97,69000,250,{castle:1.2}),
+s('greatship','Great ship','en',10,50,14.2,'r',0,C4,44,400,980,280,8.4,.16,.97,74000,260,{castle:1.32}),
 // Memlük
 s('sanbuk','Sanbuk','me',2,17,5,'r',0,[[.12,.9,'L'],[-.26,.6,'L']],2,22,115,75,9,.42,.65,1500,0,{low:1,dhow:1}),
-s('gurab','Gurâb','me',5,34,5,'g',20,L2,7,160,300,60,10.4,.36,.62,11500,48,{kiosk:1}),
+s('gurab','Gurâb','me',5,37,5.2,'g',22,L2,7,160,300,60,10.4,.36,.62,11500,48,{kiosk:1}),
 s('tarida','Tarîda','me',6,38,7.4,'g',18,L2,10,170,400,240,8.8,.27,.74,19500,70),
 // Şövalyeler
-s('galerasv','Şövalye kadırgası','sv',5,38,5.2,'g',25,L1,9,205,350,48,10.9,.37,.62,14000,65,{box:1,gilt:1}),
+s('galerasv','Şövalye kadırgası','sv',5,42,5.4,'g',25,L1,9,205,350,48,10.9,.37,.62,14000,65,{box:1,gilt:1}),
 s('caraccasv','Santa Maria karakası','sv',10,42,12.4,'r',0,C4,40,320,900,300,8.0,.16,.97,68000,240,{castle:1.2})
 ];
 export const SPEC=Object.fromEntries(SHIPS.map(x=>[x.id,x]));
@@ -144,7 +158,7 @@ export function drawFlag(g,w,h,k){const f=(c,x=0,y=0,a=w,b=h)=>{g.fillStyle=c;g.
  if(k=='os'){f('#b01813');for(const x of[.22,.5,.78])cr(w*x,h/2,h*.2,'#f6ecd4','#b01813')}
  else if(k=='pl'){f('#1f6a48');cr(w*.3,h*.5,h*.24,'#f6ecd4','#1f6a48');g.strokeStyle='#f6ecd4';g.lineWidth=h*.05;g.beginPath();g.moveTo(w*.55,h*.8);g.lineTo(w*.88,h*.16);g.moveTo(w*.62,h*.16);g.lineTo(w*.92,h*.8);g.stroke();g.fillStyle='#d9a441';g.fillRect(0,0,w,h*.06);g.fillRect(0,h*.94,w,h*.06)}
  else if(k=='es'){f('#f4efe0');g.strokeStyle='#b3201c';g.lineWidth=h*.13;for(const a of[[0,0,w,h],[0,h,w,0]]){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[2],a[3]);g.stroke()}g.lineWidth=h*.06;for(const x of[.25,.4,.6,.75]){g.beginPath();g.moveTo(w*x-h*.09,h*(1-x)-h*.02+(x-.5)*h*.0);g.lineTo(w*x+h*.05,h*(1-x)+h*.12);g.moveTo(w*x-h*.09,h*x+h*.02);g.lineTo(w*x+h*.05,h*x-h*.12);g.stroke()}}
- else if(k=='ve'){f('#8a1228');f('#d9a441',0,0,w,h*.07);f('#d9a441',0,h*.93,w,h*.07);g.fillStyle='#e3b04a';g.beginPath();g.ellipse(w*.52,h*.55,w*.2,h*.14,0,0,7);g.arc(w*.3,h*.42,h*.15,0,7);g.fill();for(const x of[.38,.48,.6,.68])f('#e3b04a',w*x,h*.6,h*.06,h*.24);g.beginPath();g.moveTo(w*.45,h*.48);g.quadraticCurveTo(w*.6,h*.05,w*.8,h*.18);g.quadraticCurveTo(w*.68,h*.32,w*.66,h*.5);g.fill()}
+ else if(k=='ve'){f('#8a1228');f('#d9a441',0,0,w,h*.07);f('#d9a441',0,h*.93,w,h*.07);const pl=(P,c)=>{g.fillStyle=c;g.beginPath();P.forEach((p,i)=>g[i?'lineTo':'moveTo'](w*(.14+p[0]*.72),h*(.04+p[1]*.98)));g.closePath();g.fill()};pl([[.20,.42],[.14,.50],[.16,.58],[.24,.60],[.30,.56],[.34,.62],[.30,.80],[.26,.86],[.36,.86],[.42,.66],[.56,.66],[.60,.72],[.56,.86],[.66,.86],[.70,.68],[.74,.60],[.84,.52],[.86,.34],[.80,.28],[.82,.40],[.76,.50],[.68,.46],[.46,.46],[.38,.34],[.30,.28],[.22,.32]],'#e3b04a');pl([[.42,.50],[.44,.24],[.60,.08],[.86,.10],[.72,.17],[.80,.22],[.67,.26],[.72,.32],[.58,.35],[.57,.50]],'#f0c868');f('#f4ecd8',w*.2,h*.72,w*.07,h*.13)}
  else if(k=='ge'||k=='en'){f('#f5f2e8');cross('#b81c1c',k=='en'?.16:.22)}
  else if(k=='fr'){f('#1f3f94');g.fillStyle='#e6c04a';for(const[x,y]of[[.3,.32],[.7,.32],[.5,.72]]){g.beginPath();g.ellipse(w*x,h*y,h*.05,h*.15,0,0,7);g.fill();for(const q of[-1,1]){g.beginPath();g.ellipse(w*x+q*h*.09,h*y,h*.035,h*.11,q*.6,0,7);g.fill()}g.fillRect(w*x-h*.11,h*y+h*.05,h*.22,h*.035)}}
  else if(k=='pt'){f('#f5f2e8');g.fillStyle='#b81c1c';const c=[w/2,h/2],r=h*.36;for(let i=0;i<4;i++){g.save();g.translate(...c);g.rotate(i*Math.PI/2);g.beginPath();g.moveTo(-h*.05,0);g.lineTo(-h*.13,-r);g.lineTo(h*.13,-r);g.lineTo(h*.05,0);g.fill();g.restore()}f('#f5f2e8',w/2-h*.02,h*.25,h*.04,h*.5);f('#f5f2e8',w/2-h*.25,h*.48,h*.5,h*.04)}

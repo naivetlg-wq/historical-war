@@ -92,7 +92,12 @@ let fi=0;function farTick(dt){const n=G.ships.length;if(!n)return;for(let c=0;c<
 export const nearPort=s=>PORTS.reduce((a,p)=>Math.hypot(p.x-s.x,p.z-s.z)<Math.hypot(a.x-s.x,a.z-s.z)?p:a);
 // ---------- BORDALAMA
 export function canBoard(){const me=G.me;if(!me||G.b||me.sink)return null;let b=null,bd=1e9;for(const s of G.near){if(s===me||s.nat==='pl'||s.sink||s.gone)continue;const[lx,lz]=toLocal(me,s.x,s.z);const gap=Math.max(Math.abs(lz)-me.q.B/2-s.q.B/2,0)+Math.max(Math.abs(lx)-(me.q.L+s.q.L)*.42,0);if(gap<17&&gap<bd){bd=gap;b=s}}return b}
-export function startBoard(a,d){const par=Math.abs(wrap(a.h-d.h))<Math.PI/2;const[lx,lz]=toLocal(a,d.x,d.z);const sg=lz>=0?1:-1;const B=G.b={a,d,sg,par,t:0,ph:0,men:[],order:'hucum',vol:0,wait:0};a.b=d.b=B;a.rud=d.rud=0;if(a.nat==='pl')attackPenalty(d);const ef=s=>Math.max(3,s.crew*(s.q.t==='g'?.62:.85)),big=Math.max(ef(a),ef(d)),sc=Math.min(1,30/big);const mk=(s,side)=>{const n=cl(Math.round(ef(s)*sc),3,30);const pl=s.nat==='pl';for(let i=0;i<n;i++){const wp=i%6===0?4:i%6===3?3:i%5===1?2:i%7===4?6:1;B.men.push({s:side,ship:s,home:s,nat:s.nat,x:R(-.34,.34)*s.q.L,z:R(-.6,.6)*s.S.hw(.5),hp:R(75,115)*(pl?.9+.25*G.skill:s.q.cls>=5?1.1:.95),sk:pl?G.skill*(1+G.armQ*.10):.85+s.q.cls*.035,wp,at:0,cd:R(1,3),ph:R(6),st:'dur',yaw:0,ci:i,bl:0,down:0,t:0,mv:0})}B['n'+side]=n};mk(a,0);mk(d,1);on('board',B)}
+const MUS=['pl','os','ka','me','pr'];
+export function startBoard(a,d){const par=Math.abs(wrap(a.h-d.h))<Math.PI/2;const[lx,lz]=toLocal(a,d.x,d.z);const sg=lz>=0?1:-1;const B=G.b={a,d,sg,par,t:0,ph:0,men:[],order:'hucum',vol:0,wait:0};a.b=d.b=B;a.rud=d.rud=0;if(a.nat==='pl')attackPenalty(d);const ef=s=>Math.max(3,s.crew*(s.q.t==='g'?.62:.85)),big=Math.max(ef(a),ef(d)),sc=Math.min(1,28/big);const mk=(s,side)=>{const n=cl(Math.round(ef(s)*sc),3,28);const pl=s.nat==='pl',mu=MUS.includes(s.nat);for(let i=0;i<n;i++){const kom=i===0;const wp=kom?(mu?1:7):i%7===3?3:i%7===5?(mu?4:8):i%5===1?2:i%9===4?6:mu?1:7;B.men.push({s:side,ship:s,home:s,nat:s.nat,x:kom?-.26*s.q.L:R(-.32,.36)*s.q.L,z:R(-.6,.6)*s.S.hw(.5),hp:kom?(pl?300:170+s.q.cls*14):R(78,112)*(pl?.9+.25*G.skill:s.q.cls>=5?1.1:.95),sk:(pl?G.skill*(1+G.armQ*.10):.85+s.q.cls*.035)*(kom?1.45:1),wp,sh:kom||wp===2||wp===6?0:(wp===1||wp===7)&&i%3!==2?1:0,cd:R(.6,2.4),st:'dur',yaw:0,ci:i,t:0,mv:0,kom,c:'dur',ct:R(3),pc:'dur',pt:0,bw:0,act:0,at:0,stg:0,na:0})}B['n'+side]=n};mk(a,0);mk(d,1);on('board',B)}
+// animasyon: klip değişince yumuşak geçiş
+export const play=(m,c,re)=>{if(m.c!==c||re){m.pc=m.c;m.pt=m.ct;m.bw=1;m.c=c;m.ct=0}};
+const ACT={vu1:{d:.86,h:.40},vu2:{d:.84,h:.39},sap:{d:.82,h:.36},nis:{d:1.15,h:.52},yay:{d:1.25,h:.66}};
+const IDLE={1:'dur',7:'dur',6:'dur',2:'mzr',3:'tbk',8:'tbk',4:'ybk'},RUN={1:'kos',7:'kos',6:'kos',2:'mko',3:'tko',8:'tko',4:'kos'};
 export const deckY=(s,x)=>{const t=cl(x/s.q.L+.5,.03,.97);return s.S.dk(t)+(s.q.t==='g'?.36*s.S.vs:.02)};
 const other=(B,s)=>s===B.a?B.d:B.a;
 const PL=[-.17,.02,.21];
@@ -101,23 +106,44 @@ function boardTick(dt){const B=G.b;if(!B)return;B.t+=dt;const{a,d}=B;const gapT=
  // halatlarla yanaştırma
  const hT=B.par?a.h:wrap(a.h+Math.PI),ma=a.q.hp/(a.q.hp+d.q.hp);const[lx,lz]=toLocal(a,d.x,d.z);const k=Math.min(1,dt*(B.ph?2.5:1.1));const ex=(cl(lx,-3,3)-lx)*k,ez=(B.sg*gapT-lz)*k;const c=Math.cos(a.h),n=Math.sin(a.h),wx=ex*n+ez*c,wz=-ex*c+ez*n;d.x+=wx*ma;d.z+=wz*ma;a.x-=wx*(1-ma);a.z-=wz*(1-ma);d.h=wrap(d.h+wrap(hT-d.h)*k);for(const s of[a,d]){s.sail=0;s.oar=0;s.rud=0;s.rv=0;s.v*=Math.exp(-dt*.8)}
  if(!B.ph){if(Math.abs(Math.abs(lz)-gapT)<1.2&&Math.abs(wrap(hT-d.h))<.1||B.t>7){B.ph=1;B.pt=0;on('planks',B)}return}
- B.pt+=dt;const P=planks(B),M=B.men;const pside=a.nat==='pl'?0:1;const alive=[0,0],tot=[B.n0,B.n1];for(const m of M)if(m.st!=='ol'&&m.st!=='tes')alive[m.s]++;
+ B.pt+=dt;const P=planks(B),M=B.men;const pside=a.nat==='pl'?0:1;const alive=[0,0],tot=[B.n0,B.n1];for(const m of M){m.na=0;if(m.st!=='ol'&&m.st!=='tes')alive[m.s]++}for(const m of M)if(m.tg&&m.st==='dur'&&m.tg.ship===m.ship&&Math.hypot(m.tg.x-m.x,m.tg.z-m.z)<2.6)m.tg.na++;
  if(B.vol>0)B.vol-=dt;
- for(const m of M){m.t+=dt;if(m.st==='ol'){m.down=Math.min(1,m.down+dt*2.2);continue}if(m.st==='tes')continue;if(m.cd>0)m.cd-=dt;if(m.at>0){m.at+=dt*1.9;if(m.at>=1)m.at=0}if(m.bl>0)m.bl-=dt;m.mv=0;
-  if(m.st==='gec'){// tahtadan geçiş
-   m.k+=dt*.85;m.mv=1;m.ph+=dt*9;if(m.k>=1){m.st='dur';m.ship=other(B,m.ship);const e=m.ship===a?m.pk.a:m.pk.d;m.x=e[0];m.z=e[1]*.8}continue}
-  const ranged=m.wp===3||m.wp===4;const ord=m.s===pside?B.order:(tot[m.s]>=tot[1-m.s]*.8||m.s===0?'hucum':'savun');
-  if(!m.tg||m.tg.st==='ol'||m.tg.st==='tes'||R()<dt*.4){let b=null,bd=1e9;for(const o of M){if(o.s===m.s||o.st==='ol'||o.st==='tes'||o.st==='gec')continue;const df=o.ship!==m.ship;const q=Math.hypot(o.x-m.x,o.z-m.z)+(df?22:0)+(o.at?2:0)+R(3);if(q<bd){bd=q;b=o}}m.tg=b}
-  const t=m.tg;if(!t)continue;const wm=toWorld(m.ship,m.x,m.z),wt=toWorld(t.ship,t.x,t.z);const dd=Math.hypot(wm[0]-wt[0],wm[1]-wt[1]);m.wy=hd(wt[0]-wm[0],wt[1]-wm[1]);const same=t.ship===m.ship;
-  if(ranged&&dd>3){m.aim=1;if(m.cd<=0&&(B.vol>0&&m.s===pside||R()<dt*.5)){m.cd=m.wp===3?R(7,10):R(3.2,5);m.at=.01;const p=(m.wp===3?.42:.46)*(m.sk)*(t.bl>0?.55:1)*(dd>16?.7:1);on('shot',m,wm,wt,m.wp);if(R()<p)wound(m,t,m.wp===3?R(45,95):R(28,60))}if(!(dd<5))continue}else m.aim=0;
-  if(!same){if(ranged||(ord==='savun'&&m.ship===m.home)){m.bl=.3;const zE=(m.ship===a?B.sg:Math.sign(P[1].d[1]))*m.ship.S.hw(.5)*.55;m.z+=(zE-m.z)*dt*.4;continue}
-   const mine=M.filter(o=>o.s===m.s&&o.st==='gec').length;let bp=P[0],bq=1e9;for(const p of P){const e=m.ship===a?p.a:p.d,q=Math.hypot(e[0]-m.x,e[1]-m.z)+R(1);if(q<bq){bq=q;bp=p}}const e=m.ship===a?bp.a:bp.d;if(Math.hypot(e[0]-m.x,e[1]*.85-m.z)<1.1){if(mine<6){m.st='gec';m.k=0;m.pk=bp;m.from=m.ship}}else walk(m,e[0],e[1]*.85,dt)}
-  else{const q=Math.hypot(t.x-m.x,t.z-m.z);const rg=m.wp===2?2.1:1.35;if(q>rg)walk(m,t.x,t.z,dt);else if(m.cd<=0){m.cd=R(.8,1.7)/m.sk*(m.wp===6?1.25:1);m.at=.01;if(R()<.3)on('clash',wm);const shield=t.wp<3||t.wp===6;if(t.at===0&&shield&&R()<.34*t.sk){t.bl=.6;on('clash',wt)}else if(R()<.14*t.sk){const sx=(t.x-m.x)/q,sz=(t.z-m.z)/q;t.x=cl(t.x+sx*.9,-t.ship.q.L*.38,t.ship.q.L*.38);t.z=cl(t.z+sz*.9,-t.ship.S.hw(.5)*.8,t.ship.S.hw(.5)*.8)}else wound(m,t,(m.wp===6?R(26,46):m.wp===2?R(18,36):R(18,34))*m.sk)}}
-  for(const o of M)if(o!==m&&o.ship===m.ship&&o.st==='dur'){const X=m.x-o.x,Z=m.z-o.z,q=X*X+Z*Z;if(q<.5&&q>1e-4){const f=dt*1.6/Math.sqrt(q);m.x+=X*f*.5;m.z+=Z*f*.5}}const zl=m.ship.S.hw(cl(m.x/m.ship.q.L+.5,.05,.95))*.86;m.x=cl(m.x,-m.ship.q.L*.40,m.ship.q.L*.40);m.z=cl(m.z,-zl,zl)}
- for(const s of[0,1])if(!B.end&&(alive[s]===0||(alive[s]<=tot[s]*.24&&alive[1-s]>alive[s]*1.4&&R()<dt*(.7+(s!==pside?G.fear*.003:0))))){B.end=1;B.win=1-s;B.et=0;for(const m of M)if(m.s===s&&m.st!=='ol')m.st='tes';on('bend',B)}
- if(B.end){B.et+=dt;if(B.et>2.6)finishBoard(alive)}}
-const walk=(m,x,z,dt)=>{const X=x-m.x,Z=z-m.z,q=Math.hypot(X,Z)||1,v=(2.5+m.sk*.6)*dt*(m.hp<35?.6:1);m.x+=X/q*Math.min(v,q);m.z+=Z/q*Math.min(v,q);m.mv=1;m.ph+=dt*9;const w=toWorld(m.ship,m.x+X,m.z+Z),o=toWorld(m.ship,m.x,m.z);m.wy=hd(w[0]-o[0],w[1]-o[1])};
-function wound(m,t,d){t.hp-=d*.58;if(t.hp<=0){t.st='ol';t.fd=R()<.5?1:-1;on('fall',t)}}
+ for(const m of M){m.t+=dt;m.ct+=dt;if(m.bw>0)m.bw=Math.max(0,m.bw-dt*6.5);
+  if(m.st==='ol'){if(m.dus){m.dt+=dt;m.z+=m.vz*dt;m.vy-=9.8*dt;m.dy+=m.vy*dt}continue}
+  if(m.st==='tes'){if(m.c!=='tes'&&(m.tw=(m.tw??R(.7))-dt)<=0)play(m,'tes');continue}
+  if(B.end){play(m,m.kom?'zaf':m.ci%3?'zaf':IDLE[m.wp]);continue}
+  if(m.cd>0)m.cd-=dt;m.mv=0;
+  if(m.st==='gec'){m.k+=dt*.72;m.mv=1;play(m,RUN[m.wp]);if(m.k>=1){m.st='dur';m.ship=other(B,m.ship);const e=m.ship===a?m.pk.a:m.pk.d;m.x=e[0];m.z=e[1]*.8}continue}
+  const ord=m.s===pside?B.order:(tot[m.s]>=tot[1-m.s]*.8||m.s===0?'hucum':'savun');
+  if(m.act){const A=ACT[m.act];m.at+=dt;const t=m.tg;if(t&&t.st!=='ol'){const wm=toWorld(m.ship,m.x,m.z),wt=toWorld(t.ship,t.x,t.z);m.wy=hd(wt[0]-wm[0],wt[1]-wm[1]);if(!m.done&&m.act!=='nis'&&m.act!=='yay'&&t.ship===m.ship){const q=Math.hypot(t.x-m.x,t.z-m.z);if(q>1.25)walk(m,t.x,t.z,dt*.55,1)}}if(!m.done&&m.at>=A.h){m.done=1;vur(m)}if(m.at>=A.d){m.act=0;m.at=0;if(m.wp===3||m.wp===8)play(m,'dol');else play(m,IDLE[m.wp])}continue}
+  if(m.stg>0){m.stg-=dt;continue}
+  // kaptan: önce kıçtan emir verir, sonra dövüşe katılır
+  if(m.kom&&B.pt<5.5&&m.ship===m.home&&!M.some(o=>o.s!==m.s&&o.st==='dur'&&o.ship===m.ship&&Math.hypot(o.x-m.x,o.z-m.z)<4)){const e=toWorld(other(B,m.ship),0,0),w=toWorld(m.ship,m.x,m.z);m.wy=hd(e[0]-w[0],e[1]-w[1]);play(m,'kom');continue}
+  if(!m.tg||m.tg.st==='ol'||m.tg.st==='tes'||R()<dt*.35){let b=null,bd=1e9;for(const o of M){if(o.s===m.s||o.st==='ol'||o.st==='tes'||o.st==='gec')continue;const df=o.ship!==m.ship;const q=Math.hypot(o.x-m.x,o.z-m.z)+(df?22:0)+(o===m.tg?-1.5:o.na*1.9)+R(1.5);if(q<bd){bd=q;b=o}}m.tg=b}
+  const t=m.tg;if(!t){play(m,IDLE[m.wp]);continue}const wm=toWorld(m.ship,m.x,m.z),wt=toWorld(t.ship,t.x,t.z);const dd=Math.hypot(wm[0]-wt[0],wm[1]-wt[1]);m.wy=hd(wt[0]-wm[0],wt[1]-wm[1]);const same=t.ship===m.ship;let ranged=m.wp===3||m.wp===4||m.wp===8;
+  if(ranged&&same&&dd<2.6){m.wp=MUS.includes(m.nat)?1:7;m.cd=.5;ranged=false;on('cek',wm)}// yakına gelince kılıç çeker
+  if(ranged){if(m.cd<=0&&dd<34&&(B.vol>0&&m.s===pside||R()<dt*1.2)){m.act=m.wp===4?'yay':'nis';m.at=0;m.done=0;play(m,m.act,1);m.cd=m.wp===3?R(7,10):m.wp===8?R(5.5,8):R(2.6,4.4);continue}
+   play(m,m.cd>1&&(m.wp===3||m.wp===8)?'dol':IDLE[m.wp]);if(m.ship===m.home){const zE=(m.ship===a?B.sg:Math.sign(P[1].d[1]))*m.ship.S.hw(.5)*.6;if(Math.abs(zE-m.z)>.5)m.z+=Math.sign(zE-m.z)*dt*.6}itis(m);continue}
+  if(!same){if(ord==='savun'&&m.ship===m.home){play(m,dd<9?'dur':IDLE[m.wp]);const zE=(m.ship===a?B.sg:Math.sign(P[1].d[1]))*m.ship.S.hw(.5)*.35;m.z+=(zE-m.z)*dt*.5;itis(m);continue}
+   const mine=M.filter(o=>o.s===m.s&&o.st==='gec').length;let bp=P[0],bq=1e9;for(const p of P){const e=m.ship===a?p.a:p.d,q=Math.hypot(e[0]-m.x,e[1]-m.z)+R(1);if(q<bq){bq=q;bp=p}}const e=m.ship===a?bp.a:bp.d;if(Math.hypot(e[0]-m.x,e[1]*.85-m.z)<1.1){if(mine<6){m.st='gec';m.k=0;m.pk=bp;m.from=m.ship}else play(m,IDLE[m.wp])}else walk(m,e[0],e[1]*.85,dt)}
+  else{const q=Math.hypot(t.x-m.x,t.z-m.z),rg=m.wp===2?2.15:1.5;
+   if(q>rg&&!(t.na>=3&&q<2.7))walk(m,t.x,t.z,dt);
+   else if(m.cd<=0&&t.na<4||q<1&&m.cd<=0){m.act=m.wp===2?'sap':R()<.55?'vu1':'vu2';m.at=0;m.done=0;m.cd=R(1.1,2.1)/m.sk*(m.wp===6?1.2:1)*(m.s===pside&&B.order==='hucum'?.84:1);play(m,m.act,1);on('savur',wm,m)}
+   else{play(m,IDLE[m.wp]);if(q<.95){m.x+=(m.x-t.x)/(q||1)*dt*1.4;m.z+=(m.z-t.z)/(q||1)*dt*1.4}else{const s_=m.ci%2?1:-1;m.x+=-(t.z-m.z)/q*s_*dt*.35;m.z+=(t.x-m.x)/q*s_*dt*.35}}}
+  itis(m)}
+ function itis(m){for(const o of M)if(o!==m&&o.ship===m.ship&&o.st==='dur'){const X=m.x-o.x,Z=m.z-o.z,q=X*X+Z*Z;if(q<.62&&q>1e-4){const f=dt*1.8/Math.sqrt(q);m.x+=X*f*.5;m.z+=Z*f*.5}}kis(m)}
+ // vuruş anı
+ function vur(m){const t=m.tg;const wm=toWorld(m.ship,m.x,m.z);if(m.act==='nis'||m.act==='yay'){if(!t||t.st==='ol')return;const wt=toWorld(t.ship,t.x,t.z),dd=Math.hypot(wm[0]-wt[0],wm[1]-wt[1]);const p=(m.wp===3?.46:.44)*m.sk*(t.sh&&m.wp!==3?.62:1)*(dd>16?.7:1),hit=R()<p;on('shot',m,wm,wt,m.wp,hit);if(hit){wound(m,t,m.wp===3?R(60,110):R(34,66));sars(m,t,.25)}return}
+  if(!t||t.st==='ol'||t.st==='tes'||t.ship!==m.ship)return;const q=Math.hypot(t.x-m.x,t.z-m.z);if(q>(m.wp===2?2.7:2.05))return;const wt=toWorld(t.ship,t.x,t.z);const df=(t.stg>0?.1:t.act?.12:t.wp===3||t.wp===4||t.wp===8?.08:(t.sh?.46:.30)+(t.s===pside&&B.order==="savun"?.14:0))*Math.min(1.4,t.sk/m.sk*1.05);
+  if(R()<df){t.act=0;t.stg=.42;play(t,'blk',1);t.cd=Math.min(t.cd,.35);it(m,t,.22);on('clash',wt,t.sh,m)}else{wound(m,t,(m.wp===6?R(46,78):m.wp===2?R(34,62):R(32,60))*m.sk*(m.s===pside&&B.order==='hucum'?1.16:1));on('kan',wt,t);sars(m,t,.5)}}
+ function it(m,t,k){const X=t.x-m.x,Z=t.z-m.z,q=Math.hypot(X,Z)||1;t.x+=X/q*k;t.z+=Z/q*k;kis(t)}
+ function sars(m,t,k){if(t.st!=='dur')return;it(m,t,k*.8);if(!t.kom||R()<.4){t.act=0;t.stg=.46;play(t,'sar',1)}}
+ for(const s of[0,1])if(!B.end&&(alive[s]===0||(alive[s]<=tot[s]*(M.some(m=>m.s===s&&m.kom&&m.st==='ol')?.42:.24)&&alive[1-s]>alive[s]*1.4&&R()<dt*(.7+(s!==pside?G.fear*.003:0))))){B.end=1;B.win=1-s;B.et=0;for(const m of M)if(m.s===s&&m.st!=='ol')m.st='tes';on('bend',B)}
+ if(B.end){B.et+=dt;if(B.et>3.6)finishBoard(alive)}}
+const kis=m=>{const zl=m.ship.S.hw(cl(m.x/m.ship.q.L+.5,.05,.95))*.86;m.x=cl(m.x,-m.ship.q.L*.40,m.ship.q.L*.40);m.z=cl(m.z,-zl,zl)};
+const walk=(m,x,z,dt,q0)=>{const X=x-m.x,Z=z-m.z,q=Math.hypot(X,Z)||1,v=(2.7+m.sk*.6)*dt*(m.hp<35?.7:1);m.x+=X/q*Math.min(v,q);m.z+=Z/q*Math.min(v,q);kis(m);if(q0)return;m.mv=1;play(m,RUN[m.wp]);const w=toWorld(m.ship,m.x+X,m.z+Z),o=toWorld(m.ship,m.x,m.z);m.wy=hd(w[0]-o[0],w[1]-o[1])};
+function wound(m,t,d){t.hp-=d*.42;if(t.hp<=0&&t.st!=='ol'){const B=G.b;t.st='ol';t.act=0;const zl=t.ship.S.hw(cl(t.x/t.ship.q.L+.5,.05,.95))*.86,out=(t.ship===B.a?-B.sg:-Math.sign(toLocal(B.d,B.a.x,B.a.z)[1])||1);
+ if(!t.kom&&t.z*out>zl*.55&&R()<.6){t.dus=1;t.dt=0;t.vz=out*(2.2+R(1));t.vy=2.4;t.dy=0;play(t,'ol1',1)}else play(t,['ol1','ol2','ol3'][R()*3|0],1);on('fall',t)}}
 function finishBoard(alive){const B=G.b;G.b=null;const{a,d}=B;a.b=d.b=null;const M=B.men;const up=s=>{const mm=M.filter(m=>m.home===s),dead=mm.filter(m=>m.st==='ol').length;s.crew=Math.max(0,Math.round(s.crew*(1-dead/mm.length*.85)))};up(a);up(d);a.cd=d.cd=14;const W=B.win===0?a:d,Lo=B.win===0?d:a;
  if(W.nat==='pl'){Lo.crew=Math.min(Lo.crew,8);Lo.role='esir';Lo.surr=1;const big=Lo.q.cls;rep(3+big*2,0,3+big);G.stats.cap++;killCount(Lo);on('loot',Lo)}else if(Lo===G.me)lose('esir',W);else{Lo.gone=1;G.fleet=G.fleet.filter(s=>s!==Lo);say(`${Lo.name} düşmanın eline geçti.`,'bad')}}
 export function lootAct(s,k){const me=G.me;if(k==='al'){if(G.fleet.length>=8)return say('Filonda en fazla 8 gemi olabilir.','bad');const n=Math.min(me.crew*.4|0,Math.ceil(s.q.crew*.25));if(n<3)return say('Bu gemiyi yürütecek mürettebatın yok.','bad');const oldN=s.nat;s.nat='pl';me.crew-=n;s.crew=n+Math.min(6,s.crew);s.surr=0;s.role='filo';s.to=null;s.hitBy=0;s.agg=0;G.fleet.push(s);on('reflag',s);note(`${NAT[oldN].n} bandıralı ${s.q.n} gemisi filoya katıldı.`)}
