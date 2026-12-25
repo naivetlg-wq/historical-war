@@ -3,7 +3,10 @@ on: [push, workflow_dispatch]
 permissions: {contents: read}
 jobs:
   ipa:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: {os: [macos-15-intel, macos-15, macos-14]}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -13,4 +16,4 @@ jobs:
           codesign -s - --force $A
           zip -qry Barbaros.ipa Payload; ls -la Barbaros.ipa
       - uses: actions/upload-artifact@v4
-        with: {name: Barbaros-ipa, path: Barbaros.ipa}
+        with: {name: 'Barbaros-ipa-${{ matrix.os }}', path: Barbaros.ipa}
