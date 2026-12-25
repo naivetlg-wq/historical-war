@@ -1,0 +1,29 @@
+# Barbaros - iPhone derlemesi (Codemagic). Sonuç: imzasız Barbaros.ipa -> Sideloadly ile yüklenir.
+workflows:
+  barbaros-ios:
+    name: BARBAROS iPhone
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: barbaros
+          include: true
+    environment:
+      xcode: latest
+    scripts:
+      - name: iPhone uygulamasını derle (imzasız)
+        script: |
+          set -e
+          A=Payload/Barbaros.app
+          mkdir -p $A
+          xcrun -sdk iphoneos swiftc -O -parse-as-library -target arm64-apple-ios15.0 App.swift -o $A/Barbaros -framework UIKit -framework WebKit
+          cp Info.plist Icon60@2x.png Icon60@3x.png $A/
+          cp -R www $A/www
+          plutil -lint $A/Info.plist
+          codesign -s - --force $A
+          zip -qry Barbaros.ipa Payload
+          ls -la Barbaros.ipa
+    artifacts:
+      - Barbaros.ipa
